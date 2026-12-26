@@ -2,7 +2,7 @@ import type { Doc, Settings } from '../lib/doc';
 import type { Output, VideoFormat } from '../lib/files';
 import type { VideoInfo } from '../lib/video';
 
-// Pictures cross as bitmaps. In Safari, a worker in a page opened by double-click can't read a Blob, even its own.
+// Pictures cross as bitmaps, and the page makes the files.
 export interface VideoOpened { w: number; h: number; info: VideoInfo; poster: ImageBitmap }
 export interface VideoMade {
   width: number; height: number; to: Output | VideoFormat;

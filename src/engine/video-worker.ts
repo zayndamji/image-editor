@@ -16,7 +16,7 @@ import type { FromVideoWorker, ToVideoWorker, VideoJob, VideoMade, VideoOpened }
 type Of<T extends VideoJob['type']> = Extract<VideoJob, { type: T }>;
 const send = (m: FromVideoWorker, transfer: Transferable[] = []) => self.postMessage(m, { transfer });
 
-// The page reads the file, because in Safari a worker in a page opened by double-click can't.
+// The page reads the file and sends the parts asked for.
 let nextRead = 0;
 const reads = new Map<number, (b: Uint8Array<ArrayBuffer>) => void>();
 const openInput = (size: number) => new Input({

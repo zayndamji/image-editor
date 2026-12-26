@@ -92,9 +92,9 @@ test('stops when asked', async ({ editor: page }) => {
   await expect(page.getByText('Nothing to save yet.')).toBeVisible();
 });
 
-test('says so when the browser cannot upscale', async ({ page, app }) => {
+test('says so when the browser cannot upscale', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined }));
-  await page.goto(app);
+  await page.goto('/');
   await open(page, { name: 'small.png', buffer: await fixture('upscale.png') });
   await tool(page, 'AI upscaler');
   await expect(page.getByText(/This browser can't run the AI upscaler/)).toBeVisible();

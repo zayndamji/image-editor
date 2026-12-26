@@ -1,4 +1,3 @@
-import { stat } from 'node:fs/promises';
 import { unzipSync } from 'fflate';
 import { detectFormat } from '../../src/lib/files';
 import { apply, compress, expect, look, open, picture, save, test, tool } from './helpers';
@@ -8,11 +7,6 @@ test('is called Media editor', async ({ editor: page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Media editor');
   const icon = await page.locator('link[rel=icon]').evaluate(async (l: HTMLLinkElement) => { const i = new Image(); i.src = l.href; await i.decode(); return i.width; });
   expect(icon).toBeGreaterThan(0);
-});
-
-test('the HTML file stays small enough to pass around', async ({ app }) => {
-  test.skip(app.startsWith('http'), 'only for the HTML file');
-  expect((await stat(new URL(app))).size).toBeLessThan(11e6);
 });
 
 test('compresses a JPG and saves it', async ({ editor: page }) => {
@@ -197,15 +191,20 @@ test('finds tools by what they do, and explains files it cannot open', async ({ 
   await expect(page.getByRole('alert')).toContainText('notes.txt is not an image');
 });
 
-test('blocks uploads', async ({ page, app }) => {
-  await page.goto(app);
+test('blocks uploads, from the page and from its workers', async ({ page }) => {
+  await page.goto('/');
   const sent = await page.evaluate(() => fetch('https://example.com/', { method: 'POST', body: 'x', mode: 'no-cors' }).then(() => true, () => false));
   expect(sent).toBe(false);
+  await open(page, { name: 'photo.jpg', buffer: await picture(page, 300, 200) });
+  await compress(page, 'webp');
+  expect(page.workers().length).toBeGreaterThan(0);
+  for (const worker of page.workers()) {
+    expect(await worker.evaluate(() => fetch('https://example.com/', { method: 'POST', body: 'x', mode: 'no-cors' }).then(() => true, () => false))).toBe(false);
+  }
 });
 
-test('works offline after one visit', async ({ page, app, context }) => {
-  test.skip(app.startsWith('file:'), 'the single file is always offline');
-  await page.goto(app);
+test('works offline after one visit', async ({ page, context }) => {
+  await page.goto('/');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   await context.setOffline(true);

@@ -1,13 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { test as base, expect, type Page } from '@playwright/test';
 
-export const test = base.extend<{ app: string; editor: Page }>({
-  app: ['', { option: true }],
-  editor: async ({ page, app }, use) => {
+export const test = base.extend<{ editor: Page }>({
+  editor: async ({ page }, use) => {
     const problems: string[] = [];
     page.on('pageerror', (e) => problems.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
-    await page.goto(app);
+    await page.goto('/');
     await use(page);
     expect(problems).toEqual([]);
   },

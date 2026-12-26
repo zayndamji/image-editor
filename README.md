@@ -19,34 +19,38 @@ An editor for images and videos with every tool on one screen. It runs entirely 
 
 ## How it works
 
-- There are two versions: a website that works offline after the first visit, and one HTML file you open by double-click.
+- It is a website made of plain files, with no server code. After the first visit it works offline, and your browser can install it as an app.
 - Videos are read and written with Mediabunny and the browser's own video encoder. HDR videos become standard color.
 - Edits are stored as settings and applied when a file is made, by workers in your browser.
-- Encoding uses MozJPEG, OxiPNG, libwebp and libaom, and HEIC opens with libheif, all built as WebAssembly. Their licences are in `licences.txt` next to each build.
+- Encoding uses MozJPEG, OxiPNG, libwebp and libaom, and HEIC opens with libheif, all built as WebAssembly. Their licences are in `licences.txt` in the build.
 - The AI upscaler runs a LocalSR model by Hermes Reisner (CC BY 4.0) on your graphics card through WebGPU.
 - Saved files leave out location and camera details.
 - The page's security policy tells the browser to refuse connections to other sites.
 
-## Run it
+## Run it on your computer
 
 ```bash
 npm install
-npm run dev
+npm run build
+npm run preview
 ```
+
+Then open the address it prints, usually `http://localhost:4173`. Your browser's install button adds it as an app, which keeps working after you stop the server.
 
 | Command | What it does |
 | --- | --- |
-| `npm run build` | Makes `dist/site/` (upload to any static host) and `dist/media-editor.html` (double-click) |
-| `npm run preview` | Serves the built site on this computer |
+| `npm run dev` | Runs it while you change the code |
+| `npm run build` | Makes the site in `dist/` |
+| `npm run preview` | Serves `dist/` on this computer |
 | `npm test` | Unit tests |
 | `npm run photos` | Downloads 20 test photos from picsum.photos into `tests/photos/`. Git ignores them |
 | `npm run videos` | Downloads 5 test videos from samplelib.com into `tests/videos/`. Git ignores them |
-| `npm run test:e2e` | Builds, then tests both versions in Chrome |
+| `npm run test:e2e` | Builds, then tests the site in Chrome |
 | `npm run check` | Type check |
 
 ## Put it online
 
-The site is plain files, so any static host works. For Cloudflare Workers, connect the repository, set the build command to `npm run build` and the deploy command to `npx wrangler deploy`. `wrangler.jsonc` tells it to publish `dist/site/`.
+Upload `dist/` to any static host that uses HTTPS. For Cloudflare Workers, connect the repository, set the build command to `npm run build` and the deploy command to `npx wrangler deploy`. `wrangler.jsonc` tells it to publish `dist/`.
 
 ## Repository layout
 
@@ -55,5 +59,5 @@ The site is plain files, so any static host works. For Cloudflare Workers, conne
 | `src/lib/` | The logic: geometry, pixels, palettes, file formats. No browser needed |
 | `src/engine/` | Rendering and encoding in workers |
 | `src/ui/` | The screen |
-| `build/` | Build steps for the two versions |
+| `build/` | Build steps: the security policy, offline use and licences |
 | `tests/` | Unit and browser tests |

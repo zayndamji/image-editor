@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
 import type { Plugin } from 'vite';
 
 /** The codec packages look for their .wasm next to themselves. We pass the bytes in, so remove those links. */
@@ -17,7 +16,7 @@ export function codecLinks(): Plugin {
   };
 }
 
-/** The licences of everything that ends up in the builds, which most of them require us to include. */
+/** The licences of everything that ends up in the build, which most of them require us to include. */
 function licences(): string {
   const names = ['@jsquash/avif', '@jsquash/jpeg', '@jsquash/oxipng', '@jsquash/webp', 'libheif-js', 'mediabunny', '@mediabunny/aac-encoder', 'utif2', 'pako', 'gifenc', 'fflate', 'svelte'];
   return names.map((name) => {
@@ -29,18 +28,18 @@ function licences(): string {
   }).concat(readFileSync('src/engine/models/CREDITS.txt', 'utf8')).join(`\n\n${'='.repeat(80)}\n\n`);
 }
 
-const policy = (script: string, connect: string) => [
-  "default-src 'none'", `script-src ${script} 'wasm-unsafe-eval' blob:`, "worker-src 'self' blob:", "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' blob: data:", "media-src blob:", `connect-src ${connect}`, "manifest-src 'self'", "base-uri 'none'", "form-action 'none'",
+/** Workers are started from blobs so that they follow this policy too. A worker in its own file would not. */
+const policy = [
+  "default-src 'none'", "script-src 'self' 'wasm-unsafe-eval' blob:", "worker-src 'self' blob:", "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data:", "media-src blob:", "connect-src 'self'", "manifest-src 'self'", "base-uri 'none'", "form-action 'none'",
 ].join('; ');
-const meta = (content: string) => `<meta http-equiv="Content-Security-Policy" content="${content}">`;
 
 /** The site: a security policy, and a service worker that keeps every file for offline use. */
 export function site(): Plugin {
   return {
     name: 'site',
     apply: 'build',
-    transformIndexHtml: (html) => html.replace('<!-- policy -->', meta(policy("'self'", "'self'"))),
+    transformIndexHtml: (html) => html.replace('<!-- policy -->', `<meta http-equiv="Content-Security-Policy" content="${policy}">`),
     generateBundle: {
       order: 'post',
       handler(_, bundle) {
@@ -52,32 +51,6 @@ export function site(): Plugin {
         this.emitFile({ type: 'asset', fileName: 'service-worker.js', source });
         this.emitFile({ type: 'asset', fileName: 'licences.txt', source: licences() });
       },
-    },
-  };
-}
-
-/** One HTML file with everything inside, for opening by double-click. Codecs and the model are compressed; `loadPart` unpacks them. */
-export function singleFile(outDir: string, name: string): Plugin {
-  return {
-    name: 'single-file',
-    apply: 'build',
-    closeBundle() {
-      let html = readFileSync(join(outDir, 'index.html'), 'utf8'), script = '';
-      html = html
-        .replace(/<link rel="(apple-touch-icon|manifest)"[^>]*>\s*/g, '')
-        .replace(/(<link rel="icon" href=)"[^"]*"/, (_, start) => `${start}"data:image/svg+xml,${encodeURIComponent(readFileSync('public/icon.svg', 'utf8').trim())}"`)
-        .replace(/<link rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/g, (_, f) => `<style>${readFileSync(join(outDir, f), 'utf8')}</style>`)
-        .replace(/<script type="module"[^>]*src="([^"]+)"[^>]*><\/script>/g, (_, f) => {
-          script = readFileSync(join(outDir, f), 'utf8').replaceAll('</script', '<\\/script')
-            .replace(/data:application\/(?:wasm|octet-stream);base64,([A-Za-z0-9+/=]+)/g, (_, data) => `data:application/gzip;base64,${gzipSync(Buffer.from(data, 'base64'), { level: 9 }).toString('base64')}`);
-          return '';
-        });
-      const hash = createHash('sha256').update(script).digest('base64');
-      html = html.replace('<!-- policy -->', () => meta(policy(`'sha256-${hash}'`, 'data:')))
-        .replace('</body>', () => `<script type="module">${script}</script>\n</body>`);
-      rmSync(outDir, { recursive: true });
-      writeFileSync(name, html);
-      writeFileSync(name.replace(/[^/]+$/, 'licences.txt'), licences());
     },
   };
 }
