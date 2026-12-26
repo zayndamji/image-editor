@@ -2,7 +2,7 @@ import avif from '@jsquash/avif/codec/enc/avif_enc.wasm?url';
 import jpeg from '@jsquash/jpeg/codec/enc/mozjpeg_enc.wasm?url';
 import png from '@jsquash/oxipng/codec/pkg/squoosh_oxipng_bg.wasm?url';
 import webp from '@jsquash/webp/codec/enc/webp_enc_simd.wasm?url';
-import type { Doc } from '../lib/doc';
+import { isUntouched, type Doc } from '../lib/doc';
 import type { Output } from '../lib/files';
 import type { EncodeResult, Reply, Request } from './protocol';
 import EngineWorker from './worker?worker&inline';
@@ -25,7 +25,7 @@ function wasm(format: Output) {
 }
 
 export class Cancelled extends Error {}
-type EncodeJob = Omit<Extract<Request, { type: 'encode' }>, 'type' | 'id'>;
+type EncodeJob = Omit<Extract<Request, { type: 'encode' }>, 'type' | 'id' | 'bitmap' | 'original'> & { source: Blob };
 interface Job { key: string; job: EncodeJob; done: (r: EncodeResult) => void; fail: (e: Error) => void }
 interface Slot { worker: Worker; busy: Job | null; has: Set<Output> }
 
@@ -34,7 +34,7 @@ const slots: Slot[] = [];
 const queue: Job[] = [];
 const size = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
 
-function start(slot: Slot, job: Job, bytes: ArrayBuffer) {
+function start(slot: Slot, job: Job, codec: ArrayBuffer, bitmap: ImageBitmap, original: ArrayBuffer | null) {
   const id = nextId++, { worker } = slot;
   const finish = (error: Error | null, result?: EncodeResult) => {
     if (slot.busy !== job) return;
@@ -45,7 +45,10 @@ function start(slot: Slot, job: Job, bytes: ArrayBuffer) {
   worker.onmessage = ({ data }: MessageEvent<Reply>) => {
     if (data.id !== id) return;
     if (!data.ok) finish(new Error(data.error));
-    else if ('encoded' in data) finish(null, data.encoded);
+    else if ('encoded' in data) {
+      const { bytes: made, ...rest } = data.encoded;
+      finish(null, { ...rest, blob: new Blob([made], { type: `image/${job.job.to}` }) });
+    }
   };
   worker.onerror = (e) => {
     e.preventDefault();
@@ -55,9 +58,10 @@ function start(slot: Slot, job: Job, bytes: ArrayBuffer) {
   };
   if (!slot.has.has(job.job.to)) {
     slot.has.add(job.job.to);
-    worker.postMessage({ type: 'wasm', format: job.job.to, bytes } satisfies Request);
+    worker.postMessage({ type: 'wasm', format: job.job.to, bytes: codec } satisfies Request);
   }
-  worker.postMessage({ type: 'encode', id, ...job.job } satisfies Request);
+  const { source: _, ...rest } = job.job;
+  worker.postMessage({ type: 'encode', id, bitmap, original, ...rest } satisfies Request, original ? [bitmap, original] : [bitmap]);
 }
 
 function pump() {
@@ -69,7 +73,10 @@ function pump() {
     }
     const job = queue.shift()!, at = slot;
     at.busy = job;
-    wasm(job.job.to).then((bytes) => { if (at.busy === job) start(at, job, bytes); },
+    const { source, from, to, doc } = job.job;
+    // The original's bytes go along only when it could be kept as it is.
+    Promise.all([wasm(to), createImageBitmap(source), from === to && isUntouched(doc) ? source.arrayBuffer() : null]).then(
+      ([codec, bitmap, original]) => { if (at.busy === job) start(at, job, codec, bitmap, original); else bitmap.close(); },
       (e) => { if (at.busy === job) { at.busy = null; job.fail(e); pump(); } });
   }
 }
@@ -100,29 +107,38 @@ export function encode(key: string, job: EncodeJob, urgent: boolean): Promise<En
 // Previews use their own worker and skip ahead to the newest request.
 interface PreviewJob { source: Blob; doc: Doc; maxSide: number; show: (b: ImageBitmap) => void; fail: (message: string) => void }
 let painter: Worker | null = null, painting: PreviewJob | null = null, latest: PreviewJob | null = null;
+let shown: Blob | null = null; // the image the painter already has
 
 export function preview(job: PreviewJob) {
   latest = job;
-  if (!painting) paint();
+  if (!painting) void paint();
 }
-function paint() {
+async function paint() {
   painting = latest;
   latest = null;
   if (!painting) return;
   const { source, doc, maxSide } = painting;
+  let bitmap: ImageBitmap | null = null;
+  if (source !== shown) {
+    try { bitmap = await createImageBitmap(source); } catch {
+      painting.fail('The image could not be shown.');
+      return void paint();
+    }
+    shown = source;
+  }
   painter ??= new EngineWorker();
   painter.onmessage = ({ data }: MessageEvent<Reply>) => {
     const job = painting!;
     if (data.ok && 'preview' in data) { if (latest && latest.source !== job.source) data.preview.close(); else job.show(data.preview); }
-    else if (!data.ok) job.fail(data.error);
-    paint();
+    else if (!data.ok) { shown = null; job.fail(data.error); }
+    void paint();
   };
   painter.onerror = (e) => {
     e.preventDefault();
     painter?.terminate();
-    painter = null;
+    painter = shown = null;
     painting?.fail('The preview ran out of memory.');
-    paint();
+    void paint();
   };
-  painter.postMessage({ type: 'preview', id: 0, source, doc, maxSide } satisfies Request);
+  painter.postMessage({ type: 'preview', id: 0, bitmap, doc, maxSide } satisfies Request, bitmap ? [bitmap] : []);
 }

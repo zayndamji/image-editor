@@ -52,7 +52,8 @@ const encoders: Record<Output, Encoder> = {
     await codec('png');
     if (lossless) return optimise_raw(p.data, p.width, p.height, 2, false, true);
     const { palette, indices } = quantize(p.data, p.width, p.height, colors);
-    return optimise(encodeIndexedPng(p.width, p.height, palette, indices), 2, false, false);
+    // Level 1 on large images: a quarter faster for about 1% more bytes.
+    return optimise(encodeIndexedPng(p.width, p.height, palette, indices), p.width * p.height > 6e6 ? 1 : 2, false, false);
   },
 };
 
