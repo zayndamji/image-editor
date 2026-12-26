@@ -5,6 +5,8 @@ import { apply, compress, expect, look, open, picture, save, test, tool } from '
 test('is called Media editor', async ({ editor: page }) => {
   await expect(page).toHaveTitle('Media editor');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Media editor');
+  const icon = await page.locator('link[rel=icon]').evaluate(async (l: HTMLLinkElement) => { const i = new Image(); i.src = l.href; await i.decode(); return i.width; });
+  expect(icon).toBeGreaterThan(0);
 });
 
 test('compresses a JPG and saves it', async ({ editor: page }) => {

@@ -18,11 +18,11 @@ export function codecLinks(): Plugin {
 
 /** The licences of everything that ends up in the builds, which most of them require us to include. */
 function licences(): string {
-  const names = ['@jsquash/avif', '@jsquash/jpeg', '@jsquash/oxipng', '@jsquash/webp', 'libheif-js', 'utif2', 'pako', 'gifenc', 'fflate', 'svelte'];
+  const names = ['@jsquash/avif', '@jsquash/jpeg', '@jsquash/oxipng', '@jsquash/webp', 'libheif-js', 'mediabunny', '@mediabunny/aac-encoder', 'utif2', 'pako', 'gifenc', 'fflate', 'svelte'];
   return names.map((name) => {
     const dir = join('node_modules', name), about = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
-    const folders = [dir, join(dir, 'codec'), join(dir, 'libheif-wasm')].filter((d) => existsSync(d));
-    const texts = folders.flatMap((d) => readdirSync(d).filter((f) => /^(licen[cs]e|notice|copying)/i.test(f)).map((f) => readFileSync(join(d, f), 'utf8')));
+    const folders = [dir, join(dir, 'codec'), join(dir, 'libheif-wasm'), join(dir, 'licenses/ffmpeg')].filter((d) => existsSync(d));
+    const texts = folders.flatMap((d) => readdirSync(d, { withFileTypes: true }).filter((f) => f.isFile() && /^(licen[cs]e|notice|copying)/i.test(f.name)).map((f) => readFileSync(join(d, f.name), 'utf8')));
     const link = String(about.repository?.url ?? about.repository ?? about.homepage ?? `https://www.npmjs.com/package/${name}`);
     return `${name} ${about.version}\nLicence: ${about.license}\nSource: ${link}\n\n${texts.join('\n\n')}`;
   }).join(`\n\n${'='.repeat(80)}\n\n`);
@@ -30,7 +30,7 @@ function licences(): string {
 
 const policy = (script: string, connect: string) => [
   "default-src 'none'", `script-src ${script} 'wasm-unsafe-eval' blob:`, "worker-src 'self' blob:", "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' blob: data:", `connect-src ${connect}`, "manifest-src 'self'", "base-uri 'none'", "form-action 'none'",
+  "img-src 'self' blob: data:", "media-src blob:", `connect-src ${connect}`, "manifest-src 'self'", "base-uri 'none'", "form-action 'none'",
 ].join('; ');
 const meta = (content: string) => `<meta http-equiv="Content-Security-Policy" content="${content}">`;
 
@@ -43,7 +43,7 @@ export function site(): Plugin {
     generateBundle: {
       order: 'post',
       handler(_, bundle) {
-        const files = ['./', 'icon.svg', 'manifest.webmanifest', ...Object.keys(bundle).filter((f) => f !== 'index.html')];
+        const files = ['./', 'icon.svg', 'icon.png', 'manifest.webmanifest', ...Object.keys(bundle).filter((f) => f !== 'index.html')];
         const hash = createHash('sha256');
         for (const f of Object.values(bundle)) hash.update(f.type === 'chunk' ? f.code : f.source);
         const source = readFileSync('build/service-worker.js', 'utf8')
@@ -63,7 +63,8 @@ export function singleFile(outDir: string, name: string): Plugin {
     closeBundle() {
       let html = readFileSync(join(outDir, 'index.html'), 'utf8'), script = '';
       html = html
-        .replace(/<link rel="(icon|manifest)"[^>]*>\s*/g, '')
+        .replace(/<link rel="(apple-touch-icon|manifest)"[^>]*>\s*/g, '')
+        .replace(/(<link rel="icon" href=)"[^"]*"/, (_, start) => `${start}"data:image/svg+xml,${encodeURIComponent(readFileSync('public/icon.svg', 'utf8').trim())}"`)
         .replace(/<link rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/g, (_, f) => `<style>${readFileSync(join(outDir, f), 'utf8')}</style>`)
         .replace(/<script type="module"[^>]*src="([^"]+)"[^>]*><\/script>/g, (_, f) => {
           script = readFileSync(join(outDir, f), 'utf8').replaceAll('</script', '<\\/script');

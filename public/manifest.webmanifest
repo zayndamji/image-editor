@@ -1,3 +1,4 @@
 { "name": "Media editor", "short_name": "Media", "start_url": "./", "scope": "./", "display": "standalone",
   "background_color": "#1b1d1f", "theme_color": "#1b1d1f",
-  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }] }
