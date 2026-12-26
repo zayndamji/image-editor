@@ -6,7 +6,7 @@ An editor for images and videos with every tool on one screen. It runs entirely 
 
 - Open JPG, PNG, WebP, AVIF, GIF, BMP, SVG, ICO, HEIC and TIFF, or an image as Base64 text.
 - Open MP4, MOV, WebM and MKV videos. Play, trim, crop, rotate and resize them, or remove the sound.
-- Compress a video with a ready-made setup, to a quality, or to a file size in MB. Save it as MP4 or GIF, or save one frame as an image.
+- Compress a video with a ready-made setup, to a quality, or to a file size in MB. Save it as WebM (smallest), MP4 or GIF, or save one frame as an image.
 - Compress an image with a ready-made setup (AVIF, WebP or JPG), to a quality, or to a file size in KB. Save as JPG, PNG, WebP, AVIF, GIF, BMP or ICO.
 - Crop, rotate, flip, straighten, resize, and add borders, space or rounded corners.
 - Join images into a row, column, grid or animated GIF. Split one into pieces.
@@ -38,6 +38,7 @@ npm run dev
 | `npm run preview` | Serves the built site on this computer |
 | `npm test` | Unit tests |
 | `npm run photos` | Downloads 20 test photos from picsum.photos into `tests/photos/`. Git ignores them |
+| `npm run videos` | Downloads 5 test videos from samplelib.com into `tests/videos/`. Git ignores them |
 | `npm run test:e2e` | Builds, then tests both versions in Chrome |
 | `npm run check` | Type check |
 

@@ -26,11 +26,13 @@ const compress = async (page: Page, button: RegExp | string = 'Compress') => {
   await page.getByRole('button', { name: button, exact: typeof button === 'string' }).click();
   await expect(page.getByText('Working…')).toHaveCount(0, { timeout: 25_000 });
 };
+const chooseMp4 = (page: Page) => page.getByLabel('Format').selectOption('mp4');
 const red = ([r, g, b]: number[]) => r > 170 && g < 50 && b < 50;
 
 test('compresses a phone video, keeps it upright with sound, and removes the location', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
   await expect(page.locator('footer')).toContainText('240 × 320');
+  await chooseMp4(page);
   await compress(page);
   const out = await save(page), seen = await watch(page, out.bytes, 0.5, [0.2, 0.5]);
   expect(out.name).toBe('phone.mp4');
@@ -43,14 +45,30 @@ test('compresses a phone video, keeps it upright with sound, and removes the loc
 
 test('makes an MP4 even when the original WebM was already smaller', async ({ editor: page }) => {
   await openVideo(page, 'clip.webm');
+  await chooseMp4(page);
   await compress(page);
   const out = await save(page);
   expect(out.name).toBe('clip.mp4');
   expect(detectFormat(out.bytes)).toBe('mp4');
 });
 
-test('makes a video of a chosen file size', async ({ editor: page }) => {
+test('makes a WebM unless asked for something else, upright and with sound', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
+  await expect(page.getByLabel('Format')).toHaveValue('webm');
+  await compress(page);
+  const out = await save(page), seen = await watch(page, out.bytes, 0.5, [0.2, 0.5]);
+  expect(out.name).toBe('phone.webm');
+  expect(detectFormat(out.bytes)).toBe('webm');
+  expect(seen).toMatchObject({ w: 240, h: 320 });
+  expect(Math.abs(seen.duration - 4)).toBeLessThan(0.1);
+  expect(red(seen.at[0])).toBe(true);
+  expect(out.bytes.includes('A_OPUS')).toBe(true);
+  expect(out.bytes.includes('37.4275')).toBe(false);
+});
+
+for (const format of ['webm', 'mp4']) test(`makes a ${format} of a chosen file size`, async ({ editor: page }) => {
+  await openVideo(page, 'phone.mov');
+  await page.getByLabel('Format').selectOption(format);
   await page.getByLabel('A file size').check();
   await page.getByLabel('Largest size in MB').fill('0.15');
   await page.getByLabel('Largest size in MB').blur();

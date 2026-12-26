@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { rateText, readTime, timeText, videoBitrate, videoSetups, type Clip } from '../lib/video';
+  import { formatShare, rateText, readTime, timeText, videoBitrate, videoSetups, type Clip } from '../lib/video';
   import { layout } from '../lib/layout';
   import { player } from './player.svelte';
   import Slider from './Slider.svelte';
@@ -7,10 +7,10 @@
 
   let { item }: { item: Item } = $props();
   const s = $derived(editor.settings.video), info = $derived(item.video!.info), clip = $derived(editor.view(item).clip), range = $derived(player.range(item));
-  const setup = $derived(videoSetups.find((p) => p.quality === s.quality && s.mode === 'quality' && s.format === 'mp4'));
+  const setup = $derived(videoSetups.find((p) => p.quality === s.quality && s.mode === 'quality' && s.format !== 'gif'));
   const done = $derived(!!item.output && !!item.current && JSON.stringify(item.output) === JSON.stringify(editor.settings));
   const verb = $derived(s.format === 'gif' ? 'Make a GIF' : 'Compress'), out = $derived(layout(item.doc, item.w, item.h).out);
-  const rate = $derived(videoBitrate(s.quality, out.w, out.h, info.fps)), limited = $derived(editor.settings.neverLarger && rate > info.bitrate);
+  const rate = $derived(videoBitrate(s.quality, out.w, out.h, info.fps) * (s.format === 'gif' ? 1 : formatShare[s.format])), limited = $derived(editor.settings.neverLarger && rate > info.bitrate);
   const setClip = (change: Partial<Clip>) => editor.edit(`clip-${Object.keys(change)}`, (d, i) => (i === item ? { ...d, clip: { ...d.clip, ...change } } : d));
   function edge(name: 'start' | 'end', time: number | null) {
     if (time === null) return;
@@ -18,6 +18,7 @@
     else setClip({ end: time >= info.duration ? null : Math.max(0.1, time), ...(time <= range.start && { start: 0 }) });
     player.seek(time);
   }
+  const firefox = /Firefox/.test(navigator.userAgent);
   let busy = $state(false), note = $state('');
   async function frame(open: boolean) {
     busy = true;
@@ -35,12 +36,14 @@
 
 {#if editor.tool === 'compress'}
   <fieldset class="setups"><legend>Setup</legend>
-    {#each videoSetups as p}<button aria-pressed={setup === p} onclick={() => editor.setVideo({ format: 'mp4', mode: 'quality', quality: p.quality })}>{p.name}</button>{/each}
+    {#each videoSetups as p}<button aria-pressed={setup === p} onclick={() => editor.setVideo({ mode: 'quality', quality: p.quality, ...(s.format === 'gif' && { format: 'webm' }) })}>{p.name}</button>{/each}
   </fieldset>
   <p class="soft">{setup ? setup.note : 'Your own settings.'}</p>
   <label class="field">Format
-    <select value={s.format} onchange={(e) => editor.setVideo({ format: e.currentTarget.value as 'mp4' | 'gif' })}><option value="mp4">MP4 (plays everywhere)</option><option value="gif">GIF (short clips, no sound)</option></select>
+    <select value={s.format} onchange={(e) => editor.setVideo({ format: e.currentTarget.value as typeof s.format })}><option value="webm">WebM (smallest)</option><option value="mp4">MP4 (plays everywhere)</option><option value="gif">GIF (short clips, no sound)</option></select>
   </label>
+  {#if s.format === 'webm'}<p class="soft">About 40% smaller than MP4 at the same quality. Plays in browsers and most apps, but not in some players and messaging apps, such as QuickTime.</p>
+    {#if firefox}<p>Firefox makes WebM slowly, and often larger. Choose MP4 here, or use Edge, Chrome or Safari.</p>{/if}{/if}
   {#if s.format === 'gif'}
     <label class="field">Width in pixels, at most<input type="number" min="16" max="2000" value={s.width} onchange={(e) => { const v = Math.round(e.currentTarget.valueAsNumber); if (v >= 16 && v <= 2000) editor.setVideo({ width: v }); else e.currentTarget.value = String(s.width); }}></label>
     <Slider label="Frames per second" value={s.fps} min={2} max={30} onchange={(fps) => editor.setVideo({ fps })} />

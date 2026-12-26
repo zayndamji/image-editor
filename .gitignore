@@ -24,3 +24,7 @@ playwright-report/
 # Test photos, downloaded with npm run photos
 tests/photos/*.jpg
 tests/photos/*.webp
+
+# Test videos, downloaded with npm run videos
+tests/videos/*.mp4
+tests/videos/*.webm

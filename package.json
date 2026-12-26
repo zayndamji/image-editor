@@ -10,7 +10,8 @@
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test",
-    "photos": "node tests/photos/fetch.mjs"
+    "photos": "node tests/photos/fetch.mjs",
+    "videos": "node tests/videos/fetch.mjs"
   },
   "dependencies": {
     "@jsquash/avif": "^2.1.1",

@@ -7,7 +7,7 @@ import { defaultDoc, type Doc, type Settings } from '../lib/doc';
 import { formatName, type VideoFormat } from '../lib/files';
 import { encodeGif } from '../lib/gif';
 import { fullMatrix, layout } from '../lib/layout';
-import { clipRange, evenSize, nextBitrate, poorest, videoBitrate, type VideoInfo } from '../lib/video';
+import { clipRange, evenSize, formatShare, nextBitrate, poorest, videoBitrate, type VideoInfo } from '../lib/video';
 import { hdrFilter } from './hdr-gl';
 import rampHlg from './ramp-hlg.mp4?inline';
 import rampPq from './ramp-pq.mp4?inline';
@@ -161,52 +161,56 @@ async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade>
   };
   if (!s && !shaped && (!trim || doc.clip.fast)) return copy(0, info.kind);
 
-  // Encode again, as H.264.
+  // Encode again.
+  const to = s?.format ?? 'mp4', made = to === 'webm' ? { codec: 'vp9', sound: 'opus' } as const : { codec: 'avc', sound: 'aac' } as const;
+  const bits = (quality: number) => videoBitrate(quality, size.w, size.h, fps) * formatShare[to];
   let size = evenSize(full);
   const { fps } = info, sourceRate = info.bitrate * Math.max(1, (full.w * full.h) / (w * h));
-  if (!silent && !(await canEncodeAudio('aac'))) registerAacEncoder();
+  if (!silent && to === 'mp4' && !(await canEncodeAudio('aac'))) registerAacEncoder();
   const limit = s?.mode === 'size' ? s.targetMB * 1e6 : Infinity;
   let soundRate = silent ? 0 : 128_000, rate: number, lowered = false;
   if (s?.mode === 'size') {
     const total = (limit * 8 * 0.98) / seconds;
     if (soundRate) soundRate = total > 800_000 ? 128_000 : total > 300_000 ? 96_000 : 48_000;
-    rate = Math.min(videoBitrate(100, size.w, size.h, fps), Math.max(30_000, total - soundRate));
-    const k = Math.sqrt(rate / (size.w * size.h * fps * poorest));
+    rate = Math.min(bits(100), Math.max(30_000, total - soundRate));
+    const k = Math.sqrt(rate / (size.w * size.h * fps * poorest * formatShare[to]));
     if (s.shrink && k < 1) { size = evenSize({ w: Math.max(160, size.w) * k, h: Math.max(160, size.h) * k }); lowered = true; }
   } else {
-    rate = videoBitrate(s?.quality ?? 85, size.w, size.h, fps);
-    // Newer formats need fewer bits than H.264, so following a very low rate would ruin the picture.
-    const cap = Math.max(sourceRate, videoBitrate(15, size.w, size.h, fps));
+    rate = bits(s?.quality ?? 85);
+    // The original may be in a format that needs fewer bits, so following a very low rate would ruin the picture.
+    const cap = Math.max(sourceRate, bits(15));
     if (settings?.neverLarger ?? true) rate = Math.min(rate, cap);
   }
-  if (!(await canEncodeVideo('avc', { width: size.w, height: size.h, quality: new Quality({ bitrate: rate }) }))) {
-    throw new Error(`This browser can't make an MP4 of ${size.w} × ${size.h} pixels. Make it smaller with Resize first.`);
+  rate = Math.round(rate); // encoders refuse fractions
+  if (!(await canEncodeVideo(made.codec, { width: size.w, height: size.h, quality: new Quality({ bitrate: rate }) }))) {
+    throw new Error(`This browser can't make ${to === 'mp4' ? 'an MP4' : 'a WebM'} of ${size.w} × ${size.h} pixels. Choose another format, or make it smaller with Resize.`);
   }
   // Frames go straight to the encoder unless something has to be drawn.
   const draw = shaped || info.hdr || size.w !== w || size.h !== h ? painter(doc, w, h, size, info) : null;
   const tries: (VideoMade & { size: number })[] = [], most = limit === Infinity ? 1 : 5;
   const anySize = () => tries.filter((t) => t.size <= limit).sort((a, b) => b.size - a.size)[0];
   for (let attempt = 0; attempt < most; attempt++) {
-    const keepSound = !trim && info.sound === 'aac' && limit === Infinity;
-    const r = await write(input, 'mp4', attempt, ((rate + soundRate) * seconds) / 8, {
+    const keepSound = !trim && info.sound === made.sound && limit === Infinity;
+    const r = await write(input, to, attempt, ((rate + soundRate) * seconds) / 8, {
       trim,
       video: {
-        codec: 'avc', quality: new Quality({ bitrate: rate }), forceTranscode: true, keyFrameInterval: 4,
+        codec: made.codec, quality: new Quality({ bitrate: rate }), forceTranscode: true, keyFrameInterval: 4,
         ...(draw && { allowTransformationMetadata: false, process: draw, processedWidth: size.w, processedHeight: size.h }),
       },
-      audio: silent ? { discard: true } : keepSound ? {} : { codec: 'aac', quality: new Quality({ bitrate: soundRate }), forceTranscode: true },
+      audio: silent ? { discard: true } : keepSound ? {} : { codec: made.sound, quality: new Quality({ bitrate: soundRate }), forceTranscode: true },
       ...(trim && { copy: false as const }), // a copied sound could keep some of what was cut
     }, (n) => share(most === 1 ? n : (attempt + n) / (attempt + 1.5)));
-    tries.push({ ...base, width: size.w, height: size.h, to: 'mp4', value: rate, attempt, lowered, soundLost: r.soundLost, size: r.size });
-    if (limit === Infinity || (r.size <= limit && (r.size > limit * 0.92 || rate >= videoBitrate(100, size.w, size.h, fps)))) break;
+    tries.push({ ...base, width: size.w, height: size.h, to, value: rate, attempt, lowered, soundLost: r.soundLost, size: r.size });
+    if (limit === Infinity || (r.size <= limit && (r.size > limit * 0.92 || rate >= bits(100)))) break;
     const next = nextBitrate(rate, r.size, limit);
     if (Math.abs(next / rate - 1) < 0.02) break;
     rate = next;
   }
   const best = anySize() ?? { ...tries.sort((a, b) => a.size - b.size)[0], fits: limit === Infinity };
   // Keeping the original is only right when it is as easy to play as what was asked for.
-  if (settings?.neverLarger && (info.kind === 'mp4' || info.kind === 'mov') && !shaped && !trim && !doc.clip.mute && !info.hdr && best.size >= fileSize) {
-    try { return { ...(await copy(most, 'mp4')), kept: true }; } catch { /* keep what was made */ }
+  const easy = info.kind === 'mp4' || info.kind === 'mov' ? 'mp4' : info.kind === 'webm' && to === 'webm' ? 'webm' : null;
+  if (settings?.neverLarger && easy && !shaped && !trim && !doc.clip.mute && !info.hdr && best.size >= fileSize) {
+    try { return { ...(await copy(most, easy)), kept: true }; } catch { /* keep what was made */ }
   }
   return best;
 }
