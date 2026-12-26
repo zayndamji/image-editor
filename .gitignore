@@ -16,6 +16,3 @@
 # Build output and dependencies
 node_modules/
 dist/
-
-# History of the separate memory backup
-/.ai-memory-backup
