@@ -1,4 +1,4 @@
-# Image editor
+# Media editor
 
 An image editor with every tool on one screen. It runs entirely in your browser and works on one image or many at once. Your images are never uploaded.
 
@@ -31,7 +31,7 @@ npm run dev
 
 | Command | What it does |
 | --- | --- |
-| `npm run build` | Makes `dist/site/` (upload to any static host) and `dist/image-editor.html` (double-click) |
+| `npm run build` | Makes `dist/site/` (upload to any static host) and `dist/media-editor.html` (double-click) |
 | `npm run preview` | Serves the built site on this computer |
 | `npm test` | Unit tests |
 | `npm run photos` | Downloads 20 test photos from picsum.photos into `tests/photos/`. Git ignores them |

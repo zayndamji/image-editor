@@ -7,7 +7,7 @@ export default defineConfig(({ mode }) => {
   return {
     base: './',
     publicDir: single ? false : 'public',
-    plugins: [codecLinks(), svelte(), single ? singleFile('dist/file', 'dist/image-editor.html') : site()],
+    plugins: [codecLinks(), svelte(), single ? singleFile('dist/file', 'dist/media-editor.html') : site()],
     worker: { format: 'iife' as const, plugins: () => [codecLinks()] },
     optimizeDeps: { exclude: ['@jsquash/avif', '@jsquash/jpeg', '@jsquash/oxipng', '@jsquash/webp'] },
     build: {

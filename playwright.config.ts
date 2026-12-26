@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 const chrome = { channel: 'chrome', viewport: { width: 1280, height: 800 } };
-const single = new URL('./dist/image-editor.html', import.meta.url).href;
+const single = new URL('./dist/media-editor.html', import.meta.url).href;
 export default defineConfig<{ app: string }>({
   testDir: 'tests/e2e',
   timeout: 30_000,

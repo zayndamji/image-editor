@@ -44,7 +44,7 @@
 
 <main class={{ over }}>
   <nav aria-label="Tools">
-    <h1>Image editor</h1>
+    <h1>Media editor</h1>
     <input bind:this={finder} type="search" placeholder="Find a tool" aria-label="Find a tool" bind:value={query}
       onkeydown={(e) => { if (e.key === 'Enter' && found[0]) pick(found[0].tool.id); if (e.key === 'Escape') query = ''; }}>
     <div class="tools">

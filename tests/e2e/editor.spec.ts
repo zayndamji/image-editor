@@ -2,6 +2,11 @@ import { unzipSync } from 'fflate';
 import { detectFormat } from '../../src/lib/files';
 import { apply, compress, expect, look, open, picture, save, test, tool } from './helpers';
 
+test('is called Media editor', async ({ editor: page }) => {
+  await expect(page).toHaveTitle('Media editor');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Media editor');
+});
+
 test('compresses a JPG and saves it', async ({ editor: page }) => {
   const buffer = await picture(page, 1200, 800);
   await open(page, { name: 'photo.jpg', buffer });

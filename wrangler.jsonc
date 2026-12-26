@@ -1,6 +1,6 @@
 // Cloudflare publishes the built site as plain files. There is no server code.
 {
-  "name": "image-editor",
+  "name": "media-editor",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./dist/site" }
 }
