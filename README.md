@@ -9,6 +9,7 @@ An editor for images and videos with every tool on one screen. It runs entirely 
 - Compress a video with a ready-made setup, to a quality, or to a file size in MB. Save it as WebM (smallest), MP4 or GIF, or save one frame as an image.
 - Compress an image with a ready-made setup (AVIF, WebP or JPG), to a quality, or to a file size in KB. Save as JPG, PNG, WebP, AVIF, GIF, BMP or ICO.
 - Crop, rotate, flip, straighten, resize, and add borders, space or rounded corners.
+- Enlarge a photo 2 or 4 times with the AI upscaler, which adds believable detail.
 - Join images into a row, column, grid or animated GIF. Split one into pieces.
 - Adjust color, apply looks such as grayscale or sepia, blur, sharpen, pixelate.
 - Make a color transparent, hide private areas, add text, a logo or a watermark.
@@ -22,6 +23,7 @@ An editor for images and videos with every tool on one screen. It runs entirely 
 - Videos are read and written with Mediabunny and the browser's own video encoder. HDR videos become standard color.
 - Edits are stored as settings and applied when a file is made, by workers in your browser.
 - Encoding uses MozJPEG, OxiPNG, libwebp and libaom, and HEIC opens with libheif, all built as WebAssembly. Their licences are in `licences.txt` next to each build.
+- The AI upscaler runs LocalSR models by Hermes Reisner (CC BY 4.0) on your graphics card through WebGPU.
 - Saved files leave out location and camera details.
 - The page's security policy tells the browser to refuse connections to other sites.
 

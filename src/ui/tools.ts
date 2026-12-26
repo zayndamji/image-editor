@@ -1,6 +1,6 @@
 import { defaultDoc, type Doc } from '../lib/doc';
 
-export type ToolId = 'compress' | 'crop' | 'rotate' | 'resize' | 'frame' | 'adjust' | 'looks' | 'effects' | 'transparency' | 'hide' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'sound' | 'snapshot';
+export type ToolId = 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'looks' | 'effects' | 'transparency' | 'hide' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'sound' | 'snapshot';
 export interface Tool { id: ToolId; name: string; group: string; words: string[]; for?: 'video' | 'both' }
 
 /** `words` are the things people look for. Search shows the matching one next to the tool. */
@@ -14,7 +14,8 @@ export const tools: Tool[] = [
   { id: 'snapshot', name: 'Save a frame', for: 'video', group: 'Video', words: ['screenshot', 'still', 'thumbnail', 'video to JPG', 'video to PNG', 'extract frame'] },
   { id: 'crop', name: 'Crop', for: 'both', group: 'Shape', words: ['cut', 'trim', 'aspect ratio', 'square', 'Instagram', 'story'] },
   { id: 'rotate', name: 'Rotate and flip', for: 'both', group: 'Shape', words: ['turn', 'mirror', 'straighten', 'tilt', 'horizontal', 'vertical', 'orientation'] },
-  { id: 'resize', name: 'Resize', for: 'both', group: 'Shape', words: ['scale', 'downscale', 'enlarge', 'upscale', 'width', 'height', 'percent', 'thumbnail'] },
+  { id: 'resize', name: 'Resize', for: 'both', group: 'Shape', words: ['scale', 'downscale', 'enlarge', 'width', 'height', 'percent', 'thumbnail'] },
+  { id: 'upscale', name: 'AI upscaler', group: 'Shape', words: ['upscale', 'enlarge', 'enhance', 'super resolution', 'increase resolution', 'make bigger', 'unblur', '2x', '4x'] },
   { id: 'frame', name: 'Border and corners', group: 'Shape', words: ['round corners', 'padding', 'margin', 'stroke', 'space around', 'frame', 'polaroid'] },
   { id: 'split', name: 'Split into pieces', group: 'Shape', words: ['slice', 'tiles', 'cut into strips', 'Instagram grid', 'carousel'] },
   { id: 'join', name: 'Join images', group: 'Shape', words: ['collage', 'merge', 'combine', 'side by side', 'stitch', 'sprite sheet', 'make a GIF', 'images to GIF', 'duplicate'] },
@@ -34,6 +35,7 @@ export const parts: Partial<Record<ToolId, (d: Doc) => Partial<Doc>>> = {
   crop: (d) => ({ shape: { ...d.shape, turns: 0, flipH: false, flipV: false, angle: 0 } }),
   rotate: (d) => ({ shape: { ...d.shape, crop: null } }),
   resize: (d) => ({ resize: d.resize }),
+  upscale: (d) => ({ upscale: d.upscale }),
   frame: (d) => ({ frame: d.frame }),
   adjust: (d) => ({ adjust: d.adjust }),
   looks: (d) => ({ effects: { ...defaultDoc.effects, look: d.effects.look } }),

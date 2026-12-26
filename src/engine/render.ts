@@ -1,9 +1,10 @@
 import type { Doc, HideBox, Stamp, TextItem } from '../lib/doc';
 import * as fx from '../lib/effects';
-import { matrix, type Matrix } from '../lib/geometry';
+import { apply, matrix, type Matrix } from '../lib/geometry';
 import { corners, fullMatrix, layout } from '../lib/layout';
 import { arrange, type JoinOptions } from '../lib/join';
 import { resample } from '../lib/resample';
+import type { Still } from './protocol';
 
 type Ctx = OffscreenCanvasRenderingContext2D;
 
@@ -14,27 +15,31 @@ function canvas(w: number, h: number): Ctx {
   return ctx;
 }
 
+const scaled = (p: { x: number; y: number }, k: number): [number, number] => [p.x * k, p.y * k];
+
 /**
- * Applies every edit. The order is fixed: shape, resize, transparency, colour, effects, hidden areas,
+ * Applies every edit. The order is fixed: shape, upscale, resize, transparency, colour, effects, hidden areas,
  * frame, pictures, text. With `maxSide`, everything is drawn smaller for a quick preview.
  */
-export function render(source: ImageBitmap, doc: Doc, maxSide = Infinity): Ctx {
-  const full = layout(doc, source.width, source.height);
+export function render({ bitmap: source, place }: Pick<Still, 'bitmap' | 'place'>, doc: Doc, maxSide = Infinity): Ctx {
+  // Edits are in the original's pixels. An upscaled source has `grow` of its own for each of those.
+  const { x, y, scale: grow, w: W, h: H } = place ?? { x: 0, y: 0, scale: 1, w: source.width, h: source.height };
+  const full = layout(doc, W, H), cw = full.crop.w * grow, ch = full.crop.h * grow;
   const k = Math.min(1, maxSide / Math.max(full.picture.w, full.picture.h));
   const w = Math.max(1, Math.round(full.picture.w * k)), h = Math.max(1, Math.round(full.picture.h * k));
-  const m = matrix(doc.shape, source.width, source.height);
+  const o = matrix(doc.shape, W, H), m: Matrix = [o[0], o[1], o[2], o[3], ...scaled(apply(o, x, y), grow)];
 
   let ctx: Ctx;
-  if (k === 1 && (w !== full.crop.w || h !== full.crop.h)) {
-    const big = canvas(full.crop.w, full.crop.h);
+  if (k === 1 && (w !== cw || h !== ch)) {
+    const big = canvas(cw, ch);
     big.setTransform(...m);
     big.drawImage(source, 0, 0);
-    const small = resample(big.getImageData(0, 0, full.crop.w, full.crop.h).data, full.crop.w, full.crop.h, w, h);
+    const small = resample(big.getImageData(0, 0, cw, ch).data, cw, ch, w, h);
     ctx = canvas(w, h);
     ctx.putImageData(new ImageData(small as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
   } else {
     ctx = canvas(w, h);
-    const sx = w / full.crop.w, sy = h / full.crop.h;
+    const sx = w / cw, sy = h / ch;
     ctx.imageSmoothingEnabled = doc.shape.angle !== 0 || sx !== 1 || sy !== 1;
     ctx.setTransform(m[0] * sx, m[1] * sy, m[2] * sx, m[3] * sy, m[4] * sx, m[5] * sy);
     ctx.drawImage(source, 0, 0);
@@ -50,7 +55,7 @@ export function render(source: ImageBitmap, doc: Doc, maxSide = Infinity): Ctx {
     ctx.globalCompositeOperation = 'source-over';
   }
   if (doc.hide.length) {
-    const f = fullMatrix({ ...doc, frame: { ...doc.frame, padding: 0, border: 0 } }, source.width, source.height);
+    const f = fullMatrix({ ...doc, frame: { ...doc.frame, padding: 0, border: 0 } }, W, H);
     const s = [f[0] * k, f[1] * k, f[2] * k, f[3] * k, f[4] * k, f[5] * k] as Matrix;
     for (const box of doc.hide) hide(ctx, box, s);
   }

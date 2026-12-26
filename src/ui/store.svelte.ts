@@ -2,8 +2,10 @@ import { zip } from 'fflate';
 import { cancel, Cancelled, encode, readRare } from '../engine/pool';
 import { countFrames } from '../engine/source';
 import type { EncodeResult } from '../engine/protocol';
+import { upscaleImage, type Upscaled } from '../engine/upscale';
 import { defaultDoc, defaultSettings, isUntouched, type Doc, type Settings } from '../lib/doc';
 import { detectFormat, formatName, isVideo, outputName, sameFormat, uniqueNames, type Format, type Output, type VideoFormat } from '../lib/files';
+import { covers, noUpscale, tooLarge, wanted, type Wanted } from '../lib/upscale';
 import { defaultVideoSettings, type VideoInfo } from '../lib/video';
 import { fits, type ToolId } from './tools';
 
@@ -19,7 +21,10 @@ export class Item {
   result = $state.raw<Result | null>(null);
   working = $state(false);
   error = $state('');
-  /** How far a video is, from 0 to 1. */
+  /** The last upscaled part. Large, so only the image on screen keeps it. */
+  made = $state.raw<Upscaled | null>(null);
+  upscaling = $state(false);
+  /** How far a video or the upscaler is, from 0 to 1. */
   progress = $state(0);
   /** Where a video is paused or playing, in seconds. */
   time = $state(0);
@@ -64,13 +69,53 @@ export class Item {
       if (this.job?.promise !== promise) return;
       this.working = false;
       this.job = null;
+      if (editor.selected !== this) this.made = null;
     });
     this.job = { doc, output, promise, stop };
     return promise;
   }
+  upscaled(doc: Doc): Upscaled | null {
+    return doc.upscale.scale > 1 && this.made && covers(this.made, doc, this.w, this.h) ? this.made : null;
+  }
+  /** Upscales what these edits show, unless that is done or under way. */
+  upscale(doc: Doc = this.doc): Promise<Upscaled | null> {
+    if (this.video || doc.upscale.scale === 1) return Promise.resolve(null);
+    const have = this.upscaled(doc);
+    if (have) return Promise.resolve(have);
+    if (this.growing && covers(this.growing.want, doc, this.w, this.h)) return this.growing.promise;
+    if (tooLarge(doc, this.w, this.h)) return Promise.reject(new Error('This is too large to upscale. Crop it first, or choose 2× in the AI upscaler.'));
+    this.growing?.stop.abort(new Cancelled());
+    const stop = new AbortController(), want = wanted(doc, this.w, this.h);
+    this.upscaling = true;
+    this.progress = 0;
+    const promise = upscaleImage(this.source, want, (p) => { if (this.growing?.stop === stop) this.progress = p; }, stop.signal)
+      .then((made) => { if (editor.selected === this || this.job) this.made = made; return made; })
+      .finally(() => { if (this.growing?.stop === stop) { this.growing = null; this.upscaling = false; } });
+    this.growing = { want, promise, stop };
+    return promise;
+  }
+  private growing: { want: Wanted; promise: Promise<Upscaled>; stop: AbortController } | null = null;
+  /** Upscales now, so the preview shows it, and keeps any error for the screen. */
+  prepare() {
+    const { doc } = this;
+    if (doc.upscale.scale === 1 || this.video) return;
+    this.error = '';
+    this.upscale(doc).catch((e) => { if (!(e instanceof Cancelled)) this.error = (e as Error).message; });
+  }
   /** Stops work that no longer matches the edits. */
   settle() {
+    if (this.growing && !covers(this.growing.want, this.doc, this.w, this.h)) this.stopUpscale();
     if (this.job && (this.job.doc !== this.doc || this.job.output !== this.output)) this.stop();
+  }
+  /** Frees memory when another image is shown. A file being made still finishes. */
+  rest() {
+    this.made = null;
+    if (!this.job) this.stopUpscale();
+  }
+  stopUpscale() {
+    this.growing?.stop.abort(new Cancelled());
+    this.growing = null;
+    this.upscaling = false;
   }
   stop() {
     const { job } = this;
@@ -116,7 +161,7 @@ class Editor {
   private lastEdit = { label: '', at: 0 };
 
   get selected() { return this.chosen; }
-  set selected(item: Item | null) { if (item === this.chosen) return; this.leave(); this.chosen = item; if (item && !fits(this.open_, item)) this.open_ = 'compress'; }
+  set selected(item: Item | null) { if (item === this.chosen) return; this.leave(); this.chosen?.rest(); this.chosen = item; if (item && !fits(this.open_, item)) this.open_ = 'compress'; item?.prepare(); }
   get tool() { return this.open_; }
   set tool(id: ToolId) { if (id !== this.open_) this.leave(); this.open_ = id; }
   private leave() {
@@ -148,6 +193,7 @@ class Editor {
 
   remove(item: Item) {
     item.stop();
+    item.stopUpscale();
     const at = this.items.indexOf(item);
     this.items = this.items.filter((i) => i !== item);
     if (this.chosen === item) { this.selected = this.items[Math.min(at, this.items.length - 1)] ?? null; this.left = null; }
@@ -190,6 +236,7 @@ class Editor {
     this.future = [];
     run();
     for (const i of this.items) i.settle();
+    this.chosen?.prepare();
   }
 
   private snapshot(): Snapshot { return new Map(this.items.map((i) => [i.id, { doc: i.doc, output: i.output }])); }
@@ -203,6 +250,7 @@ class Editor {
       if (s) { item.doc = s.doc; item.output = s.output; }
       item.settle();
     }
+    this.chosen?.prepare();
   }
   /** Takes back the last try-out change first, then applied ones. */
   undo() {
@@ -248,6 +296,8 @@ class Editor {
     if (lost) this.message = `${lost} of the ${this.words} could not be made, so the zip leaves them out.`;
     this.saveZip(await Promise.all(made.map(async (m, n) => ({ name: names[n], data: new Uint8Array(await m.blob.arrayBuffer()) }))), `${this.words}.zip`);
   }
+  /** Stops the upscaler and takes it off this image. */
+  stopUpscale(item: Item) { this.change(() => { item.doc = { ...item.doc, upscale: noUpscale }; }); }
   /** Stops making a video. If it was being compressed, that request goes too. */
   stop(item: Item) {
     item.stop();

@@ -1,6 +1,7 @@
 import type { Output } from './files';
 import { defaultVideoSettings, noClip, type Clip, type VideoSettings } from './video';
 import { noEdits, type Edits, type Resize } from './geometry';
+import { noUpscale, type Upscale } from './upscale';
 
 export interface Adjust { brightness: number; contrast: number; saturation: number; warmth: number; hue: number }
 export type Look = 'none' | 'grayscale' | 'sepia' | 'invert' | 'threshold' | 'dither' | 'posterize';
@@ -27,7 +28,7 @@ export interface Frame { padding: number; paddingColor: string | null; border: n
 
 /** Everything done to one image. Never changed in place: each edit makes a new object. */
 export interface Doc {
-  shape: Edits; resize: Resize; adjust: Adjust; effects: Effects; transparency: Transparency;
+  shape: Edits; upscale: Upscale; resize: Resize; adjust: Adjust; effects: Effects; transparency: Transparency;
   hide: HideBox[]; text: TextItem[]; stamps: Stamp[]; frame: Frame; animation: Animation;
   /** For videos only. */
   clip: Clip;
@@ -47,6 +48,7 @@ export interface Settings {
 
 export const defaultDoc: Doc = {
   shape: noEdits,
+  upscale: noUpscale,
   resize: { mode: 'none', value: 0 },
   adjust: { brightness: 0, contrast: 0, saturation: 0, warmth: 0, hue: 0 },
   effects: { look: 'none', level: 50, blur: 0, sharpen: 0, pixelate: 0, noise: 0, vignette: 0 },

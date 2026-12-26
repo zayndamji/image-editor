@@ -4,7 +4,9 @@ import type { JoinOptions } from '../lib/join';
 
 /** Codecs that come as a separate .wasm file. */
 export type Codec = 'jpeg' | 'png' | 'webp' | 'avif' | 'heic';
-export interface Still { bitmap: ImageBitmap; delay: number }
+/** Where a bitmap sits in the original, when it is an upscaled part of it. `w` and `h` are the original's size. */
+export interface Place { x: number; y: number; scale: number; w: number; h: number }
+export interface Still { bitmap: ImageBitmap; delay: number; place?: Place }
 
 // The page decodes images and makes files. In Safari, a worker in a page opened by double-click can't read
 // any Blob, so only bitmaps and bytes cross.
@@ -12,10 +14,10 @@ export type Request =
   | { type: 'wasm'; codec: Codec; bytes: ArrayBuffer }
   /** More than one frame makes an animated GIF. */
   | { type: 'encode'; id: number; frames: Still[]; original: ArrayBuffer | null; canClean: boolean; limit: number | null; to: Output; doc: Doc; settings: Settings }
-  | { type: 'preview'; id: number; bitmap: ImageBitmap | null; doc: Doc; maxSide: number } // null: same image as last time
+  | { type: 'preview'; id: number; image: Still | null; doc: Doc; maxSide: number } // null: same image as last time
   | { type: 'import'; id: number; format: 'heic' | 'tiff'; bytes: ArrayBuffer }
-  | { type: 'split'; id: number; bitmap: ImageBitmap; to: Output; doc: Doc; settings: Settings; columns: number; rows: number }
-  | { type: 'join'; id: number; images: { bitmap: ImageBitmap; doc: Doc }[]; options: JoinOptions };
+  | { type: 'split'; id: number; image: Still; to: Output; doc: Doc; settings: Settings; columns: number; rows: number }
+  | { type: 'join'; id: number; images: { image: Still; doc: Doc }[]; options: JoinOptions };
 
 export interface Made {
   bytes: Uint8Array<ArrayBuffer>; width: number; height: number;

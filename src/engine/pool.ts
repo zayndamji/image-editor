@@ -7,8 +7,9 @@ import { isUntouched, type Doc, type Settings } from '../lib/doc';
 import { mimeType, type Output } from '../lib/files';
 import type { JoinOptions } from '../lib/join';
 import { canStrip } from '../lib/metadata';
+import type { Upscaled } from './upscale';
 import type { Codec, EncodeResult, RawPixels, Reply, Request, Still } from './protocol';
-import { still, stills, type Source } from './source';
+import { finished, still, stills, type Source } from './source';
 import EngineWorker from './worker?worker&inline';
 
 const urls: Record<Codec, string> = { jpeg, png, webp, avif, heic };
@@ -113,7 +114,7 @@ export function encode(key: string, job: EncodeJob, urgent: boolean): Promise<En
 // Previews use their own worker and skip ahead to the newest request.
 interface PreviewJob { from: Source; doc: Doc; maxSide: number; show: (b: ImageBitmap) => void; fail: (message: string) => void }
 let painter: Worker | null = null, painting: PreviewJob | null = null, latest: PreviewJob | null = null;
-let shown = { source: null as Blob | null, frame: 0 }; // the image the painter already has
+let shown = { source: null as Blob | null, frame: 0, up: null as Upscaled | null }; // the image the painter already has
 
 export function preview(job: PreviewJob) {
   latest = job;
@@ -123,14 +124,14 @@ async function paint() {
   painting = latest;
   latest = null;
   if (!painting) return;
-  const { from, doc, maxSide } = painting, { frame } = doc.animation;
-  let bitmap: ImageBitmap | null = null;
-  if (from.source !== shown.source || (from.frames > 1 && frame !== shown.frame)) {
-    try { bitmap = await still(from, frame); } catch {
+  const { from, doc, maxSide } = painting, { frame } = doc.animation, up = from.upscaled?.(doc) ?? null;
+  let image: Still | null = null;
+  if (from.source !== shown.source || up !== shown.up || (from.frames > 1 && frame !== shown.frame)) {
+    try { image = await still(from, frame, up); } catch {
       painting.fail('The image could not be shown.');
       return void paint();
     }
-    shown = { source: from.source, frame };
+    shown = { source: from.source, frame, up };
   }
   painter ??= new EngineWorker();
   painter.onmessage = ({ data }: MessageEvent<Reply>) => {
@@ -146,7 +147,7 @@ async function paint() {
     painting?.fail('The preview ran out of memory.');
     void paint();
   };
-  painter.postMessage({ type: 'preview', id: 0, bitmap, doc, maxSide } satisfies Request, bitmap ? [bitmap] : []);
+  painter.postMessage({ type: 'preview', id: 0, image, doc, maxSide } satisfies Request, image ? [image.bitmap] : []);
 }
 
 /** One-off work in a worker of its own. */
@@ -169,10 +170,10 @@ export async function readRare(format: 'heic' | 'tiff', bytes: ArrayBuffer): Pro
   return r.pixels;
 }
 export async function split(from: Source, doc: Doc, to: Output, settings: Settings, columns: number, rows: number) {
-  const bitmap = await still(from, doc.animation.frame);
-  return files(await task(codecFor(to), { type: 'split', id: 0, bitmap, to, doc, settings, columns, rows }, [bitmap]));
+  const image = await finished(from, doc);
+  return files(await task(codecFor(to), { type: 'split', id: 0, image, to, doc, settings, columns, rows }, [image.bitmap]));
 }
 export async function join(list: { from: Source; doc: Doc }[], options: JoinOptions): Promise<Uint8Array<ArrayBuffer>> {
-  const images = await Promise.all(list.map(async ({ from, doc }) => ({ bitmap: await still(from, doc.animation.frame), doc })));
-  return files(await task('png', { type: 'join', id: 0, images, options }, images.map((i) => i.bitmap)))[0];
+  const images = await Promise.all(list.map(async ({ from, doc }) => ({ image: await finished(from, doc), doc })));
+  return files(await task('png', { type: 'join', id: 0, images, options }, images.map((i) => i.image.bitmap)))[0];
 }

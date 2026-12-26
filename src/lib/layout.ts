@@ -1,10 +1,10 @@
 import type { Doc } from './doc';
 import { apply, effectiveCrop, matrix, resizedSize, roundCrop, type Matrix } from './geometry';
 
-/** Sizes of each stage: the crop, the resized picture, and the finished image with its frame. */
+/** Sizes of each stage: the crop in the original's pixels, the resized picture, and the finished image with its frame. */
 export function layout(doc: Doc, w: number, h: number) {
   const crop = roundCrop(effectiveCrop(doc.shape, w, h), doc.shape.angle !== 0);
-  const picture = resizedSize(crop.w, crop.h, doc.resize);
+  const picture = resizedSize(crop.w * doc.upscale.scale, crop.h * doc.upscale.scale, doc.resize);
   const short = Math.min(picture.w, picture.h) / 100;
   const padding = Math.round(doc.frame.padding * short), border = Math.round(doc.frame.border * short);
   const inset = padding + border;

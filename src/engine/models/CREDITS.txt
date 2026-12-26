@@ -1,0 +1,8 @@
+upscale-best.bin and upscale-fast.bin
+
+LocalSR models by Hermes Reisner (https://github.com/HerRei/localsr-models), CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+Copyright (c) 2026 Hermes Reisner
+
+Made from 4xLocalSRPhoto_PULSE-96x12.safetensors (best) and 4xLocalSRPhoto_PULSE-64x8.safetensors (fast).
+Changed: numbers rounded to 16 bits and reordered for this editor's WebGPU code.

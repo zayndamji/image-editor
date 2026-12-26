@@ -3,12 +3,12 @@ import { stripMetadata } from '../lib/metadata';
 import type { Output } from '../lib/files';
 import { addWasm, encode, encodeAnimation, getWasm, pngExact } from './encode';
 import { read } from './import';
-import type { Made, Reply, Request } from './protocol';
+import type { Made, Reply, Request, Still } from './protocol';
 import { join, render } from './render';
 
 type Of<T extends Request['type']> = Extract<Request, { type: T }>;
 const send = (reply: Reply, transfer: Transferable[] = []) => self.postMessage(reply, { transfer });
-let held: ImageBitmap | null = null;
+let held: Still | null = null;
 
 const pixels = (ctx: OffscreenCanvasRenderingContext2D) => {
   const { width, height } = ctx.canvas;
@@ -17,10 +17,10 @@ const pixels = (ctx: OffscreenCanvasRenderingContext2D) => {
 const own = (bytes: Uint8Array) => bytes as Uint8Array<ArrayBuffer>;
 
 async function runEncode(r: Of<'encode'>): Promise<Made> {
-  const drawn = r.frames.map(({ bitmap, delay }) => {
-    const p = pixels(render(bitmap, r.doc));
-    bitmap.close();
-    return { ...p, delay };
+  const drawn = r.frames.map((f) => {
+    const p = pixels(render(f, r.doc));
+    f.bitmap.close();
+    return { ...p, delay: f.delay };
   });
   const { width, height } = drawn[0];
   const out = drawn.length > 1 ? await encodeAnimation(drawn, width, height, r.settings) : await encode(drawn[0], r.to, r.settings, r.limit);
@@ -35,7 +35,7 @@ async function runEncode(r: Of<'encode'>): Promise<Made> {
 }
 
 async function runSplit(r: Of<'split'>) {
-  const whole = render(r.bitmap, r.doc), { width: W, height: H } = whole.canvas, files: Uint8Array<ArrayBuffer>[] = [];
+  const whole = render(r.image, r.doc), { width: W, height: H } = whole.canvas, files: Uint8Array<ArrayBuffer>[] = [];
   const edge = (i: number, n: number, size: number) => Math.round((i * size) / n);
   for (let y = 0; y < r.rows; y++) for (let x = 0; x < r.columns; x++) {
     const x0 = edge(x, r.columns, W), y0 = edge(y, r.rows, H), w = edge(x + 1, r.columns, W) - x0, h = edge(y + 1, r.rows, H) - y0;
@@ -46,7 +46,7 @@ async function runSplit(r: Of<'split'>) {
 }
 
 async function runJoin(r: Of<'join'>) {
-  const made = join(r.images.map(({ bitmap, doc }) => { const c = render(bitmap, doc); bitmap.close(); return c; }), r.options).map(pixels);
+  const made = join(r.images.map(({ image, doc }) => { const c = render(image, doc); image.bitmap.close(); return c; }), r.options).map(pixels);
   if (r.options.layout !== 'animation') return own(await pngExact(made[0]));
   const { width, height } = made[0];
   const settings: Settings = { ...defaultSettings, format: 'gif', mode: 'quality', colors: 256 };
@@ -66,9 +66,9 @@ self.onmessage = async ({ data: r }: MessageEvent<Request>) => {
     }
     if (r.type === 'split') return send({ id: r.id, ok: true, files: await runSplit(r) });
     if (r.type === 'join') return send({ id: r.id, ok: true, files: [await runJoin(r)] });
-    if (r.bitmap) {
-      held?.close();
-      held = r.bitmap;
+    if (r.image) {
+      held?.bitmap.close();
+      held = r.image;
     }
     const preview = (render(held!, r.doc, r.maxSide).canvas as OffscreenCanvas).transferToImageBitmap();
     send({ id: r.id, ok: true, preview }, [preview]);

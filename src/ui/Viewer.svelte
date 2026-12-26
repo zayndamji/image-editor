@@ -24,8 +24,9 @@
   $effect(() => { void item.id; untrack(() => { zoom = null; pan = { x: 0, y: 0 }; }); });
   $effect(() => {
     if (item.video) return;
+    void item.made; // drawn again once it is upscaled
     preview({
-      from: item, doc, maxSide: comparing ? 8192 : 1600, // comparing needs the real pixels
+      from: item, doc, maxSide: comparing || editor.tool === 'upscale' ? 8192 : 1600, // comparing needs the real pixels
       show: (b) => {
         error = '';
         if (!canvas) return b.close();

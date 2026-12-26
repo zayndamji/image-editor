@@ -6,6 +6,7 @@
   import { cropAll } from './crop';
   import Details from './Details.svelte';
   import Frames from './Frames.svelte';
+  import Upscale from './Upscale.svelte';
   import VideoPanel from './VideoPanel.svelte';
   import Split from './Split.svelte';
   import Slider from './Slider.svelte';
@@ -84,7 +85,8 @@
       editor.edit(`stamp-${id}`, (d) => ({ ...d, stamps: [...d.stamps, { id, name: file.name, picture, x: 0.5, y: 0.5, size: 25, opacity: 100, angle: 0, repeat: false }] }));
     } catch { pictureNote = `${file.name} could not be opened.`; }
   }
-  const resizeStart: Record<Resize['mode'], () => number> = { none: () => 0, percent: () => 50, longest: () => Math.min(2000, Math.max(crop.w, crop.h)), width: () => crop.w, height: () => crop.h };
+  const before = $derived({ w: crop.w * doc.upscale.scale, h: crop.h * doc.upscale.scale });
+  const resizeStart: Record<Resize['mode'], () => number> = { none: () => 0, percent: () => 50, longest: () => Math.min(2000, Math.max(before.w, before.h)), width: () => before.w, height: () => before.h };
   const result = $derived(layout(doc, item.w, item.h).picture);
   const format = (v: string) => editor.set({ format: v as Settings['format'], quality: goodQuality(v as Settings['format']) });
   const setup = $derived(setups.find((p) => p.format === s.format && p.quality === s.quality && s.mode === 'quality' && !s.lossless));
@@ -193,8 +195,11 @@
   {:else if doc.resize.mode !== 'none'}
     <label class="field">Pixels<input type="number" min="1" max="16000" value={doc.resize.value} onchange={(e) => { const v = Math.round(e.currentTarget.valueAsNumber); if (v >= 1 && v <= 16000) part('resize', { value: v }); else e.currentTarget.value = String(doc.resize.value); }}></label>
   {/if}
-  <p>{crop.w} × {crop.h} becomes {result.w} × {result.h} px</p>
-  {#if result.w > crop.w}<p class="soft">Enlarging can't add detail, so the image will look softer.</p>{/if}
+  <p>{before.w} × {before.h} becomes {result.w} × {result.h} px</p>
+  {#if result.w > before.w}<p class="soft">Enlarging here can't add detail, so the image will look softer.{#if !item.video} The AI upscaler keeps it sharper.{/if}</p>{/if}
+
+{:else if editor.tool === 'upscale'}
+  <Upscale {item} />
 
 {:else if editor.tool === 'frame'}
   <Slider label="Rounded corners" value={f.radius} min={0} max={50} unit="%" onchange={(radius) => setFrame({ radius })} />

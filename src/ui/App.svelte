@@ -87,7 +87,7 @@
           <div class={['file', { selected: i === item }]} {@attach (node) => { if (i === item) node.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }}>
             <button class="show" aria-pressed={i === item} onclick={() => (editor.selected = i)}>
               <img src={i.thumb} alt=""><span><b>{i.name}</b>
-              <small>{#if i.error}Failed{:else if i.working}{i.video ? `Working… ${Math.round(i.progress * 100)}%` : 'Working…'}{:else if i.current}{fileSize(i.current.data.blob.size)}, {savedText(i.size, i.current.data.blob.size)}{:else}{fileSize(i.size)}{#if i.changed}, edited{/if}{/if}</small></span>
+              <small>{#if i.error}Failed{:else if i.upscaling}Upscaling… {Math.round(i.progress * 100)}%{:else if i.working}{i.video ? `Working… ${Math.round(i.progress * 100)}%` : 'Working…'}{:else if i.current}{fileSize(i.current.data.blob.size)}, {savedText(i.size, i.current.data.blob.size)}{:else}{fileSize(i.size)}{#if i.changed}, edited{/if}{/if}</small></span>
             </button>
             <button class="close" aria-label="Close {i.name}" onclick={() => editor.remove(i)}>×</button>
           </div>
@@ -120,6 +120,8 @@
     {#if item}
       <footer>
         {#if item.error}<p role="alert">{item.error}</p>
+        {:else if item.upscaling}<p class="soft">Upscaling… {Math.round(item.progress * 100)}%</p>
+          <div class="row stop"><progress value={item.progress} aria-label="Progress"></progress><button onclick={() => editor.stopUpscale(item)}>Stop</button></div>
         {:else if item.working && item.video}<p class="soft">Working… {Math.round(item.progress * 100)}%</p>
           <div class="row stop"><progress value={item.progress} aria-label="Progress"></progress>{#if editor.tool !== 'compress'}<button onclick={() => editor.stop(item)}>Stop</button>{/if}</div>
         {:else if item.working}<p class="soft">Working…</p>
