@@ -118,3 +118,11 @@ test('keeps the current image and the add button in view with many files open', 
   await done(page);
   await expect(page.getByRole('button', { name: /^new\.png/ })).toBeInViewport({ ratio: 1 });
 });
+
+test('says what to do when a format makes the file larger', async ({ editor: page }) => {
+  await open(page, { name: 'photo.jpg', buffer: await picture(page, 900, 600) });
+  await expect(page.getByText(/larger than the original/)).toHaveCount(0);
+  await page.getByLabel(/Format/).selectOption('bmp');
+  await done(page);
+  await expect(page.getByText(/larger than the original/)).toBeVisible();
+});

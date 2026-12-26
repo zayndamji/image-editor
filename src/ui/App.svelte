@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isUntouched } from '../lib/doc';
   import { detectFormat, fileSize, imageFromText, savedText } from '../lib/files';
   import Create from './Create.svelte';
   import CropView from './CropView.svelte';
@@ -108,6 +109,9 @@
           <p class={['result', { working: item.working }]}><b>{fileSize(r.blob.size)}</b> {savedText(item.size, r.blob.size)}<br>
             <span class="soft">{r.width} × {r.height} px{#if editor.settings.mode === 'size' && !r.kept}, {['png', 'gif'].includes(editor.outputOf(item)) ? `${r.value} colors` : `quality ${r.value}`}{/if}</span></p>
           {#if r.kept}<p class="soft">The original was already smaller, so its pixels were kept.{#if !r.clean} Any location or camera details in it are still inside.{/if}</p>{/if}
+          {#if !r.kept && r.fits && r.blob.size > item.size && isUntouched(item.doc)}
+            <p>This is larger than the original. {['webp', 'avif'].includes(editor.outputOf(item)) ? 'Try a lower quality, or keep the original.' : 'For a smaller file, try WebP or AVIF.'}</p>
+          {/if}
           {#if !r.fits}<p role="alert">This is as small as it gets at these dimensions. Allow a smaller image, or pick another format.</p>{/if}
         {:else}<p class="soft">Working…</p>{/if}
         <div class="row">

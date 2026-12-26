@@ -75,9 +75,21 @@ describe('crop limits', () => {
   });
 
   it('rounds to whole pixels without growing', () => {
-    expect(roundCrop({ x: 1.2, y: 0, w: 10, h: 10.9999999 })).toEqual({ x: 2, y: 0, w: 9, h: 11 });
+    expect(roundCrop({ x: 1.2, y: 0, w: 10, h: 10.9999999 })).toEqual({ x: 1, y: 0, w: 10, h: 11 });
     expect(roundCrop({ x: 1.2, y: 1.2, w: 0.1, h: 0.1 })).toMatchObject({ w: 1, h: 1 });
   });
+});
+
+it('keeps a square crop square when it starts on half a pixel', () => {
+  for (const [w, h] of [[1280, 901], [1280, 805], [901, 1280]]) {
+    const c = roundCrop(fitRatio(1, w, h, 0));
+    expect(c.w).toBe(c.h);
+    expect(c.w).toBe(Math.min(w, h));
+    expect(isInside(c, w, h, 0)).toBe(true);
+  }
+  const tilted = roundCrop(fitRatio(1, 1280, 901, 7), true);
+  expect(tilted.w).toBe(tilted.h);
+  expect(isInside(tilted, 1280, 901, 7)).toBe(true);
 });
 
 describe('resize', () => {

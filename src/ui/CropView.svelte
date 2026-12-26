@@ -65,7 +65,7 @@
     const n = e.shiftKey ? 10 : 1;
     put({ ...crop, x: crop.x + d[0] * n, y: crop.y + d[1] * n }, crop, false);
   }
-  const shown = $derived(roundCrop(crop));
+  const shown = $derived(roundCrop(crop, shape.angle !== 0));
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->

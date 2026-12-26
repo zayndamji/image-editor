@@ -34,6 +34,7 @@ npm run dev
 | `npm run build` | Makes `dist/site/` (upload to any static host) and `dist/image-editor.html` (double-click) |
 | `npm run preview` | Serves the built site on this computer |
 | `npm test` | Unit tests |
+| `npm run photos` | Downloads 20 test photos from picsum.photos into `tests/photos/`. Git ignores them |
 | `npm run test:e2e` | Builds, then tests both versions in Chrome |
 | `npm run check` | Type check |
 

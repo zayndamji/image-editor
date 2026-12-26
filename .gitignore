@@ -20,3 +20,7 @@ dist/
 # Test output
 test-results/
 playwright-report/
+
+# Test photos, downloaded with npm run photos
+tests/photos/*.jpg
+tests/photos/*.webp

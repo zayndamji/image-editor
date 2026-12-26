@@ -92,7 +92,7 @@ export async function encode(p: Pixels, format: Output, s: Settings): Promise<En
   const limit = s.targetKB * 1000, [min, max] = format === 'png' ? [s.shrink ? 32 : 2, 256] : [s.shrink ? 40 : 5, 95];
   let now = p;
   for (;;) {
-    const best = await largestThatFits((v) => at(now, v), limit, min, max);
+    const best = await largestThatFits((v) => at(now, v), limit, min, max, s.shrink);
     if (best.fits || !s.shrink || Math.min(now.width, now.height) < 32) {
       return { ...best.result, width: now.width, height: now.height, value: best.value, fits: best.fits };
     }

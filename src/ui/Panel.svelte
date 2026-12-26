@@ -28,7 +28,7 @@
   }
 
   const full = $derived(orientedSize(item.w, item.h, doc.shape.turns));
-  const crop = $derived(roundCrop(effectiveCrop(doc.shape, item.w, item.h)));
+  const crop = $derived(roundCrop(effectiveCrop(doc.shape, item.w, item.h), doc.shape.angle !== 0));
   const ratios = $derived<[string, number | null][]>([['Free', null], ['Original', full.w / full.h], ['1:1', 1], ['4:3', 4 / 3], ['3:2', 3 / 2], ['16:9', 16 / 9], ['3:4', 3 / 4], ['2:3', 2 / 3], ['9:16', 9 / 16], ['4:5', 4 / 5]]);
   let ratioName = $state('Free');
   function pickRatio(name: string, value: number | null) {

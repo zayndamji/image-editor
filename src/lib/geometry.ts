@@ -97,21 +97,25 @@ export function flip(e: Edits, axis: 'h' | 'v', w: number, h: number): Edits {
     : { ...e, angle, flipV: !e.flipV, crop: c && { ...c, y: H - c.y - c.h } };
 }
 
-/** Whole pixels inside the box, at least one. */
-export function roundCrop(r: Rect): Rect {
-  const eps = 1e-4;
-  const x = Math.ceil(r.x - eps) + 0, y = Math.ceil(r.y - eps) + 0; // + 0 turns -0 into 0
-  return {
-    x, y,
-    w: Math.max(1, Math.floor(r.x + r.w + eps) - x),
-    h: Math.max(1, Math.floor(r.y + r.h + eps) - y),
-  };
+/**
+ * Whole pixels, at least one. Both sides round the same way, so a square stays square. On a tilted image
+ * the result must stay inside the box, or a corner would show past the picture.
+ */
+export function roundCrop(r: Rect, tilted = false): Rect {
+  const eps = 1e-4, w = Math.floor(r.w + eps), h = Math.floor(r.h + eps);
+  let x = Math.floor(r.x + eps), y = Math.floor(r.y + eps), less = 0;
+  if (tilted) {
+    const moved = { x: Math.ceil(r.x - eps), y: Math.ceil(r.y - eps) };
+    if (moved.x !== x || moved.y !== y) less = 1;
+    ({ x, y } = moved);
+  }
+  return { x: x + 0, y: y + 0, w: Math.max(1, w - less), h: Math.max(1, h - less) }; // + 0 turns -0 into 0
 }
 
 /** Source pixels to cropped output pixels, as canvas setTransform arguments. */
 export function matrix(e: Edits, w: number, h: number): Matrix {
   const { w: W, h: H } = orientedSize(w, h, e.turns);
-  const crop = roundCrop(effectiveCrop(e, w, h));
+  const crop = roundCrop(effectiveCrop(e, w, h), e.angle !== 0);
   // Exact integers for the turn, so an untilted image is copied pixel for pixel.
   const [ta, tb, tc, td] = [[1, 0, 0, 1], [0, 1, -1, 0], [-1, 0, 0, -1], [0, -1, 1, 0]][e.turns];
   const fx = e.flipH ? -1 : 1, fy = e.flipV ? -1 : 1;

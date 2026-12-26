@@ -70,6 +70,21 @@ describe('largestThatFits', () => {
     expect(r).toMatchObject({ value: 55, fits: true });
     expect(tries).toBeLessThanOrEqual(8);
   });
+  it('needs only a few tries on sizes that grow like real files', async () => {
+    for (const limit of [60_000, 200_000, 500_000, 900_000]) {
+      let tries = 0;
+      const real = async (q: number) => (tries++, { size: Math.round(40_000 * Math.exp(q * 0.035) + 300 * q) });
+      const r = await largestThatFits(real, limit, 5, 95);
+      expect(r.fits).toBe(true);
+      expect(r.result.size).toBeGreaterThan(limit * 0.94);
+      expect(tries, `${limit}`).toBeLessThanOrEqual(5);
+    }
+  });
+  it('gives up after one try when asked to check the smallest first', async () => {
+    let tries = 0;
+    expect(await largestThatFits(async (q) => (tries++, encode(q)), 50, 1, 100, true)).toMatchObject({ value: 1, fits: false });
+    expect(tries).toBe(1);
+  });
   it('returns the smallest result when nothing fits', async () => {
     expect(await largestThatFits(encode, 50, 1, 100)).toMatchObject({ value: 1, fits: false });
   });
