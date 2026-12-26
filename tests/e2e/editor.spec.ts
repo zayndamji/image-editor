@@ -187,8 +187,8 @@ test('finds tools by what they do, and explains files it cannot open', async ({ 
   await page.getByLabel('Find a tool').fill('watermark');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Text' })).toBeVisible();
-  await page.locator('input[type=file]').setInputFiles({ name: 'notes.txt', mimeType: '', buffer: Buffer.from('hello') });
-  await expect(page.getByRole('alert')).toContainText('notes.txt is not an image');
+  await page.locator('input[type=file]').setInputFiles({ name: 'notes.pdf', mimeType: '', buffer: Buffer.from('%PDF-1.7') });
+  await expect(page.getByRole('alert')).toContainText('notes.pdf is not a file this editor can open');
 });
 
 test('blocks uploads, from the page and from its workers', async ({ page }) => {

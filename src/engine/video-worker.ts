@@ -11,7 +11,7 @@ import { clipRange, evenSize, formatShare, nextBitrate, poorest, videoBitrate, t
 import { hdrFilter } from './hdr-gl';
 import rampHlg from './ramp-hlg.mp4?inline';
 import rampPq from './ramp-pq.mp4?inline';
-import type { FromVideoWorker, ToVideoWorker, VideoJob, VideoMade, VideoOpened } from './video-protocol';
+import { onlySound, type FromVideoWorker, type ToVideoWorker, type VideoJob, type VideoMade, type VideoOpened } from './video-protocol';
 
 type Of<T extends VideoJob['type']> = Extract<VideoJob, { type: T }>;
 const send = (m: FromVideoWorker, transfer: Transferable[] = []) => self.postMessage(m, { transfer });
@@ -28,7 +28,7 @@ const openInput = (size: number) => new Input({
 });
 async function pictureTrack(input: Input) {
   const track = await input.getPrimaryVideoTrack();
-  if (!track) throw new Error('It has no picture, only sound.');
+  if (!track) throw new Error(onlySound);
   return track;
 }
 

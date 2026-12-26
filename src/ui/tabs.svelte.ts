@@ -1,0 +1,10 @@
+export const tabNames = { photo: 'Photos', video: 'Video', audio: 'Audio', text: 'Text' };
+export type Tab = keyof typeof tabNames;
+
+/** Which kind of media is on screen. Each tab keeps its own files, tools and undo steps. */
+class Tabs {
+  now = $state<Tab>('photo');
+  /** Something the person should know, such as a file that could not be opened. */
+  message = $state('');
+}
+export const tabs = new Tabs();

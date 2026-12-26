@@ -6,8 +6,10 @@ import { upscaleImage, type Upscaled } from '../engine/upscale';
 import { defaultDoc, defaultSettings, isUntouched, type Doc, type Settings } from '../lib/doc';
 import { detectFormat, formatName, isVideo, outputName, sameFormat, uniqueNames, type Format, type Output, type VideoFormat } from '../lib/files';
 import { covers, noUpscale, tooLarge, wanted, type Wanted } from '../lib/upscale';
+import { onlySound } from '../engine/video-protocol';
 import { defaultVideoSettings, type VideoInfo } from '../lib/video';
-import { fits, type ToolId } from './tools';
+import { tabs } from './tabs.svelte';
+import type { ToolId } from './tools';
 
 /** The video part of the engine is large, so it loads with the first video. */
 export const videoEngine = () => import('../engine/video').catch(() => { throw new Error('The video tools could not be loaded. Connect to the internet once, then reload.'); });
@@ -69,7 +71,7 @@ export class Item {
       if (this.job?.promise !== promise) return;
       this.working = false;
       this.job = null;
-      if (editor.selected !== this) this.made = null;
+      if (!editor.isChosen(this)) this.made = null;
     });
     this.job = { doc, output, promise, stop };
     return promise;
@@ -89,7 +91,7 @@ export class Item {
     this.upscaling = true;
     this.progress = 0;
     const promise = upscaleImage(this.source, want, (p) => { if (this.growing?.stop === stop) this.progress = p; }, stop.signal)
-      .then((made) => { if (editor.selected === this || this.job) this.made = made; return made; })
+      .then((made) => { if (editor.isChosen(this) || this.job) this.made = made; return made; })
       .finally(() => { if (this.growing?.stop === stop) { this.growing = null; this.upscaling = false; } });
     this.growing = { want, promise, stop };
     return promise;
@@ -140,14 +142,11 @@ function savedSettings(): Settings {
   } catch { return defaultSettings; }
 }
 
-class Editor {
+/** What a tab keeps to itself, so switching between photos and videos loses nothing. */
+class Room {
   items = $state.raw<Item[]>([]);
-  private chosen = $state.raw<Item | null>(null);
-  private open_ = $state<ToolId>('compress');
-  settings = $state.raw<Settings>(savedSettings());
-  pieces = $state.raw({ columns: 3, rows: 3 });
-  message = $state('');
-  opening = $state(0);
+  chosen = $state.raw<Item | null>(null);
+  tool = $state<ToolId>('compress');
   past = $state.raw<Snapshot[]>([]);
   future = $state.raw<Snapshot[]>([]);
   /**
@@ -157,34 +156,72 @@ class Editor {
   draft = $state.raw<Map<string, Doc> | null>(null);
   /** A draft that was left without applying, kept so it can still be applied. */
   left = $state.raw<{ tool: ToolId; item: Item; draft: Map<string, Doc> } | null>(null);
-  private steps = $state.raw<(Map<string, Doc> | null)[]>([]);
-  private lastEdit = { label: '', at: 0 };
+  steps = $state.raw<(Map<string, Doc> | null)[]>([]);
+  lastEdit = { label: '', at: 0 };
+}
+
+/** Edits photos and videos. Everything here is about the tab on screen, unless it says otherwise. */
+class Editor {
+  private rooms = { photo: new Room(), video: new Room() };
+  settings = $state.raw<Settings>(savedSettings());
+  pieces = $state.raw({ columns: 3, rows: 3 });
+  opening = $state(0);
+
+  get kind() { return tabs.now === 'video' ? 'video' as const : 'photo' as const; }
+  private get room() { return this.rooms[this.kind]; }
+  get items() { return this.room.items; }
+  set items(items: Item[]) { this.room.items = items; }
+  private get chosen() { return this.room.chosen; }
+  private set chosen(item: Item | null) { this.room.chosen = item; }
+  get past() { return this.room.past; }
+  set past(past: Snapshot[]) { this.room.past = past; }
+  get future() { return this.room.future; }
+  set future(future: Snapshot[]) { this.room.future = future; }
+  get draft() { return this.room.draft; }
+  set draft(draft: Map<string, Doc> | null) { this.room.draft = draft; }
+  get left() { return this.room.left; }
+  set left(left: Room['left']) { this.room.left = left; }
+  private get steps() { return this.room.steps; }
+  private set steps(steps: Room['steps']) { this.room.steps = steps; }
+  private get lastEdit() { return this.room.lastEdit; }
+  private set lastEdit(edit: Room['lastEdit']) { this.room.lastEdit = edit; }
+  get message() { return tabs.message; }
+  set message(text: string) { tabs.message = text; }
+  /** How many files a tab has open. */
+  count(kind: 'photo' | 'video') { return this.rooms[kind].items.length; }
+  /** Whether this is the file on screen, or the one that returns with its tab. */
+  isChosen(item: Item) { return this.rooms[item.video ? 'video' : 'photo'].chosen === item; }
 
   get selected() { return this.chosen; }
-  set selected(item: Item | null) { if (item === this.chosen) return; this.leave(); this.chosen?.rest(); this.chosen = item; if (item && !fits(this.open_, item)) this.open_ = 'compress'; item?.prepare(); }
-  get tool() { return this.open_; }
-  set tool(id: ToolId) { if (id !== this.open_) this.leave(); this.open_ = id; }
+  set selected(item: Item | null) { if (item === this.chosen) return; this.leave(); this.chosen?.rest(); this.chosen = item; item?.prepare(); }
+  get tool() { return this.room.tool; }
+  set tool(id: ToolId) { if (id !== this.room.tool) this.leave(); this.room.tool = id; }
   private leave() {
-    this.left = this.draft && this.chosen ? { tool: this.open_, item: this.chosen, draft: this.draft } : null;
+    this.left = this.draft && this.chosen ? { tool: this.room.tool, item: this.chosen, draft: this.draft } : null;
     this.discard();
   }
 
   /** What the image looks like now, including edits being tried out. */
   view(item: Item): Doc { return this.draft?.get(item.id) ?? item.doc; }
 
-  /** Opens files and returns the images that worked. `show` selects the first of them. */
-  async open(files: Iterable<File>, show = false): Promise<Item[]> {
+  /**
+   * Opens photos and videos, each into its own tab, and returns those that worked. `show` brings the first of them
+   * on screen. Files that turn out to have only sound go into `sounds`.
+   */
+  async open(files: Iterable<File>, show = false, sounds: File[] = []): Promise<Item[]> {
     this.message = '';
     const failed: string[] = [], opened: Item[] = [];
     for (const file of files) {
       this.opening++;
       try {
-        const item = await read(file);
-        this.items = [...this.items, item];
-        if (!this.chosen || (show && !opened.length)) this.selected = item;
+        const item = await read(file), kind = item.video ? 'video' : 'photo', room = this.rooms[kind];
+        room.items = [...room.items, item];
+        if (show && !opened.length) { tabs.now = kind; this.selected = item; }
+        else if (!room.chosen) { room.chosen = item; item.prepare(); }
         opened.push(item);
       } catch (e) {
-        failed.push(e instanceof Error ? e.message : String(e));
+        if (e instanceof Error && e.message.endsWith(onlySound)) sounds.push(file);
+        else failed.push(e instanceof Error ? e.message : String(e));
       } finally { this.opening--; }
     }
     this.message = failed.join(' ');
@@ -262,7 +299,7 @@ class Editor {
   }
   redo() { if (!this.draft) this.step('future', 'past'); }
   /** What the open files are called together. */
-  get words() { const n = this.items.filter((i) => i.video).length; return !n ? 'images' : n === this.items.length ? 'videos' : 'files'; }
+  get words() { return this.kind === 'video' ? 'videos' : 'images'; }
   get canUndo() { return !!this.draft || this.past.length > 0; }
 
   set(change: Partial<Settings>) {

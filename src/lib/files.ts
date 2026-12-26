@@ -1,13 +1,16 @@
 export type Output = 'jpeg' | 'png' | 'webp' | 'avif' | 'gif' | 'bmp' | 'ico';
 export type VideoFormat = 'mp4' | 'mov' | 'webm' | 'mkv';
-export type Format = Output | VideoFormat | 'tiff' | 'heic' | 'jxl' | 'svg' | 'other';
+export type AudioFormat = 'mp3' | 'm4a' | 'aac' | 'ogg' | 'flac' | 'wav';
+export type Format = Output | VideoFormat | AudioFormat | 'tiff' | 'heic' | 'jxl' | 'svg' | 'other';
 
 export const formatName: Record<Format, string> = {
   jpeg: 'JPG', png: 'PNG', webp: 'WebP', avif: 'AVIF', gif: 'GIF', bmp: 'BMP', tiff: 'TIFF', heic: 'HEIC',
   jxl: 'JPEG XL', ico: 'ICO', svg: 'SVG', mp4: 'MP4', mov: 'MOV', webm: 'WebM', mkv: 'MKV', other: 'Unknown',
+  mp3: 'MP3', m4a: 'M4A', aac: 'AAC', ogg: 'Ogg', flac: 'FLAC', wav: 'WAV',
 };
-const extension: Record<Output | VideoFormat, string> = { jpeg: 'jpg', png: 'png', webp: 'webp', avif: 'avif', gif: 'gif', bmp: 'bmp', ico: 'ico', mp4: 'mp4', mov: 'mov', webm: 'webm', mkv: 'mkv' };
+const extension: Record<Output | VideoFormat | AudioFormat, string> = { mp3: 'mp3', m4a: 'm4a', aac: 'aac', ogg: 'ogg', flac: 'flac', wav: 'wav', jpeg: 'jpg', png: 'png', webp: 'webp', avif: 'avif', gif: 'gif', bmp: 'bmp', ico: 'ico', mp4: 'mp4', mov: 'mov', webm: 'webm', mkv: 'mkv' };
 export const isVideo = (f: Format): f is VideoFormat => f === 'mp4' || f === 'mov' || f === 'webm' || f === 'mkv';
+export const isSound = (f: Format): f is AudioFormat => f === 'mp3' || f === 'm4a' || f === 'aac' || f === 'ogg' || f === 'flac' || f === 'wav';
 export const mimeType = (f: Output) => (f === 'ico' ? 'image/x-icon' : `image/${f}`);
 
 export function detectFormat(b: Uint8Array): Format {
@@ -15,6 +18,13 @@ export function detectFormat(b: Uint8Array): Format {
   if (b[0] === 0xff && b[1] === 0xd8) return 'jpeg';
   if (text(1, 4) === 'PNG') return 'png';
   if (text(0, 4) === 'RIFF' && text(8, 12) === 'WEBP') return 'webp';
+  if (text(0, 4) === 'RIFF' && text(8, 12) === 'WAVE') return 'wav';
+  if (text(0, 4) === 'fLaC') return 'flac';
+  if (text(0, 4) === 'OggS') return 'ogg';
+  if (text(0, 3) === 'ID3') return 'mp3';
+  // MP3 and AAC start each block with the same 11 bits. The next ones tell them apart.
+  if (b[0] === 0xff && (b[1] & 0xe6) === 0xe2) return 'mp3';
+  if (b[0] === 0xff && (b[1] & 0xf6) === 0xf0) return 'aac';
   if (text(0, 3) === 'GIF') return 'gif';
   if (text(0, 2) === 'BM') return 'bmp';
   if (text(0, 4) === 'II*\0' || text(0, 4) === 'MM\0*') return 'tiff';
@@ -22,6 +32,7 @@ export function detectFormat(b: Uint8Array): Format {
     const brand = text(8, 12);
     if (brand === 'avif' || brand === 'avis') return 'avif';
     if (/^(hei|hev|mif1|msf1)/.test(brand)) return 'heic';
+    if (/^M4[AB] /.test(brand)) return 'm4a';
     return brand === 'qt  ' ? 'mov' : 'mp4';
   }
   if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return text(0, 64).includes('webm') ? 'webm' : 'mkv';
@@ -36,7 +47,7 @@ export function sameFormat(f: Format): Output {
   return f === 'jpeg' || f === 'webp' || f === 'avif' || f === 'gif' ? f : f === 'heic' ? 'jpeg' : 'png';
 }
 
-export function outputName(name: string, format: Output | VideoFormat): string {
+export function outputName(name: string, format: Output | VideoFormat | AudioFormat): string {
   const dot = name.lastIndexOf('.'), base = dot > 0 ? name.slice(0, dot) : name;
   const next = `${base}.${extension[format]}`;
   return next.toLowerCase() === name.toLowerCase() || (format === 'jpeg' && /\.jpeg$/i.test(name))

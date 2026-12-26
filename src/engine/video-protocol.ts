@@ -3,6 +3,8 @@ import type { Output, VideoFormat } from '../lib/files';
 import type { VideoInfo } from '../lib/video';
 
 // Pictures cross as bitmaps, and the page makes the files.
+/** What opening says about a file with sound and no picture, which goes to the sound editor instead. */
+export const onlySound = 'It has no picture, only sound.';
 export interface VideoOpened { w: number; h: number; info: VideoInfo; poster: ImageBitmap }
 export interface VideoMade {
   width: number; height: number; to: Output | VideoFormat;

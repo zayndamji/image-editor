@@ -8,7 +8,7 @@ export const tools: Tool[] = [
   { id: 'compress', name: 'Compress and convert', for: 'both', group: 'File', words: ['MP4', 'video to GIF', 'MOV to MP4', 'MP4 to WebM', 'WebM to MP4', 'target size in MB', 'optimize', 'reduce file size', 'quality', 'target size in KB', 'PNG to JPG', 'JPG to PNG', 'WebP to JPG', 'WebP to PNG', 'JPG to WebP', 'PNG to WebP', 'AVIF to JPG', 'AVIF to PNG', 'JPG to AVIF', 'PNG to AVIF', 'SVG to PNG', 'BMP to PNG', 'GIF to PNG', 'PNG to GIF', 'JPG to GIF', 'WebP to GIF', 'HEIC to JPG', 'TIFF to JPG', 'PNG to BMP', 'JPG to BMP', 'PNG to ICO', 'favicon', 'icon', 'remove metadata', 'remove EXIF', 'remove location', 'number of colors'] },
   { id: 'details', name: 'Details', for: 'both', group: 'File', words: ['dimensions', 'file size', 'color palette', 'top colors', 'Base64', 'data URI', 'file type', 'aspect ratio', 'info'] },
   { id: 'frames', name: 'Animation', group: 'File', words: ['GIF frames', 'GIF speed', 'reverse GIF', 'extract frames', 'slow down', 'speed up'] },
-  { id: 'create', name: 'New image', for: 'both', group: 'File', words: ['blank image', 'empty image', 'gradient', 'solid color', 'Base64 to image', 'data URI to image', 'decode Base64'] },
+  { id: 'create', name: 'New image', group: 'File', words: ['blank image', 'empty image', 'gradient', 'solid color', 'Base64 to image', 'data URI to image', 'decode Base64'] },
   { id: 'trim', name: 'Trim', for: 'video', group: 'Video', words: ['cut', 'shorten', 'start', 'end', 'length', 'clip'] },
   { id: 'sound', name: 'Sound', for: 'video', group: 'Video', words: ['mute', 'remove audio', 'silent', 'volume'] },
   { id: 'snapshot', name: 'Save a frame', for: 'video', group: 'Video', words: ['screenshot', 'still', 'thumbnail', 'video to JPG', 'video to PNG', 'extract frame'] },
@@ -28,7 +28,7 @@ export const tools: Tool[] = [
   { id: 'picture', name: 'Picture on top', group: 'Detail', words: ['logo', 'image watermark', 'sticker', 'overlay', 'stamp', 'signature'] },
 ];
 
-export const fits = (id: ToolId, item: { video: unknown } | null) => { const f = tools.find((t) => t.id === id)?.for; return !item || f === 'both' || (item.video ? f === 'video' : !f); };
+export const toolsFor = (kind: 'photo' | 'video') => tools.filter((t) => t.for === 'both' || (kind === 'video' ? t.for === 'video' : !t.for));
 
 /** The part of the edits each tool owns, for "in use" marks, reset and copying to other images. */
 export const parts: Partial<Record<ToolId, (d: Doc) => Partial<Doc>>> = {
@@ -65,10 +65,13 @@ export function resetTool(id: ToolId, d: Doc): Doc {
   }
 }
 
-export function search(query: string) {
+/** Finds tools by name first, then by what people call the job. */
+export function search(query: string): { tool: Tool; word: string }[];
+export function search<T extends { name: string; words: string[] }>(query: string, among: T[]): { tool: T; word: string }[];
+export function search(query: string, among: { name: string; words: string[] }[] = tools) {
   const q = query.trim().toLowerCase();
-  if (!q) return tools.map((tool) => ({ tool, word: '' }));
-  return tools.flatMap((tool) => {
+  if (!q) return among.map((tool) => ({ tool, word: '' }));
+  return among.flatMap((tool) => {
     if (tool.name.toLowerCase().includes(q)) return [{ tool, word: '', rank: 0 }];
     const word = tool.words.find((w) => w.toLowerCase().startsWith(q)) ?? tool.words.find((w) => w.toLowerCase().includes(q));
     return word ? [{ tool, word, rank: 1 }] : [];

@@ -168,14 +168,20 @@ test('plays, seeks and stops at the end of the trim', async ({ editor: page }) =
   await expect.poll(now).toBeGreaterThan(0.02);
 });
 
-test('shows only tools that fit, and works on videos and images together', async ({ editor: page }) => {
+test('keeps videos and images in their own tabs, each with its own tools', async ({ editor: page }) => {
   await open(page, await fixture('clip.webm'), { name: 'photo.jpg', buffer: await picture(page, 300, 200) });
-  const nav = page.getByRole('navigation');
+  const nav = page.getByRole('navigation'), tab = (name: RegExp) => page.getByRole('tab', { name });
+  await expect(tab(/Photos/)).toHaveAttribute('aria-selected', 'true');
+  await expect(nav.getByRole('button', { name: 'Trim' })).toHaveCount(0);
+  await compress(page, 'Convert to AVIF');
+  await expect(page.locator('footer')).toContainText('AVIF');
+  await tab(/Video 1/).click();
   await expect(nav.getByRole('button', { name: 'Trim' })).toBeVisible();
   await expect(nav.getByRole('button', { name: 'Looks' })).toHaveCount(0);
-  await compress(page, /^Compress all/);
-  await page.getByRole('button', { name: /photo.jpg/ }).first().click();
-  await expect(nav.getByRole('button', { name: 'Trim' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled(); // undo belongs to the photo
+  await compress(page);
+  await expect(page.locator('footer')).toContainText('WebM');
+  await tab(/Photos/).click();
   await expect(page.locator('footer')).toContainText('AVIF');
 });
 

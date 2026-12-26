@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectFormat, fileSize, outputName, savedText, uniqueNames } from '../../src/lib/files';
+import { detectFormat, fileSize, isSound, isVideo, outputName, savedText, uniqueNames } from '../../src/lib/files';
 import { stripMetadata } from '../../src/lib/metadata';
 import { encodeIndexedPng, pngChunks } from '../../src/lib/png';
 
@@ -17,7 +17,20 @@ describe('files', () => {
     expect(detectFormat(bytes('<?xml version="1.0"?><svg xmlns=""'))).toBe('svg');
     expect(detectFormat(bytes('hello'))).toBe('other');
   });
+  it('detects sounds', () => {
+    expect(detectFormat(bytes('ID3', [3, 0]))).toBe('mp3');
+    expect(detectFormat(bytes([0xff, 0xfb, 0x90, 0]))).toBe('mp3');
+    expect(detectFormat(bytes([0xff, 0xf1, 0x50, 0x80]))).toBe('aac');
+    expect(detectFormat(bytes('RIFF', [0, 0, 0, 0], 'WAVE'))).toBe('wav');
+    expect(detectFormat(bytes('fLaC'))).toBe('flac');
+    expect(detectFormat(bytes('OggS'))).toBe('ogg');
+    expect(detectFormat(bytes([0, 0, 0, 28], 'ftypM4A '))).toBe('m4a');
+    expect(detectFormat(bytes([0xff, 0xfe, 0x68, 0]))).toBe('other'); // UTF-16 text
+    expect([isSound('mp3'), isSound('mp4'), isVideo('mp4'), isVideo('m4a')]).toEqual([true, false, true, false]);
+  });
   it('names outputs', () => {
+    expect(outputName('song.flac', 'ogg')).toBe('song.ogg');
+
     expect(outputName('photo.HEIC', 'jpeg')).toBe('photo.jpg');
     expect(outputName('photo.jpg', 'jpeg')).toBe('photo-edited.jpg');
     expect(outputName('my.trip.png', 'webp')).toBe('my.trip.webp');

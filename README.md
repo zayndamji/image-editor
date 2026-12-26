@@ -1,6 +1,6 @@
 # Media editor
 
-An editor for images and videos with every tool on one screen. It runs entirely in your browser and works on one file or many at once. Your files are never uploaded.
+An editor for photos, videos, sound and text on one page, with a tab for each. It runs entirely in your browser. Your files are never uploaded.
 
 ## What it does
 
@@ -15,14 +15,16 @@ An editor for images and videos with every tool on one screen. It runs entirely 
 - Make a color transparent, hide private areas, add text, a logo or a watermark.
 - Edit an animated GIF and keep it moving, change its speed, or save its frames.
 - See dimensions and main colors, or copy an image as Base64.
-- Try an edit in the preview, then apply it to one image or all of them. Undo every edit. Originals are never changed.
+- Open MP3, M4A, AAC, WAV, FLAC, Ogg and Opus sounds. Trim, cut out or silence a part, change volume or speed, fade, reverse, and save as Opus, MP3, M4A or WAV.
+- Write or open plain text. Find and replace, change case, sort and clean up lines, and count words.
+- Try an edit in the preview, then apply it. Photos and videos can be edited many at once. Undo every edit. Originals are never changed.
 
 ## How it works
 
 - It is a website made of plain files, with no server code. After the first visit it works offline, and your browser can install it as an app.
-- Videos are read and written with Mediabunny and the browser's own video encoder. HDR videos become standard color.
+- Videos and sounds are read and written with Mediabunny and the browser's own encoders. MP3 files are made with LAME. HDR videos become standard color.
 - Edits are stored as settings and applied when a file is made, by workers in your browser.
-- Encoding uses MozJPEG, OxiPNG, libwebp and libaom, and HEIC opens with libheif, all built as WebAssembly. Their licences are in `licences.txt` in the build.
+- Image encoding uses MozJPEG, OxiPNG, libwebp and libaom, and HEIC opens with libheif, all built as WebAssembly. Their licences are in `licences.txt` in the build.
 - The AI upscaler runs a LocalSR model by Hermes Reisner (CC BY 4.0) on your graphics card through WebGPU.
 - Saved files leave out location and camera details.
 - The page's security policy tells the browser to refuse connections to other sites.

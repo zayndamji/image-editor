@@ -5,7 +5,7 @@
   import { editor, type Item } from './store.svelte';
 
   let o = $state<JoinOptions>({ layout: 'row', gap: 0, columns: 3, background: '#ffffff', delay: 500 }), skip = $state<string[]>([]), busy = $state(false), note = $state('');
-  const images = $derived(editor.items.filter((i) => !i.video)), chosen = $derived(images.filter((i) => !skip.includes(i.id)));
+  const images = $derived(editor.items), chosen = $derived(images.filter((i) => !skip.includes(i.id)));
   function earlier(item: Item) {
     const list = [...editor.items], at = list.indexOf(item), before = list.indexOf(images[images.indexOf(item) - 1]);
     [list[before], list[at]] = [list[at], list[before]];

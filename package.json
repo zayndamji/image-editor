@@ -19,6 +19,7 @@
     "@jsquash/oxipng": "^2.3.0",
     "@jsquash/webp": "^1.5.0",
     "@mediabunny/aac-encoder": "^1.66.8",
+    "@mediabunny/mp3-encoder": "^1.66.8",
     "fflate": "^0.8.4",
     "gifenc": "^1.0.3",
     "libheif-js": "^1.23.7",
