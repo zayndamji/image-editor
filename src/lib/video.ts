@@ -4,7 +4,10 @@ export interface VideoInfo {
   duration: number; fps: number;
   /** Bits per second of the whole file. */
   bitrate: number;
-  codec: string; sound: string | null; hdr: 'hlg' | 'pq' | null; kind: VideoFormat;
+  codec: string; sound: string | null; hdr: 'hlg' | 'pq' | null;
+  /** What to undo in HDR frames: how the browser shows a grey ramp in the same format, from 0 to 255. */
+  ramp: number[] | null;
+  kind: VideoFormat;
 }
 /** Which part of a video is kept, in seconds. `fast` copies the picture as it is, so it can only cut at certain frames. */
 export interface Clip { start: number; end: number | null; mute: boolean; fast: boolean }

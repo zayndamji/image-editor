@@ -2,6 +2,7 @@
   import { hexToRgb } from '../lib/effects';
   import { fileSize, formatName } from '../lib/files';
   import { quantize } from '../lib/quantize';
+  import { rateText, timeText } from '../lib/video';
   import type { Item } from './store.svelte';
 
   let { item }: { item: Item } = $props();
@@ -31,6 +32,8 @@
     return () => { live = false; };
   });
 
+  const v = $derived(item.video?.info);
+  const codecs: Record<string, string> = { avc: 'H.264', hevc: 'HEVC (H.265)' };
   async function copy(text: string, what: string) {
     try { await navigator.clipboard.writeText(text); note = `${what} copied.`; } catch { note = 'The browser did not allow copying.'; }
   }
@@ -48,17 +51,24 @@
   <dt>Type</dt><dd>{formatName[item.format]}</dd>
   <dt>File size</dt><dd>{fileSize(item.size)}</dd>
   <dt>Dimensions</dt><dd>{item.w} × {item.h} px</dd>
+  {#if v}
+    <dt>Length</dt><dd>{timeText(v.duration)}</dd>
+    <dt>Frames per second</dt><dd>{Number(v.fps.toFixed(2))}</dd>
+    <dt>Data rate</dt><dd>{rateText(v.bitrate)}</dd>
+    <dt>Picture</dt><dd>{codecs[v.codec] ?? v.codec.toUpperCase()}{v.hdr ? ', HDR' : ''}</dd>
+    <dt>Sound</dt><dd>{v.sound ? v.sound.toUpperCase() : 'None'}</dd>
+  {/if}
   <dt>Pixels</dt><dd>{((item.w * item.h) / 1e6).toFixed(2)} million</dd>
   <dt>Shape</dt><dd>{shape}</dd>
-  <dt>Transparency</dt><dd>{clear ? 'Yes' : 'No'}</dd>
+  {#if !item.video}<dt>Transparency</dt><dd>{clear ? 'Yes' : 'No'}</dd>{/if}
 </dl>
-<h3>Main colors</h3>
+<h3>Main colors{item.video ? ' of the first frame' : ''}</h3>
 <ul>
   {#each colors as c}
     <li><button onclick={() => copy(c.hex, c.hex)} title="Copy {c.hex}, rgb({hexToRgb(c.hex).join(', ')})"><i style:background={c.hex}></i>{c.hex}<span>{Math.max(1, Math.round(c.share * 100))}%</span></button></li>
   {/each}
 </ul>
-<button onclick={copyData} disabled={item.working}>Copy finished image as Base64</button>
+{#if !item.video}<button onclick={copyData} disabled={item.working}>Copy finished image as Base64</button>{/if}
 <p role="status" class="soft">{note}</p>
 
 <style>

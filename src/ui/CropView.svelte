@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { effectiveCrop, limitCrop, matrix, orientedSize, roundCrop, type Rect } from '../lib/geometry';
+  import { effectiveCrop, limitCrop, matrix, orientedSize, roundCrop, type Matrix, type Rect } from '../lib/geometry';
   import { editor, type Item } from './store.svelte';
   import { cropAll } from './crop';
+  import VideoPicture from './VideoPicture.svelte';
 
   let { item, ratio }: { item: Item; ratio: number | null } = $props();
-  let width = $state(0), height = $state(0), canvas: HTMLCanvasElement, bitmap = $state.raw<ImageBitmap | null>(null);
+  let width = $state(0), height = $state(0), canvas = $state<HTMLCanvasElement>(), bitmap = $state.raw<ImageBitmap | null>(null);
   const shape = $derived(editor.view(item).shape), full = $derived(orientedSize(item.w, item.h, shape.turns));
   const crop = $derived(effectiveCrop(shape, item.w, item.h));
   const scale = $derived.by(() => {
@@ -13,19 +14,25 @@
   });
   const left = $derived(width / 2 - (full.w / 2) * scale), top = $derived(height / 2 - (full.h / 2) * scale);
 
+  /** Pixels of the source to pixels on screen, with nothing cropped. */
+  const toScreen = $derived.by((): Matrix => {
+    const m = matrix({ ...shape, crop: { x: 0, y: 0, ...full } }, item.w, item.h);
+    return [m[0] * scale, m[1] * scale, m[2] * scale, m[3] * scale, m[4] * scale + left, m[5] * scale + top];
+  });
+
   $effect(() => {
+    if (item.video) return;
     let live = true;
     const { source } = item;
     createImageBitmap(source).then((b) => { if (live) bitmap = b; else b.close(); });
     return () => { live = false; bitmap?.close(); bitmap = null; };
   });
   $effect(() => {
-    if (!bitmap || !width || !height) return;
+    if (!bitmap || !canvas || !width || !height) return;
     const d = devicePixelRatio, ctx = canvas.getContext('2d')!;
     canvas.width = width * d; canvas.height = height * d;
-    const m = matrix({ ...shape, crop: { x: 0, y: 0, ...full } }, item.w, item.h), k = scale * d;
     ctx.imageSmoothingQuality = 'high';
-    ctx.setTransform(m[0] * k, m[1] * k, m[2] * k, m[3] * k, m[4] * k + left * d, m[5] * k + top * d);
+    ctx.setTransform(...(toScreen.map((v) => v * d) as Matrix));
     ctx.drawImage(bitmap, 0, 0);
   });
 
@@ -71,7 +78,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="stage" bind:clientWidth={width} bind:clientHeight={height} onpointerdown={press} onpointermove={move}
   onpointerup={() => (start = null)} onpointercancel={() => (start = null)}>
-  <canvas bind:this={canvas}></canvas>
+  {#if item.video}<VideoPicture {item} m={toScreen} />{:else}<canvas bind:this={canvas}></canvas>{/if}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div class="crop" data-handle="move" tabindex="0" role="application" aria-label="Crop area, {shown.w} by {shown.h} pixels. Arrow keys move it." onkeydown={key}
     style:left="{left + crop.x * scale}px" style:top="{top + crop.y * scale}px" style:width="{crop.w * scale}px" style:height="{crop.h * scale}px">

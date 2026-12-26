@@ -2,6 +2,7 @@
   import { split } from '../engine/pool';
   import { layout } from '../lib/layout';
   import Slider from './Slider.svelte';
+  import type { Output } from '../lib/files';
   import { editor, outputOf, type Item } from './store.svelte';
 
   let { item }: { item: Item } = $props();
@@ -11,7 +12,7 @@
     busy = true;
     note = '';
     try {
-      const to = outputOf(item, editor.settings), still = to === 'ico' ? 'png' : to, { columns, rows } = editor.pieces;
+      const to = outputOf(item, editor.settings) as Output, still = to === 'ico' ? 'png' : to, { columns, rows } = editor.pieces;
       const files = await split(item, item.doc, still, { ...editor.settings, mode: 'quality' }, columns, rows);
       const base = item.name.replace(/\.[^.]+$/, ''), end = still === 'jpeg' ? 'jpg' : still;
       editor.saveZip(files.map((data, i) => ({ name: `${base}-row${Math.floor(i / columns) + 1}-column${(i % columns) + 1}.${end}`, data })), `${base}-pieces.zip`);

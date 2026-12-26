@@ -6,11 +6,14 @@
   import Join from './Join.svelte';
   import Panel from './Panel.svelte';
   import { editor } from './store.svelte';
-  import { inUse, parts, resetTool, search, tools } from './tools';
+  import { player } from './player.svelte';
+  import TimeStrip from './TimeStrip.svelte';
+  import { rateText } from '../lib/video';
+  import { fits, inUse, parts, resetTool, search, tools } from './tools';
   import Viewer from './Viewer.svelte';
 
   let query = $state(''), active = $state(0), ratio = $state<number | null>(null), over = $state(false), picker: HTMLInputElement, finder: HTMLInputElement;
-  const item = $derived(editor.selected), found = $derived(search(query)), tool = $derived(tools.find((t) => t.id === editor.tool)!);
+  const item = $derived(editor.selected), found = $derived(search(query).filter((f) => fits(f.tool.id, item))), tool = $derived(tools.find((t) => t.id === editor.tool)!);
   const made = $derived(item?.current ?? null), r = $derived(made?.data);
   const out = $derived(item && layout(item.doc, item.w, item.h).out);
   const mac = /Mac|iP(hone|ad)/.test(navigator.userAgent);
@@ -28,6 +31,7 @@
   function keys(e: KeyboardEvent) {
     const typing = (e.target as HTMLElement).matches('textarea, input:not([type=range]):not([type=checkbox]):not([type=radio])');
     if (e.key === '/' && !typing) { e.preventDefault(); finder.focus(); return; }
+    if (e.key === ' ' && item?.video && !typing && !(e.target as HTMLElement).matches('button, select, input, summary')) { e.preventDefault(); player.toggle(); return; }
     if (!(mac ? e.metaKey : e.ctrlKey)) return;
     const key = e.key.toLowerCase();
     if (key === 'z' && !typing) { e.preventDefault(); if (e.shiftKey) editor.redo(); else editor.undo(); }
@@ -39,7 +43,7 @@
 
 <svelte:window onkeydown={keys} onpaste={paste} ondragover={(e) => { e.preventDefault(); over = true; }}
   ondragleave={(e) => { if (!e.relatedTarget) over = false; }} ondrop={drop} />
-<input bind:this={picker} type="file" accept="image/*,.heic,.heif,.avif,.svg,.tif,.tiff" multiple hidden
+<input bind:this={picker} type="file" accept="image/*,video/*,.mov,.mkv,.m4v,.heic,.heif,.avif,.svg,.tif,.tiff" multiple hidden
   onchange={(e) => { void editor.open([...e.currentTarget.files!]); e.currentTarget.value = ''; }}>
 
 <main class={{ over }}>
@@ -58,17 +62,18 @@
     </div>
   </nav>
 
-  <section class="work" aria-label="Image">
+  <section class="work" aria-label={item?.video ? 'Video' : 'Image'}>
     {#if item}
       {#key item.id}
         {#if editor.tool === 'crop' || editor.tool === 'rotate'}<CropView {item} {ratio} />{:else}<Viewer {item} bind:active />{/if}
       {/key}
+      {#if item.video}{#key item.id}<TimeStrip {item} />{/key}{/if}
     {:else}
       <div class="empty">
-        <h2>Open an image to start</h2>
+        <h2>Open an image or video to start</h2>
         <p>Drop files anywhere, paste one, or choose them. You can open many at once.</p>
-        <p><button class="main" onclick={() => picker.click()}>Choose images</button></p>
-        <p class="soft">Everything happens in this browser. Your images are never uploaded.</p>
+        <p><button class="main" onclick={() => picker.click()}>Choose files</button></p>
+        <p class="soft">Everything happens in this browser. Your files are never uploaded.</p>
       </div>
     {/if}
     {#if editor.left}
@@ -77,17 +82,17 @@
     {/if}
     {#if editor.message}<p class="message" role="alert">{editor.message} <button onclick={() => (editor.message = '')}>Close</button></p>{/if}
     {#if editor.items.length || editor.opening}
-      <div class="files" aria-label="Open images">
+      <div class="files" aria-label="Open files">
         {#each editor.items as i (i.id)}
           <div class={['file', { selected: i === item }]} {@attach (node) => { if (i === item) node.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }}>
             <button class="show" aria-pressed={i === item} onclick={() => (editor.selected = i)}>
               <img src={i.thumb} alt=""><span><b>{i.name}</b>
-              <small>{#if i.error}Failed{:else if i.working}Working…{:else if i.current}{fileSize(i.current.data.blob.size)}, {savedText(i.size, i.current.data.blob.size)}{:else}{fileSize(i.size)}{#if i.changed}, edited{/if}{/if}</small></span>
+              <small>{#if i.error}Failed{:else if i.working}{i.video ? `Working… ${Math.round(i.progress * 100)}%` : 'Working…'}{:else if i.current}{fileSize(i.current.data.blob.size)}, {savedText(i.size, i.current.data.blob.size)}{:else}{fileSize(i.size)}{#if i.changed}, edited{/if}{/if}</small></span>
             </button>
             <button class="close" aria-label="Close {i.name}" onclick={() => editor.remove(i)}>×</button>
           </div>
         {/each}
-        <button class="more" onclick={() => picker.click()}>{editor.opening ? 'Opening…' : 'Add images'}</button>
+        <button class="more" onclick={() => picker.click()}>{editor.opening ? 'Opening…' : editor.words === 'images' ? 'Add images' : 'Add files'}</button>
       </div>
     {/if}
   </section>
@@ -103,30 +108,35 @@
         {#key `${item.id}-${editor.tool}`}<Panel {item} bind:active bind:ratio />{/key}
         {#if parts[editor.tool]}
           <div class="apply">
-            {#if editor.items.length > 1}
+            {#if editor.items.length > 1 && editor.tool !== 'trim'}
               <button class="main" onclick={() => editor.apply()} disabled={!editor.draft}>Apply</button>
               <button onclick={() => editor.apply(true)} disabled={!editor.draft}>Apply to all {editor.items.length}</button>
             {:else}<button class="main wide" onclick={() => editor.apply()} disabled={!editor.draft}>Apply</button>{/if}
             {#if editor.draft}<button class="wide" onclick={() => editor.discard()}>Discard</button>{/if}
           </div>
         {/if}
-      {:else}<p class="soft">Options appear here once an image is open.</p>{/if}
+      {:else}<p class="soft">Options appear here once a file is open.</p>{/if}
     </div>
     {#if item}
       <footer>
         {#if item.error}<p role="alert">{item.error}</p>
+        {:else if item.working && item.video}<p class="soft">Working… {Math.round(item.progress * 100)}%</p>
+          <div class="row stop"><progress value={item.progress} aria-label="Progress"></progress>{#if editor.tool !== 'compress'}<button onclick={() => editor.stop(item)}>Stop</button>{/if}</div>
         {:else if item.working}<p class="soft">Working…</p>
         {:else if made && r}
-          <p class="result"><b>{fileSize(r.blob.size)}</b> {savedText(item.size, r.blob.size)}<br>
-            <span class="soft">{formatName[made.to]}, {r.width} × {r.height} px{#if made.output?.mode === 'size' && !r.kept}, {['png', 'gif'].includes(made.to) ? `${r.value} colors` : `quality ${r.value}`}{/if}</span></p>
-          {#if r.kept}<p class="soft">The original was already smaller, so its pixels were kept.{#if !r.clean} Any location or camera details in it are still inside.{/if}</p>{/if}
-          {#if r.lowered}<p class="soft">Quality was lowered to {r.value} so the file isn't larger than the original.</p>{/if}
-          {#if !r.kept && r.fits && made.output && r.blob.size > item.size && !item.edited}
+          <p class="result"><b>{fileSize(r.blob.size)}</b> {`${savedText(item.size, r.blob.size)} `}<br>
+            <span class="soft">{formatName[made.to]}, {r.width} × {r.height} px{#if item.video}{#if r.value}, {rateText(r.value)}{/if}{:else if made.output?.mode === 'size' && !r.kept}, {['png', 'gif'].includes(made.to) ? `${r.value} colors` : `quality ${r.value}`}{/if}</span></p>
+          {#if r.soundLost}<p role="alert">This browser can't read the sound, so the result is silent.</p>{/if}
+          {#if r.kept && item.video}<p class="soft">Compressing would have made it larger, so the original picture was kept.</p>
+          {:else if r.kept}<p class="soft">The original was already smaller, so its pixels were kept.{#if !r.clean} Any location or camera details in it are still inside.{/if}</p>{/if}
+          {#if r.lowered && item.video}{#if made.output?.video.mode === 'size'}<p class="soft">The picture was made smaller to keep it clear at this file size.</p>{/if}
+          {:else if r.lowered}<p class="soft">Quality was lowered to {r.value} so the file isn't larger than the original.</p>{/if}
+          {#if !r.kept && r.fits && made.output && r.blob.size > item.size && !item.edited && !item.video}
             <p>This is larger than the original. {['webp', 'avif'].includes(made.to) ? 'Try a lower quality, or keep the original.' : 'For a smaller file, try AVIF or WebP.'}</p>
           {/if}
-          {#if !r.fits}<p role="alert">This is as small as it gets at these dimensions. Allow a smaller image, or pick another format.</p>{/if}
+          {#if !r.fits}<p role="alert">This is as small as it gets at these dimensions. {item.video ? 'Trim it or make it smaller with Resize.' : 'Allow a smaller image, or pick another format.'}</p>{/if}
         {:else}
-          <p class="result"><b>{fileSize(item.size)}</b> original<br><span class="soft">{formatName[item.format]}, {out!.w} × {out!.h} px{#if item.edited}, edited{/if}</span></p>
+          <p class="result"><b>{fileSize(item.size)}</b> {'original '}<br><span class="soft">{formatName[item.format]}, {out!.w} × {out!.h} px{#if item.edited}, edited{/if}</span></p>
           {#if item.output}<p class="soft">Edited since it was compressed. Saving compresses it again.</p>{/if}
         {/if}
         <div class="row">
@@ -171,6 +181,7 @@
   .apply { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; border-top: 1px solid var(--line); padding-top: 14px; } .wide { grid-column: 1 / -1; }
   footer { border-top: 1px solid var(--line); padding: 12px 16px 16px; display: grid; gap: 10px; } footer p { margin: 0; }
   .result b { font-size: 22px; font-weight: 600; margin-right: 6px; font-variant-numeric: tabular-nums; }
+  .row.stop { grid-template-columns: 1fr auto; align-items: center; } progress { width: 100%; height: 6px; accent-color: var(--accent); }
   .row { display: grid; grid-template-columns: auto auto 1fr; gap: 6px; }
   @media (max-width: 800px) {
     main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(220px, 1fr) minmax(0, 44dvh); }

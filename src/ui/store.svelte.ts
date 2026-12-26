@@ -3,8 +3,12 @@ import { cancel, Cancelled, encode, readRare } from '../engine/pool';
 import { countFrames } from '../engine/source';
 import type { EncodeResult } from '../engine/protocol';
 import { defaultDoc, defaultSettings, isUntouched, type Doc, type Settings } from '../lib/doc';
-import { detectFormat, formatName, outputName, sameFormat, uniqueNames, type Format, type Output } from '../lib/files';
-import type { ToolId } from './tools';
+import { detectFormat, formatName, isVideo, outputName, sameFormat, uniqueNames, type Format, type Output, type VideoFormat } from '../lib/files';
+import { defaultVideoSettings, type VideoInfo } from '../lib/video';
+import { fits, type ToolId } from './tools';
+
+/** The video part of the engine is large, so it loads with the first video. */
+export const videoEngine = () => import('../engine/video').catch(() => { throw new Error('The video tools could not be loaded. Connect to the internet once, then reload.'); });
 
 export class Item {
   readonly id = crypto.randomUUID();
@@ -15,10 +19,15 @@ export class Item {
   result = $state.raw<Result | null>(null);
   working = $state(false);
   error = $state('');
-  private job: { doc: Doc; output: Settings | null; promise: Promise<Result | null> } | null = null;
+  /** How far a video is, from 0 to 1. */
+  progress = $state(0);
+  /** Where a video is paused or playing, in seconds. */
+  time = $state(0);
+  private job: { doc: Doc; output: Settings | null; promise: Promise<Result | null>; stop: () => void } | null = null;
   constructor(
     readonly name: string, readonly size: number, readonly format: Format, readonly source: Blob, readonly original: Blob,
     readonly w: number, readonly h: number, readonly thumb: string, readonly frames: number,
+    readonly video: { info: VideoInfo; url: string } | null = null,
   ) {}
 
   /** The file made from the current edits and compression, if there is one. */
@@ -33,8 +42,18 @@ export class Item {
     if (this.job?.doc === doc && this.job.output === output) return this.job.promise;
     this.working = true;
     this.error = '';
-    const settings = output ?? plain(this), to = outputOf(this, settings);
-    const promise = encode(this.id, { from: this, to, doc, settings, limit: settings.neverLarger && output && to !== this.format && isUntouched(doc) ? this.size : null }, urgent).then((data) => {
+    if (this.video) return this.makeVideo(doc, output, this.video.info);
+    const settings = output ?? plain(this), to = outputOf(this, settings) as Output;
+    return this.track(doc, output, () => cancel(this.id), encode(this.id, { from: this, to, doc, settings, limit: settings.neverLarger && output && to !== this.format && isUntouched(doc) ? this.size : null }, urgent).then((data) => ({ data, to })));
+  }
+  private makeVideo(doc: Doc, output: Settings | null, info: VideoInfo) {
+    const stop = new AbortController();
+    this.progress = 0;
+    const made = videoEngine().then((v) => v.convertVideo(this.original, doc, info, output, (p) => { this.progress = p; }, stop.signal));
+    return this.track(doc, output, () => stop.abort(), made.then((r) => ({ to: r.to, data: { ...r, clean: true } })));
+  }
+  private track(doc: Doc, output: Settings | null, stop: () => void, work: Promise<Pick<Result, 'data' | 'to'>>): Promise<Result | null> {
+    const promise: Promise<Result | null> = work.then(({ data, to }) => {
       if (this.job?.promise !== promise) return null;
       if (this.result) URL.revokeObjectURL(this.result.url);
       return (this.result = { data, url: URL.createObjectURL(data.blob), name: outputName(this.name, to), to, doc, output });
@@ -46,27 +65,34 @@ export class Item {
       this.working = false;
       this.job = null;
     });
-    this.job = { doc, output, promise };
+    this.job = { doc, output, promise, stop };
     return promise;
   }
   /** Stops work that no longer matches the edits. */
   settle() {
-    if (!this.job || (this.job.doc === this.doc && this.job.output === this.output)) return;
+    if (this.job && (this.job.doc !== this.doc || this.job.output !== this.output)) this.stop();
+  }
+  stop() {
+    const { job } = this;
+    if (!job) return;
     this.job = null;
     this.working = false;
-    cancel(this.id);
+    job.stop();
   }
 }
-export interface Result { data: EncodeResult; url: string; name: string; to: Output; doc: Doc; output: Settings | null }
+export interface Result { data: EncodeResult & { soundLost?: boolean }; url: string; name: string; to: Output | VideoFormat; doc: Doc; output: Settings | null }
 interface State { doc: Doc; output: Settings | null }
 type Snapshot = Map<string, State>;
 
-export const outputOf = (item: Item, s: Settings): Output => (s.format === 'same' ? sameFormat(item.format) : s.format);
+export const outputOf = (item: Item, s: Settings): Output | VideoFormat => (item.video ? s.video.format : s.format === 'same' ? sameFormat(item.format) : s.format);
 /** For saving without compressing: the same format, close to the original. */
 const plain = (item: Item): Settings => ({ ...defaultSettings, format: 'same', quality: 92, lossless: sameFormat(item.format) === 'png' });
 
 function savedSettings(): Settings {
-  try { return { ...defaultSettings, ...JSON.parse(localStorage.getItem('compress') ?? '{}') }; } catch { return defaultSettings; }
+  try {
+    const saved = JSON.parse(localStorage.getItem('compress') ?? '{}') as Partial<Settings>;
+    return { ...defaultSettings, ...saved, video: { ...defaultVideoSettings, ...saved.video } };
+  } catch { return defaultSettings; }
 }
 
 class Editor {
@@ -90,7 +116,7 @@ class Editor {
   private lastEdit = { label: '', at: 0 };
 
   get selected() { return this.chosen; }
-  set selected(item: Item | null) { if (item !== this.chosen) this.leave(); this.chosen = item; }
+  set selected(item: Item | null) { if (item === this.chosen) return; this.leave(); this.chosen = item; if (item && !fits(this.open_, item)) this.open_ = 'compress'; }
   get tool() { return this.open_; }
   set tool(id: ToolId) { if (id !== this.open_) this.leave(); this.open_ = id; }
   private leave() {
@@ -121,12 +147,13 @@ class Editor {
   }
 
   remove(item: Item) {
-    cancel(item.id);
+    item.stop();
     const at = this.items.indexOf(item);
     this.items = this.items.filter((i) => i !== item);
     if (this.chosen === item) { this.selected = this.items[Math.min(at, this.items.length - 1)] ?? null; this.left = null; }
     if (this.left?.item === item) this.left = null;
     URL.revokeObjectURL(item.thumb);
+    if (item.video) URL.revokeObjectURL(item.video.url);
     if (item.result) URL.revokeObjectURL(item.result.url);
   }
 
@@ -186,6 +213,8 @@ class Editor {
     this.steps = steps;
   }
   redo() { if (!this.draft) this.step('future', 'past'); }
+  /** What the open files are called together. */
+  get words() { const n = this.items.filter((i) => i.video).length; return !n ? 'images' : n === this.items.length ? 'videos' : 'files'; }
   get canUndo() { return !!this.draft || this.past.length > 0; }
 
   set(change: Partial<Settings>) {
@@ -198,6 +227,7 @@ class Editor {
     this.change(() => { for (const i of items) i.output = settings; });
     for (const i of items) void i.make(i === this.chosen);
   }
+  setVideo(change: Partial<Settings['video']>) { this.set({ video: { ...this.settings.video, ...change } }); }
 
   async save() {
     const item = this.chosen;
@@ -208,14 +238,20 @@ class Editor {
   /** Images that were not changed go into the zip as they are. */
   async saveAll() {
     if (this.draft) return;
+    if (this.items.reduce((n, i) => n + (i.current?.data.blob.size ?? i.size), 0) > 1.5e9) { this.message = 'These files are too large for one zip. Save them one at a time.'; return; }
     const made = (await Promise.all(this.items.map(async (i) => {
       if (!i.changed) return { name: i.name, blob: i.original };
       const r = await i.make(false);
       return r && { name: r.name, blob: r.data.blob };
     }))).filter((m) => m !== null);
     const names = uniqueNames(made.map((m) => m.name)), lost = this.items.length - made.length;
-    if (lost) this.message = `${lost} of the images could not be made, so the zip leaves them out.`;
-    this.saveZip(await Promise.all(made.map(async (m, n) => ({ name: names[n], data: new Uint8Array(await m.blob.arrayBuffer()) }))), 'images.zip');
+    if (lost) this.message = `${lost} of the ${this.words} could not be made, so the zip leaves them out.`;
+    this.saveZip(await Promise.all(made.map(async (m, n) => ({ name: names[n], data: new Uint8Array(await m.blob.arrayBuffer()) }))), `${this.words}.zip`);
+  }
+  /** Stops making a video. If it was being compressed, that request goes too. */
+  stop(item: Item) {
+    item.stop();
+    if (item.output && !item.current) this.change(() => { item.output = null; });
   }
   saveZip(files: { name: string; data: Uint8Array }[], name: string) {
     zip(Object.fromEntries(files.map((f) => [f.name, [f.data, { level: 0 }] as const])), (error, data) => {
@@ -227,7 +263,7 @@ class Editor {
   }
 }
 
-function download(url: string, name: string) {
+export function download(url: string, name: string) {
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
@@ -236,6 +272,7 @@ function download(url: string, name: string) {
 
 async function read(file: File): Promise<Item> {
   const format = detectFormat(new Uint8Array(await file.slice(0, 1024).arrayBuffer()));
+  if (isVideo(format)) return readVideo(file, format);
   let source: Blob = file;
   if (format === 'svg') source = await drawSvg(file);
   let bitmap: ImageBitmap;
@@ -244,14 +281,24 @@ async function read(file: File): Promise<Item> {
       try { source = await convertRare(file, format); } catch (e) { throw new Error(`${file.name}: ${(e as Error).message}`); }
       return finish(file, format, source, await createImageBitmap(source));
     }
-    throw new Error(format === 'other' ? `${file.name} is not an image this editor can open.`
+    throw new Error(format === 'other' ? `${file.name} is not an image or video this editor can open.`
       : format === 'jxl' ? `This browser can't open ${formatName[format]} files (${file.name}). Safari can.`
       : `${file.name} is damaged or too large to open.`);
   }
   return finish(file, format, source, bitmap);
 }
 
-async function finish(file: File, format: Format, source: Blob, bitmap: ImageBitmap): Promise<Item> {
+async function readVideo(file: File, format: VideoFormat): Promise<Item> {
+  try {
+    const { openVideo, videoType } = await videoEngine(), { w, h, info, poster } = await openVideo(file, format), still = new Blob([poster], { type: 'image/jpeg' });
+    // Safari plays a file only when its type is set, and the system doesn't always know it.
+    const url = URL.createObjectURL(file.slice(0, file.size, videoType(format)));
+    return new Item(file.name || `pasted.${format}`, file.size, format, still, file, w, h, await smallPicture(await createImageBitmap(still)), 1, { info, url });
+  } catch (e) { throw new Error(`${file.name} could not be opened. ${(e as Error).message}`); }
+}
+
+/** Closes the bitmap. */
+async function smallPicture(bitmap: ImageBitmap): Promise<string> {
   const k = Math.min(1, 160 / Math.max(bitmap.width, bitmap.height)), c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(bitmap.width * k));
   c.height = Math.max(1, Math.round(bitmap.height * k));
@@ -259,9 +306,12 @@ async function finish(file: File, format: Format, source: Blob, bitmap: ImageBit
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bitmap, 0, 0, c.width, c.height);
   const small = await new Promise<Blob | null>((r) => c.toBlob(r));
-  const item = new Item(file.name || 'pasted.png', file.size, format, source, file, bitmap.width, bitmap.height, small ? URL.createObjectURL(small) : '', await countFrames(source, format));
   bitmap.close();
-  return item;
+  return small ? URL.createObjectURL(small) : '';
+}
+async function finish(file: File, format: Format, source: Blob, bitmap: ImageBitmap): Promise<Item> {
+  const { width, height } = bitmap;
+  return new Item(file.name || 'pasted.png', file.size, format, source, file, width, height, await smallPicture(bitmap), await countFrames(source, format));
 }
 
 /** Turns a file most browsers can't show into a PNG they can. */

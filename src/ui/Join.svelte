@@ -5,10 +5,10 @@
   import { editor, type Item } from './store.svelte';
 
   let o = $state<JoinOptions>({ layout: 'row', gap: 0, columns: 3, background: '#ffffff', delay: 500 }), skip = $state<string[]>([]), busy = $state(false), note = $state('');
-  const chosen = $derived(editor.items.filter((i) => !skip.includes(i.id)));
+  const images = $derived(editor.items.filter((i) => !i.video)), chosen = $derived(images.filter((i) => !skip.includes(i.id)));
   function earlier(item: Item) {
-    const list = [...editor.items], at = list.indexOf(item);
-    [list[at - 1], list[at]] = [list[at], list[at - 1]];
+    const list = [...editor.items], at = list.indexOf(item), before = list.indexOf(images[images.indexOf(item) - 1]);
+    [list[before], list[at]] = [list[at], list[before]];
     editor.items = list;
   }
   async function run() {
@@ -26,7 +26,7 @@
 <label class="field">Arrange as<select bind:value={o.layout}><option value="row">A row</option><option value="column">A column</option><option value="grid">A grid</option><option value="animation">An animated GIF</option></select></label>
 <fieldset>
   <legend>Images, in order</legend>
-  {#each editor.items as i, n (i.id)}
+  {#each images as i, n (i.id)}
     <div class="line">
       <label><input type="checkbox" checked={!skip.includes(i.id)} onchange={(e) => { skip = e.currentTarget.checked ? skip.filter((s) => s !== i.id) : [...skip, i.id]; }}><img src={i.thumb} alt=""><span>{i.name}</span></label>
       {#if n}<button onclick={() => earlier(i)} aria-label="Move {i.name} earlier">Up</button>{/if}

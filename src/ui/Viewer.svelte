@@ -3,12 +3,14 @@
   import { preview } from '../engine/pool';
   import type { HideBox, Stamp, TextItem } from '../lib/doc';
   import { fileSize, formatName } from '../lib/files';
-  import { apply, invert } from '../lib/geometry';
+  import { apply, invert, type Matrix } from '../lib/geometry';
   import { corners, fullMatrix, layout } from '../lib/layout';
+  import { player } from './player.svelte';
   import { editor, type Item } from './store.svelte';
+  import VideoPicture from './VideoPicture.svelte';
 
   let { item, active = $bindable() }: { item: Item; active: number } = $props();
-  let width = $state(0), height = $state(0), canvas: HTMLCanvasElement;
+  let width = $state(0), height = $state(0), canvas = $state<HTMLCanvasElement>();
   let zoom = $state<number | null>(null), pan = $state({ x: 0, y: 0 }), split = $state(50), error = $state('');
 
   const doc = $derived(editor.view(item)), made = $derived(item.current);
@@ -21,6 +23,7 @@
 
   $effect(() => { void item.id; untrack(() => { zoom = null; pan = { x: 0, y: 0 }; }); });
   $effect(() => {
+    if (item.video) return;
     preview({
       from: item, doc, maxSide: comparing ? 8192 : 1600, // comparing needs the real pixels
       show: (b) => {
@@ -132,9 +135,11 @@
 <div class={['stage', { draw: editor.tool === 'hide' }]} bind:this={stage} bind:clientWidth={width} bind:clientHeight={height}
   {@attach onwheel} onpointerdown={press} onpointermove={moved} onpointerup={ended} onpointercancel={ended}>
   <div class={['image', { pixels: scale * devicePixelRatio >= 3 }]} style:left="{box.x}px" style:top="{box.y}px" style:width="{box.w}px" style:height="{box.h}px">
-    <canvas bind:this={canvas} aria-label="Preview of {item.name}"></canvas>
+    {#if item.video}<div class="moving"><VideoPicture {item} m={toImage.map((v) => v * scale) as Matrix} /></div>
+    {:else}<canvas bind:this={canvas} aria-label="Preview of {item.name}"></canvas>{/if}
     {#if comparing && made && item.output}
-      <div class="after" style:clip-path="inset(0 0 0 {split}%)"><img src={made.url} alt="Compressed result" draggable="false"></div>
+      <div class="after" style:clip-path="inset(0 0 0 {split}%)">{#if item.video && made.to !== 'gif'}<!-- svelte-ignore a11y_media_has_caption --><video src={made.url} aria-label="Compressed result" muted playsinline preload="auto" {@attach (el) => player.showAfter(el as HTMLVideoElement)}></video>
+        {:else}<img src={made.url} alt="Compressed result" draggable="false">{/if}</div>
       <div class="split" style:left="{split}%" onpointerdown={moveSplit}><i></i></div>
     {/if}
     {#if editor.tool === 'hide'}
@@ -190,7 +195,8 @@
   .stage:active { cursor: grabbing; }
   .stage.draw { cursor: crosshair; }
   .image { position: absolute; background: var(--checks); }
-  .image canvas, .after, .after img, svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .image canvas, .after, .after img, .after video, .moving, svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .moving { overflow: hidden; background: #000; } .after video { object-fit: fill; }
   .after { background: var(--checks); }
   .pixels canvas, .pixels img { image-rendering: pixelated; }
   svg { overflow: visible; }

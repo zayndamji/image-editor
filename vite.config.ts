@@ -17,6 +17,8 @@ export default defineConfig(({ mode }) => {
       assetsInlineLimit: single ? () => true : 0,
       modulePreload: { polyfill: false },
       chunkSizeWarningLimit: 9000,
+      // The HTML file is one script, so parts that load later on the site are built in.
+      ...(single && { rolldownOptions: { output: { codeSplitting: false } } }),
     },
   };
 });

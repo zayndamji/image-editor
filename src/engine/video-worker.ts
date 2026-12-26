@@ -32,22 +32,23 @@ async function pictureTrack(input: Input) {
   return track;
 }
 
-/** How this browser shows the built-in grey ramp. */
-async function readRamp(kind: 'hlg' | 'pq'): Promise<number[]> {
+/** How this browser shows the built-in grey ramp, and what it says about its colours. */
+async function readRamp(kind: 'hlg' | 'pq') {
   const bytes = Uint8Array.from(atob((kind === 'hlg' ? rampHlg : rampPq).split(',')[1]), (c) => c.charCodeAt(0));
   const track = await pictureTrack(new Input({ formats: ALL_FORMATS, source: new BufferSource(bytes) }));
-  const sample = await new VideoSampleSink(track).getSample(0), ctx = new OffscreenCanvas(320, 64).getContext('2d')!;
+  const sample = await new VideoSampleSink(track).getSample(0), ctx = new OffscreenCanvas(320, 180).getContext('2d')!;
   if (!sample) throw new Error('This browser could not read HDR colours.');
   sample.draw(ctx, 0, 0);
+  const { transfer } = sample.colorSpace;
   sample.close();
-  return Array.from({ length: 16 }, (_, i) => ctx.getImageData(i * 20 + 10, 32, 1, 1).data[1]);
+  return { transfer, shown: Array.from({ length: 16 }, (_, i) => ctx.getImageData(i * 20 + 10, 90, 1, 1).data[1]) };
 }
 
 /** Returns a function that draws a frame with the edits applied. The canvas it returns is used again for the next one. */
-async function painter(doc: Doc, w: number, h: number, size: { w: number; h: number }, info: VideoInfo) {
+function painter(doc: Doc, w: number, h: number, size: { w: number; h: number }, info: VideoInfo) {
   const canvas = new OffscreenCanvas(size.w, size.h), ctx = canvas.getContext('2d', { alpha: false })!;
   const m = fullMatrix(doc, w, h), { out } = layout(doc, w, h), kx = size.w / out.w, ky = size.h / out.h;
-  const fix = info.hdr ? hdrFilter(info.hdr, await readRamp(info.hdr)) : null;
+  const fix = info.hdr && info.ramp ? hdrFilter(info.hdr, info.ramp) : null;
   ctx.imageSmoothingQuality = 'high';
   return (sample: VideoSample) => {
     ctx.setTransform(m[0] * kx, m[1] * ky, m[2] * kx, m[3] * ky, m[4] * kx, m[5] * ky);
@@ -66,9 +67,16 @@ async function open(job: Of<'open'>, size: number): Promise<VideoOpened> {
     track.getDisplayWidth(), track.getDisplayHeight(), track.computeDuration(), track.computePacketStats(120), track.hasHighDynamicRange(), input.getPrimaryAudioTrack(), track.getColorSpace(),
   ]);
   const hdr = wide ? (color.transfer as string) === 'pq' ? 'pq' as const : 'hlg' as const : null;
-  const info: VideoInfo = { duration, fps: stats.averagePacketRate || 30, bitrate: (size * 8) / duration, codec, sound: sound ? ((await sound.getCodec()) ?? 'unknown') : null, hdr, kind: job.kind };
-  const first = await firstFrame(track), k = Math.min(1, 1280 / Math.max(w, h)), small = { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
-  const picture = (await painter(defaultDoc, w, h, small, info))(first);
+  const first = await firstFrame(track);
+  let ramp: number[] | null = null;
+  if (hdr) {
+    const { transfer, shown } = await readRamp(hdr);
+    // Some files say they are HDR only on the outside. The browser then leaves their signal as it is.
+    ramp = transfer === first.colorSpace.transfer ? shown : shown.map((_, i) => (i / (shown.length - 1)) * 255);
+  }
+  const info: VideoInfo = { duration, fps: stats.averagePacketRate || 30, bitrate: (size * 8) / duration, codec, sound: sound ? ((await sound.getCodec()) ?? 'unknown') : null, hdr, ramp, kind: job.kind };
+  const k = Math.min(1, 1280 / Math.max(w, h)), small = { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
+  const picture = painter(defaultDoc, w, h, small, info)(first);
   first.close();
   return { w, h, info, poster: new Uint8Array(await (await picture.convertToBlob({ type: 'image/jpeg', quality: 0.9 })).arrayBuffer()) };
 }
@@ -97,7 +105,7 @@ async function thumbs(job: Of<'thumbs'>, size: number) {
 async function frame(job: Of<'frame'>, size: number) {
   const track = await pictureTrack(openInput(size)), w = await track.getDisplayWidth(), h = await track.getDisplayHeight();
   const sample = (await new VideoSampleSink(track).getSample(job.time)) ?? (await firstFrame(track));
-  const picture = (await painter(job.doc, w, h, layout(job.doc, w, h).out, job.info))(sample);
+  const picture = painter(job.doc, w, h, layout(job.doc, w, h).out, job.info)(sample);
   sample.close();
   return new Uint8Array(await (await picture.convertToBlob({ type: 'image/png' })).arrayBuffer());
 }
@@ -158,13 +166,15 @@ async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade>
     if (s.shrink && k < 1) { size = evenSize({ w: Math.max(160, size.w) * k, h: Math.max(160, size.h) * k }); lowered = true; }
   } else {
     rate = videoBitrate(s?.quality ?? 85, size.w, size.h, fps);
-    if (settings?.neverLarger ?? true) { if (rate > sourceRate) lowered = !!s; rate = Math.min(rate, sourceRate); }
+    // Newer formats need fewer bits than H.264, so following a very low rate would ruin the picture.
+    const cap = Math.max(sourceRate, videoBitrate(15, size.w, size.h, fps));
+    if (settings?.neverLarger ?? true) rate = Math.min(rate, cap);
   }
   if (!(await canEncodeVideo('avc', { width: size.w, height: size.h, quality: new Quality({ bitrate: rate }) }))) {
     throw new Error(`This browser can't make an MP4 of ${size.w} × ${size.h} pixels. Make it smaller with Resize first.`);
   }
   // Frames go straight to the encoder unless something has to be drawn.
-  const draw = shaped || info.hdr || size.w !== w || size.h !== h ? await painter(doc, w, h, size, info) : null;
+  const draw = shaped || info.hdr || size.w !== w || size.h !== h ? painter(doc, w, h, size, info) : null;
   const tries: (VideoMade & { size: number })[] = [], most = limit === Infinity ? 1 : 5;
   const anySize = () => tries.filter((t) => t.size <= limit).sort((a, b) => b.size - a.size)[0];
   for (let attempt = 0; attempt < most; attempt++) {
@@ -185,7 +195,7 @@ async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade>
     rate = next;
   }
   const best = anySize() ?? { ...tries.sort((a, b) => a.size - b.size)[0], fits: limit === Infinity };
-  if (settings?.neverLarger && !shaped && !trim && !doc.clip.mute && best.size >= fileSize) {
+  if (settings?.neverLarger && !shaped && !trim && !doc.clip.mute && !info.hdr && best.size >= fileSize) {
     try { return { ...(await copy(most)), kept: true }; } catch { /* keep what was made */ }
   }
   return best;
@@ -195,7 +205,7 @@ async function gif(track: InputVideoTrack, job: Of<'convert'>, w: number, h: num
   const s = (job.settings as Settings).video, k = Math.min(1, s.width / full.w), size = { w: Math.max(1, Math.round(full.w * k)), h: Math.max(1, Math.round(full.h * k)) };
   const fps = Math.min(s.fps, job.info.fps), count = Math.max(1, Math.round((range.end - range.start) * fps));
   if (count * size.w * size.h * 4 > 1.2e9) throw new Error('This GIF would be too long or too large. Trim the video, or choose a smaller width or fewer frames.');
-  const draw = await painter(job.doc, w, h, size, job.info), copy = new OffscreenCanvas(size.w, size.h).getContext('2d', { willReadFrequently: true })!, frames: { data: Uint8ClampedArray; delay: number }[] = [];
+  const draw = painter(job.doc, w, h, size, job.info), copy = new OffscreenCanvas(size.w, size.h).getContext('2d', { willReadFrequently: true })!, frames: { data: Uint8ClampedArray; delay: number }[] = [];
   const first = await track.getFirstTimestamp();
   for await (const sample of new VideoSampleSink(track).samplesAtTimestamps(Array.from({ length: count }, (_, i) => Math.max(first, range.start + i / fps)))) {
     if (!sample) continue;

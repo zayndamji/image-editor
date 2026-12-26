@@ -6,6 +6,7 @@
   import { cropAll } from './crop';
   import Details from './Details.svelte';
   import Frames from './Frames.svelte';
+  import VideoPanel from './VideoPanel.svelte';
   import Split from './Split.svelte';
   import Slider from './Slider.svelte';
   import { editor, outputOf, type Item } from './store.svelte';
@@ -91,7 +92,10 @@
   const verb = $derived(to === item.format ? 'Compress' : `Convert to ${formatName[to]}`);
 </script>
 
-{#if editor.tool === 'compress'}
+{#if (item.video && editor.tool === 'compress') || editor.tool === 'trim' || editor.tool === 'sound' || editor.tool === 'snapshot'}
+  <VideoPanel {item} />
+
+{:else if editor.tool === 'compress'}
   <fieldset class="setups"><legend>Setup</legend>
     {#each setups as p}<button aria-pressed={setup === p} onclick={() => editor.set({ format: p.format, quality: p.quality, mode: 'quality', lossless: false })}>{p.name}</button>{/each}
   </fieldset>
@@ -129,7 +133,7 @@
   {#if item.frames > 1 && to !== 'gif'}<p>Only GIF keeps the animation. This saves one frame.</p>{/if}
   {#if to === 'jpeg' && item.format !== 'jpeg'}<p class="soft">JPG has no transparency, so clear areas turn white.</p>{/if}
   {#if editor.items.length > 1}
-    <button class="main" onclick={() => editor.compress(true)}>{verb.replace('Convert', 'Convert all')}{verb === 'Compress' ? ' all' : ''} ({editor.items.length} images)</button>
+    <button class="main" onclick={() => editor.compress(true)}>{verb.replace('Convert', 'Convert all')}{verb === 'Compress' ? ' all' : ''} ({editor.items.length} {editor.words})</button>
     <button onclick={() => editor.compress(false)} disabled={item.working || done}>{done ? 'This image is done' : 'Only this image'}</button>
   {:else}
     <button class="main" onclick={() => editor.compress(false)} disabled={item.working || done}>{item.working ? 'Working…' : done ? 'Done' : verb}</button>
