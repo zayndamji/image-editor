@@ -15,15 +15,14 @@ const difference = (page: Page, a: Buffer, b: Buffer) => page.evaluate(async (fi
   return x.length === y.length ? x.reduce((most, v, i) => Math.max(most, Math.abs(v - y[i])), 0) : Infinity;
 }, [[...a], [...b]]);
 
-for (const [name, file] of [['Best', 'best'], ['Fast', 'fast']]) test(`upscales with the ${file} model exactly as its author's version does`, async ({ editor: page }) => {
+test("upscales exactly as the model author's version does", async ({ editor: page }) => {
   await open(page, { name: 'small.png', buffer: await fixture('upscale.png') });
   await tool(page, 'AI upscaler');
   await page.getByRole('button', { name: '4×' }).click();
-  await page.getByLabel(name).check();
   await expect(page.getByText('90 × 60 becomes 360 × 240 px')).toBeVisible();
   await apply(page);
   await upscaled(page);
-  expect(await difference(page, (await save(page)).bytes, await fixture(`upscale-${file}.png`))).toBeLessThanOrEqual(4);
+  expect(await difference(page, (await save(page)).bytes, await fixture('upscale-expected.png'))).toBeLessThanOrEqual(4);
 });
 
 test('upscales a crop, then resizes and recolours it', async ({ editor: page }) => {

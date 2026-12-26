@@ -9,6 +9,7 @@ import type { JoinOptions } from '../lib/join';
 import { canStrip } from '../lib/metadata';
 import type { Upscaled } from './upscale';
 import type { Codec, EncodeResult, RawPixels, Reply, Request, Still } from './protocol';
+import { loadPart } from './load';
 import { finished, still, stills, type Source } from './source';
 import EngineWorker from './worker?worker&inline';
 
@@ -19,10 +20,7 @@ function wasm(codec: Codec | null): Promise<ArrayBuffer | null> {
   if (!codec) return Promise.resolve(null);
   let p = loading.get(codec);
   if (!p) {
-    p = fetch(urls[codec]).then((r) => {
-      if (!r.ok) throw new Error();
-      return r.arrayBuffer();
-    }).catch(() => {
+    p = loadPart(urls[codec]).catch(() => {
       loading.delete(codec);
       throw new Error('Part of the editor could not be loaded. Connect to the internet once, then reload.');
     });

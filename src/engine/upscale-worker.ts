@@ -12,7 +12,7 @@ self.onmessage = async ({ data: { model, bitmap, scale } }: MessageEvent<Upscale
     ctx.drawImage(bitmap, 0, 0);
     bitmap.close();
     const px = ctx.getImageData(0, 0, w, h).data as Uint8ClampedArray;
-    // The models know only colour, so transparency is enlarged the ordinary way.
+    // The model knows only colour, so transparency is enlarged the ordinary way.
     let clear: Uint8ClampedArray | null = null;
     for (let i = 3; i < px.length; i += 4) if (px[i] < 255) { clear = px.slice(); break; }
     if (clear) fillHidden(px, w, h);

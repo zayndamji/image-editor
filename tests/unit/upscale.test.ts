@@ -4,7 +4,7 @@ import { layout } from '../../src/lib/layout';
 import { covers, fillHidden, tooLarge, wanted } from '../../src/lib/upscale';
 import { inUse, search } from '../../src/ui/tools';
 
-const with_ = (scale: 1 | 2 | 4, more: Partial<Doc> = {}): Doc => ({ ...defaultDoc, upscale: { scale, model: 'best' }, ...more });
+const with_ = (scale: 1 | 2 | 4, more: Partial<Doc> = {}): Doc => ({ ...defaultDoc, upscale: { scale }, ...more });
 const crop = (x: number, y: number, w: number, h: number) => ({ ...defaultDoc.shape, crop: { x, y, w, h } });
 
 describe('AI upscaler', () => {
@@ -34,7 +34,6 @@ describe('AI upscaler', () => {
     expect(covers(made, with_(2, { shape: crop(600, 600, 100, 100) }), 4000, 3000)).toBe(true);
     expect(covers(made, with_(2, { shape: crop(300, 500, 400, 400) }), 4000, 3000)).toBe(false);
     expect(covers(made, with_(4, { shape: crop(500, 500, 400, 400) }), 4000, 3000)).toBe(false);
-    expect(covers(made, with_(2, { upscale: { scale: 2, model: 'fast' }, shape: crop(500, 500, 400, 400) }), 4000, 3000)).toBe(false);
   });
   it('refuses results that would not fit in memory', () => {
     expect(tooLarge(with_(2), 4000, 3000)).toBe(false);

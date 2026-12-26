@@ -1,10 +1,9 @@
 import type { Doc } from './doc';
 import { apply, effectiveCrop, invert, matrix, roundCrop, type Rect } from './geometry';
 
-export type UpscaleModel = 'best' | 'fast';
 /** A scale of 1 means the upscaler is not used. */
-export interface Upscale { scale: 1 | 2 | 4; model: UpscaleModel }
-export const noUpscale: Upscale = { scale: 1, model: 'best' };
+export interface Upscale { scale: 1 | 2 | 4 }
+export const noUpscale: Upscale = { scale: 1 };
 
 /** What to upscale: a part of the original, in its pixels. */
 export interface Wanted extends Upscale { rect: Rect }
@@ -17,12 +16,12 @@ function shown(doc: Doc, w: number, h: number, around: number): Rect {
   const x = Math.max(0, Math.floor(Math.min(...xs) + near) - around), y = Math.max(0, Math.floor(Math.min(...ys) + near) - around);
   return { x, y, w: Math.min(w, Math.ceil(Math.max(...xs) - near) + around) - x, h: Math.min(h, Math.ceil(Math.max(...ys) - near) + around) - y };
 }
-/** The models see up to 27 pixels around each one, so the crop's edges come out the same as in the whole image. */
+/** The model sees up to 27 pixels around each one, so the crop's edges come out the same as in the whole image. */
 export const wanted = (doc: Doc, w: number, h: number): Wanted => ({ ...doc.upscale, rect: shown(doc, w, h, 32) });
 
 export function covers(made: Wanted, doc: Doc, w: number, h: number): boolean {
   const need = shown(doc, w, h, 2), { rect: r } = made;
-  return made.scale === doc.upscale.scale && made.model === doc.upscale.model
+  return made.scale === doc.upscale.scale
     && r.x <= need.x && r.y <= need.y && r.x + r.w >= need.x + need.w && r.y + r.h >= need.y + need.h;
 }
 

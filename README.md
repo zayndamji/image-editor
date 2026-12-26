@@ -23,7 +23,7 @@ An editor for images and videos with every tool on one screen. It runs entirely 
 - Videos are read and written with Mediabunny and the browser's own video encoder. HDR videos become standard color.
 - Edits are stored as settings and applied when a file is made, by workers in your browser.
 - Encoding uses MozJPEG, OxiPNG, libwebp and libaom, and HEIC opens with libheif, all built as WebAssembly. Their licences are in `licences.txt` next to each build.
-- The AI upscaler runs LocalSR models by Hermes Reisner (CC BY 4.0) on your graphics card through WebGPU.
+- The AI upscaler runs a LocalSR model by Hermes Reisner (CC BY 4.0) on your graphics card through WebGPU.
 - Saved files leave out location and camera details.
 - The page's security policy tells the browser to refuse connections to other sites.
 

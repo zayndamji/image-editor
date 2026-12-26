@@ -1,6 +1,6 @@
 import { resample } from '../lib/resample';
 
-// Runs an upscaling model on the graphics card. Both models are only 3x3 convolutions: one to start, pairs that
+// Runs the upscaling model on the graphics card. The model is only 3x3 convolutions: one to start, pairs that
 // each add to their input, and one that makes 4x4 pixels from each. That result is added to an ordinary sharp
 // enlargement. The model file holds two numbers (channels, pairs), then 16-bit weights in the order used here.
 
@@ -77,7 +77,7 @@ export async function upscale(model: ArrayBuffer, px: Uint8ClampedArray, w: numb
   let problem = '';
   gpu.onuncapturederror = (e) => { problem ||= e.error.message; };
   void gpu.lost.then((l) => { problem ||= l.message || 'the graphics card stopped'; });
-  const check = () => { if (problem) throw new Error(`The graphics card could not finish (${problem}). Try the fast model or a smaller crop.`); };
+  const check = () => { if (problem) throw new Error(`The graphics card could not finish (${problem}). Try a smaller crop.`); };
 
   const [channels, pairs] = new Uint32Array(model, 0, 2), groups = channels / 4;
   const reach = pairs * 2 + 3; // how far the model sees from each pixel

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import type { Plugin } from 'vite';
 
 /** The codec packages look for their .wasm next to themselves. We pass the bytes in, so remove those links. */
@@ -55,7 +56,7 @@ export function site(): Plugin {
   };
 }
 
-/** One HTML file with everything inside, for opening by double-click. */
+/** One HTML file with everything inside, for opening by double-click. Codecs and the model are compressed; `loadPart` unpacks them. */
 export function singleFile(outDir: string, name: string): Plugin {
   return {
     name: 'single-file',
@@ -67,7 +68,8 @@ export function singleFile(outDir: string, name: string): Plugin {
         .replace(/(<link rel="icon" href=)"[^"]*"/, (_, start) => `${start}"data:image/svg+xml,${encodeURIComponent(readFileSync('public/icon.svg', 'utf8').trim())}"`)
         .replace(/<link rel="stylesheet"[^>]*href="([^"]+)"[^>]*>/g, (_, f) => `<style>${readFileSync(join(outDir, f), 'utf8')}</style>`)
         .replace(/<script type="module"[^>]*src="([^"]+)"[^>]*><\/script>/g, (_, f) => {
-          script = readFileSync(join(outDir, f), 'utf8').replaceAll('</script', '<\\/script');
+          script = readFileSync(join(outDir, f), 'utf8').replaceAll('</script', '<\\/script')
+            .replace(/data:application\/(?:wasm|octet-stream);base64,([A-Za-z0-9+/=]+)/g, (_, data) => `data:application/gzip;base64,${gzipSync(Buffer.from(data, 'base64'), { level: 9 }).toString('base64')}`);
           return '';
         });
       const hash = createHash('sha256').update(script).digest('base64');

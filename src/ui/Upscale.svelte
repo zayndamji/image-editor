@@ -2,7 +2,7 @@
   import { canUpscale } from '../engine/upscale';
   import type { Doc } from '../lib/doc';
   import { layout } from '../lib/layout';
-  import { tooLarge, type Upscale, type UpscaleModel } from '../lib/upscale';
+  import { tooLarge, type Upscale } from '../lib/upscale';
   import { editor, type Item } from './store.svelte';
 
   let { item }: { item: Item } = $props();
@@ -16,7 +16,6 @@
     return skips(i, next) ? d : next;
   });
   const left = $derived(doc.upscale.scale > 1 ? editor.items.filter((i) => skips(i, with_(editor.view(i), doc.upscale))).length : 0);
-  const models: [UpscaleModel, string][] = [['best', 'Best'], ['fast', 'Fast, about 3 times quicker']];
 </script>
 
 {#if item.frames > 1}
@@ -31,9 +30,6 @@
       </fieldset>
       {#if big(doc, 2)}<p>This image is too large to upscale. Crop it first.</p>
       {:else if big(doc, 4)}<p class="soft">4× would be too large. Crop the image first to use it.</p>{/if}
-      <fieldset><legend>Model</legend>
-        {#each models as [model, name]}<label><input type="radio" name="model" checked={doc.upscale.model === model} disabled={doc.upscale.scale === 1} onchange={() => set({ model })}> {name}</label>{/each}
-      </fieldset>
       {#if doc.upscale.scale > 1}<p>{size.crop.w} × {size.crop.h} becomes {size.crop.w * doc.upscale.scale} × {size.crop.h * doc.upscale.scale} px</p>{/if}
       {#if left}<p class="soft">Apply to all leaves out {left} of the open files, because they are videos, animations or too large.</p>{/if}
       <p class="soft">Runs on this computer when you apply it, and larger images take longer. Until then the preview is an ordinary enlargement.</p>
@@ -43,7 +39,6 @@
 {/if}
 
 <style>
-  fieldset { display: grid; gap: 6px; }
-  .scales { grid-template-columns: 1fr 1fr; } .scales legend { grid-column: 1 / -1; }
+  .scales { display: grid; gap: 6px; grid-template-columns: 1fr 1fr; } .scales legend { grid-column: 1 / -1; }
   p { margin: 0; }
 </style>
