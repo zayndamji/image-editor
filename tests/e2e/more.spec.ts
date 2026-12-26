@@ -108,3 +108,13 @@ test('puts a picture on every image and can undo it', async ({ editor: page }) =
   await done(page);
   expect(near((await look(page, (await save(page)).bytes, [0.45, 0.5])).at[0], [221, 0, 0], 6)).toBe(true);
 });
+
+test('keeps the current image and the add button in view with many files open', async ({ editor: page }) => {
+  const buffer = await picture(page, 60, 40, 'image/png');
+  await open(page, ...Array.from({ length: 8 }, (_, i) => ({ name: `n${i}.png`, buffer })));
+  await expect(page.getByRole('button', { name: 'Add images' })).toBeInViewport({ ratio: 1 });
+  await tool(page, 'New image');
+  await page.getByRole('button', { name: 'Create image' }).click();
+  await done(page);
+  await expect(page.getByRole('button', { name: /^new\.png/ })).toBeInViewport({ ratio: 1 });
+});

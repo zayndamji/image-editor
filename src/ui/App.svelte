@@ -74,7 +74,7 @@
     {#if editor.items.length || editor.opening}
       <div class="files" aria-label="Open images">
         {#each editor.items as i (i.id)}
-          <div class={['file', { selected: i === item }]}>
+          <div class={['file', { selected: i === item }]} {@attach (node) => { if (i === item) node.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }}>
             <button class="show" aria-pressed={i === item} onclick={() => (editor.selected = i)}>
               <img src={i.thumb} alt=""><span><b>{i.name}</b>
               <small>{#if i.error}Failed{:else if i.working}Working…{:else if i.result}{fileSize(i.result.data.blob.size)}, {savedText(i.size, i.result.data.blob.size)}{/if}</small></span>
@@ -139,12 +139,12 @@
   .empty { margin: auto; padding: 24px; width: min(100%, 440px); } .empty h2 { font-size: 26px; font-weight: 600; margin: 0 0 8px; letter-spacing: -0.01em; } .empty p { margin: 0 0 16px; }
   .message { margin: 0; padding: 8px 12px; background: var(--panel); border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; align-items: center; }
   .files { display: flex; overflow-x: auto; scrollbar-width: thin; background: var(--panel); border-top: 1px solid var(--line); flex: none; }
-  .file { display: flex; border-right: 1px solid var(--line); border-top: 3px solid transparent; flex: none; } .file.selected { border-top-color: var(--accent); }
+  .file { scroll-margin-right: 120px; display: flex; border-right: 1px solid var(--line); border-top: 3px solid transparent; flex: none; } .file.selected { border-top-color: var(--accent); }
   .show { display: flex; gap: 10px; align-items: center; border: 0; background: none; text-align: left; padding: 6px 4px 8px 10px; }
   .show img { width: 40px; height: 40px; object-fit: contain; background: var(--checks); } .show span { display: grid; width: 132px; }
   .show b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .show small { color: var(--soft); white-space: nowrap; }
   .close { border: 0; background: none; padding: 0 10px; color: var(--soft); font-size: 17px; } .close:hover { color: inherit; }
-  .more { border: 0; background: none; padding: 0 18px; white-space: nowrap; }
+  .more { position: sticky; right: 0; border-width: 0 0 0 1px; border-radius: 0; background: var(--panel); padding: 0 18px; white-space: nowrap; margin-left: -1px; }
   aside header { display: flex; justify-content: space-between; align-items: center; padding: 0 16px; min-height: 49px; border-bottom: 1px solid var(--line); } aside h2 { font-size: 15px; margin: 0; }
   .options { padding: 16px; display: grid; gap: 16px; align-content: start; overflow: auto; flex: 1; } .options p { margin: 0; }
   .every { border-top: 1px solid var(--line); padding-top: 14px; }
