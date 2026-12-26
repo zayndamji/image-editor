@@ -5,7 +5,7 @@
 
   let { item, ratio }: { item: Item; ratio: number | null } = $props();
   let width = $state(0), height = $state(0), canvas: HTMLCanvasElement, bitmap = $state.raw<ImageBitmap | null>(null);
-  const shape = $derived(item.doc.shape), full = $derived(orientedSize(item.w, item.h, shape.turns));
+  const shape = $derived(editor.view(item).shape), full = $derived(orientedSize(item.w, item.h, shape.turns));
   const crop = $derived(effectiveCrop(shape, item.w, item.h));
   const scale = $derived.by(() => {
     const t = Math.abs((shape.angle * Math.PI) / 180), c = Math.cos(t), s = Math.sin(t);

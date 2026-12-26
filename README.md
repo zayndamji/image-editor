@@ -5,14 +5,14 @@ An image editor with every tool on one screen. It runs entirely in your browser 
 ## What it does
 
 - Open JPG, PNG, WebP, AVIF, GIF, BMP, SVG, ICO, HEIC and TIFF, or an image as Base64 text.
-- Compress to a quality or to a file size in KB. Save as JPG, PNG, WebP, AVIF, GIF, BMP or ICO.
+- Compress with a ready-made setup (AVIF, WebP or JPG), to a quality, or to a file size in KB. Save as JPG, PNG, WebP, AVIF, GIF, BMP or ICO.
 - Crop, rotate, flip, straighten, resize, and add borders, space or rounded corners.
 - Join images into a row, column, grid or animated GIF. Split one into pieces.
 - Adjust color, apply looks such as grayscale or sepia, blur, sharpen, pixelate.
 - Make a color transparent, hide private areas, add text, a logo or a watermark.
 - Edit an animated GIF and keep it moving, change its speed, or save its frames.
 - See dimensions and main colors, or copy an image as Base64.
-- Undo every edit. Originals are never changed.
+- Try an edit in the preview, then apply it to one image or all of them. Undo every edit. Originals are never changed.
 
 ## How it works
 
@@ -37,6 +37,10 @@ npm run dev
 | `npm run photos` | Downloads 20 test photos from picsum.photos into `tests/photos/`. Git ignores them |
 | `npm run test:e2e` | Builds, then tests both versions in Chrome |
 | `npm run check` | Type check |
+
+## Put it online
+
+The site is plain files, so any static host works. For Cloudflare Workers, connect the repository, set the build command to `npm run build` and the deploy command to `npx wrangler deploy`. `wrangler.jsonc` tells it to publish `dist/site/`.
 
 ## Repository layout
 

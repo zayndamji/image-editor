@@ -37,6 +37,8 @@ export interface Settings {
   colors: number;
   targetKB: number;
   shrink: boolean;
+  /** Lower the quality when a file would come out larger than the original. */
+  neverLarger: boolean;
 }
 
 export const defaultDoc: Doc = {
@@ -51,8 +53,19 @@ export const defaultDoc: Doc = {
   animation: { frame: 0, speed: 100, reverse: false },
   frame: { padding: 0, paddingColor: '#ffffff', border: 0, borderColor: '#000000', radius: 0 },
 };
+/**
+ * Ready-made setups. Each quality is the lowest that kept all 20 test photos at about 70 (never under 68) on
+ * SSIMULACRA 2, a score of how close a picture looks to the original where 70 is high quality.
+ */
+export const setups = [
+  { format: 'avif', name: 'AVIF', quality: 72, note: 'Smallest files. Opens in current browsers and phones, but not in some older apps.' },
+  { format: 'webp', name: 'WebP', quality: 85, note: 'Works in all browsers and keeps transparency.' },
+  { format: 'jpeg', name: 'JPG', quality: 78, note: 'Opens everywhere. Best for email and older apps.' },
+] as const;
+export const goodQuality = (format: Settings['format']) => setups.find((s) => s.format === format)?.quality ?? 80;
+
 export const defaultSettings: Settings = {
-  format: 'same', mode: 'quality', quality: 75, lossless: false, colors: 256, targetKB: 500, shrink: false,
+  format: 'avif', mode: 'quality', quality: 72, lossless: false, colors: 256, targetKB: 500, shrink: false, neverLarger: true,
 };
 
 export const isUntouched = (d: Doc) => JSON.stringify(d) === JSON.stringify(defaultDoc);

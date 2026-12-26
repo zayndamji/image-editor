@@ -3,7 +3,7 @@ import { editor, type Item } from './store.svelte';
 
 /** Crops this image. Other images, when included, get the same ratio or the same share of their area. */
 export function cropAll(item: Item, crop: Rect | null, ratio: number | null) {
-  const own = orientedSize(item.w, item.h, item.doc.shape.turns);
+  const own = orientedSize(item.w, item.h, editor.view(item).shape.turns);
   editor.edit('crop', (d, other) => {
     if (other === item || !crop) return { ...d, shape: { ...d.shape, crop } };
     const { w, h } = orientedSize(other.w, other.h, d.shape.turns), { angle } = d.shape;

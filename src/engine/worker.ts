@@ -22,15 +22,15 @@ async function runEncode(r: Of<'encode'>): Promise<Made> {
     return { ...p, delay };
   });
   const { width, height } = drawn[0];
-  const out = drawn.length > 1 ? await encodeAnimation(drawn, width, height, r.settings) : await encode(drawn[0], r.to, r.settings);
+  const out = drawn.length > 1 ? await encodeAnimation(drawn, width, height, r.settings) : await encode(drawn[0], r.to, r.settings, r.limit);
   if (r.original) {
     const original = stripMetadata(new Uint8Array(r.original), r.to);
     const good = r.settings.mode === 'quality' || original.length <= r.settings.targetKB * 1000;
     if (good && (original.length <= out.size || r.settings.mode === 'size')) {
-      return { bytes: own(original), width, height, kept: true, value: out.value, fits: true, clean: r.canClean };
+      return { bytes: own(original), width, height, kept: true, value: out.value, fits: true, lowered: false, clean: r.canClean };
     }
   }
-  return { bytes: own(out.bytes), width: out.width, height: out.height, kept: false, value: out.value, fits: out.fits, clean: true };
+  return { bytes: own(out.bytes), width: out.width, height: out.height, kept: false, value: out.value, fits: out.fits, lowered: !!out.lowered, clean: true };
 }
 
 async function runSplit(r: Of<'split'>) {
@@ -48,7 +48,7 @@ async function runJoin(r: Of<'join'>) {
   const made = join(r.images.map(({ bitmap, doc }) => { const c = render(bitmap, doc); bitmap.close(); return c; }), r.options).map(pixels);
   if (r.options.layout !== 'animation') return own(await pngExact(made[0]));
   const { width, height } = made[0];
-  const settings = { format: 'gif', mode: 'quality', quality: 0, lossless: false, colors: 256, targetKB: 0, shrink: false } as const;
+  const settings = { format: 'gif', mode: 'quality', quality: 0, lossless: false, colors: 256, targetKB: 0, shrink: false, neverLarger: false } as const;
   return own((await encodeAnimation(made.map(({ data }) => ({ data, delay: r.options.delay })), width, height, settings)).bytes);
 }
 

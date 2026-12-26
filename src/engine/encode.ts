@@ -16,6 +16,8 @@ import { resample } from '../lib/resample';
 import { largestThatFits } from '../lib/target';
 
 export interface Pixels { data: Uint8ClampedArray; width: number; height: number }
+/** Below this, damage is easy to see. */
+const lowest = 40;
 type Encoder = (p: Pixels, value: number, lossless: boolean) => Promise<Uint8Array>;
 
 const wasm = new Map<Codec, ArrayBuffer>();
@@ -49,11 +51,7 @@ const encoders: Record<Exclude<Output, 'gif'>, Encoder> = {
   jpeg: async (p, quality) => run(await codec('jpeg'), p, { ...jpegDefaults, quality }),
   webp: async (p, quality, lossless) =>
     run(await codec('webp'), p, { ...webpDefaults, quality, lossless: lossless ? 1 : 0, exact: 0, use_sharp_yuv: 1 }),
-  avif: async (p, q) => {
-    // AVIF looks as good as a JPG at a lower number, so the slider means about the same for both.
-    const quality = Math.round(q <= 75 ? (q * 50) / 75 : 50 + (q - 75) * 2);
-    return run(await codec('avif'), p, { ...avifDefaults, quality, speed: p.width * p.height > 4e6 ? 8 : 6 });
-  },
+  avif: async (p, quality) => run(await codec('avif'), p, { ...avifDefaults, quality, speed: p.width * p.height > 4e6 ? 8 : 6 }),
   bmp: async (p) => encodeBmp(p.data, p.width, p.height),
   ico: async (p) => {
     const icons = [];
@@ -74,9 +72,10 @@ const encoders: Record<Exclude<Output, 'gif'>, Encoder> = {
   },
 };
 
-export interface Encoded { bytes: Uint8Array; size: number; width: number; height: number; value: number; fits: boolean }
+export interface Encoded { bytes: Uint8Array; size: number; width: number; height: number; value: number; fits: boolean; lowered?: boolean }
 
-export async function encode(p: Pixels, format: Output, s: Settings): Promise<Encoded> {
+/** `limit` is the original's size, when the result should not be larger than that. */
+export async function encode(p: Pixels, format: Output, s: Settings, limitTo: number | null = null): Promise<Encoded> {
   if (format === 'gif') return encodeAnimation([{ data: p.data, delay: 0 }], p.width, p.height, s);
   if (format === 'jpeg' || format === 'bmp') flatten(p.data);
   const encoder = encoders[format];
@@ -87,9 +86,15 @@ export async function encode(p: Pixels, format: Output, s: Settings): Promise<En
   };
   if (s.mode === 'quality' || format === 'bmp' || format === 'ico') {
     const value = format === 'png' ? s.colors : s.quality;
-    return { ...(await at(p, value, lossless)), width: p.width, height: p.height, value, fits: true };
+    const size = { width: p.width, height: p.height }, first = await at(p, value, lossless);
+    const lossy = !lossless && (format === 'jpeg' || format === 'webp' || format === 'avif');
+    if (limitTo && lossy && first.size > limitTo && value > lowest) {
+      const best = await largestThatFits((v) => at(p, v), limitTo * 0.9, lowest, value - 1);
+      if (best.result.size < first.size) return { ...best.result, ...size, value: best.value, fits: true, lowered: true };
+    }
+    return { ...first, ...size, value, fits: true };
   }
-  const limit = s.targetKB * 1000, [min, max] = format === 'png' ? [s.shrink ? 32 : 2, 256] : [s.shrink ? 40 : 5, 95];
+  const limit = s.targetKB * 1000, [min, max] = format === 'png' ? [s.shrink ? 32 : 2, 256] : [s.shrink ? lowest : 5, 95];
   let now = p;
   for (;;) {
     const best = await largestThatFits((v) => at(now, v), limit, min, max, s.shrink);

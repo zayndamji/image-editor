@@ -39,9 +39,16 @@ export async function open(page: Page, ...files: { name: string; buffer: Buffer 
   await done(page);
 }
 export async function done(page: Page) {
-  await page.waitForTimeout(350); // edits are gathered for a quarter second first
   await expect(page.getByText('Working…')).toHaveCount(0, { timeout: 45_000 });
-  await expect(page.locator('footer .working')).toHaveCount(0, { timeout: 45_000 });
+}
+/** Makes the open tool's changes real, for this image or all of them. */
+export async function apply(page: Page, all = false) {
+  await page.getByRole('button', all ? { name: /^Apply to all/ } : { name: 'Apply', exact: true }).click();
+}
+export async function compress(page: Page, format?: string) {
+  if (format) await page.getByLabel('Format').selectOption(format);
+  await page.getByRole('button', { name: /^(Compress|Convert)( all)? ?(to \w+|\(\d+ images\)|to \w+ \(\d+ images\))?$/ }).click();
+  await done(page);
 }
 export const tool = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name }).click();
 

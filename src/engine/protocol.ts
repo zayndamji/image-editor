@@ -11,7 +11,7 @@ export interface Still { bitmap: ImageBitmap; delay: number }
 export type Request =
   | { type: 'wasm'; codec: Codec; bytes: ArrayBuffer }
   /** More than one frame makes an animated GIF. */
-  | { type: 'encode'; id: number; frames: Still[]; original: ArrayBuffer | null; canClean: boolean; to: Output; doc: Doc; settings: Settings }
+  | { type: 'encode'; id: number; frames: Still[]; original: ArrayBuffer | null; canClean: boolean; limit: number | null; to: Output; doc: Doc; settings: Settings }
   | { type: 'preview'; id: number; bitmap: ImageBitmap | null; doc: Doc; maxSide: number } // null: same image as last time
   | { type: 'import'; id: number; format: 'heic' | 'tiff'; bytes: ArrayBuffer }
   | { type: 'split'; id: number; bitmap: ImageBitmap; to: Output; doc: Doc; settings: Settings; columns: number; rows: number }
@@ -24,6 +24,8 @@ export interface Made {
   /** The quality or number of colours used. */
   value: number;
   fits: boolean;
+  /** The quality was lowered to stay below the original's size. */
+  lowered: boolean;
   /** Private details were removed. False only when an original was kept in a format we can't clean. */
   clean: boolean;
 }

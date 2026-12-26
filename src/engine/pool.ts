@@ -31,7 +31,7 @@ function wasm(codec: Codec | null): Promise<ArrayBuffer | null> {
 }
 
 export class Cancelled extends Error {}
-interface EncodeJob { from: Source; to: Output; doc: Doc; settings: Settings }
+interface EncodeJob { limit: number | null; from: Source; to: Output; doc: Doc; settings: Settings }
 interface Job { key: string; job: EncodeJob; done: (r: EncodeResult) => void; fail: (e: Error) => void }
 interface Slot { worker: Worker; busy: Job | null; has: Set<Codec> }
 
@@ -41,7 +41,7 @@ const queue: Job[] = [];
 const size = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
 
 function start(slot: Slot, job: Job, bytes: ArrayBuffer | null, frames: Still[], original: ArrayBuffer | null) {
-  const id = nextId++, { worker } = slot, { from, to, doc, settings } = job.job, codec = codecFor(to);
+  const id = nextId++, { worker } = slot, { from, to, doc, settings, limit } = job.job, codec = codecFor(to);
   const finish = (error: Error | null, result?: EncodeResult) => {
     if (slot.busy !== job) return;
     slot.busy = null;
@@ -66,7 +66,7 @@ function start(slot: Slot, job: Job, bytes: ArrayBuffer | null, frames: Still[],
     slot.has.add(codec);
     worker.postMessage({ type: 'wasm', codec, bytes } satisfies Request);
   }
-  worker.postMessage({ type: 'encode', id, frames, original, canClean: canStrip(from.format), to, doc, settings } satisfies Request,
+  worker.postMessage({ type: 'encode', id, frames, original, canClean: canStrip(from.format), limit, to, doc, settings } satisfies Request,
     [...frames.map((f) => f.bitmap), ...(original ? [original] : [])]);
 }
 

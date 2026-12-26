@@ -1,18 +1,18 @@
 <script lang="ts">
-  import { isUntouched } from '../lib/doc';
-  import { detectFormat, fileSize, imageFromText, savedText } from '../lib/files';
+  import { detectFormat, fileSize, formatName, imageFromText, savedText } from '../lib/files';
   import Create from './Create.svelte';
+  import { layout } from '../lib/layout';
   import CropView from './CropView.svelte';
   import Join from './Join.svelte';
   import Panel from './Panel.svelte';
   import { editor } from './store.svelte';
-  import { inUse, resetTool, search, tools } from './tools';
+  import { inUse, parts, resetTool, search, tools } from './tools';
   import Viewer from './Viewer.svelte';
 
   let query = $state(''), active = $state(0), ratio = $state<number | null>(null), over = $state(false), picker: HTMLInputElement, finder: HTMLInputElement;
   const item = $derived(editor.selected), found = $derived(search(query)), tool = $derived(tools.find((t) => t.id === editor.tool)!);
-  const r = $derived(item?.result?.data);
-  const totals = $derived(editor.items.reduce((t, i) => ({ before: t.before + i.size, after: t.after + (i.result?.data.blob.size ?? 0) }), { before: 0, after: 0 }));
+  const made = $derived(item?.current ?? null), r = $derived(made?.data);
+  const out = $derived(item && layout(item.doc, item.w, item.h).out);
   const mac = /Mac|iP(hone|ad)/.test(navigator.userAgent);
 
   function pick(id: typeof editor.tool) { editor.tool = id; query = ''; }
@@ -32,7 +32,7 @@
     const key = e.key.toLowerCase();
     if (key === 'z' && !typing) { e.preventDefault(); if (e.shiftKey) editor.redo(); else editor.undo(); }
     else if (key === 'y' && !typing) { e.preventDefault(); editor.redo(); }
-    else if (key === 's') { e.preventDefault(); editor.save(); }
+    else if (key === 's') { e.preventDefault(); void editor.save(); }
     else if (key === 'o') { e.preventDefault(); picker.click(); }
   }
 </script>
@@ -71,6 +71,10 @@
         <p class="soft">Everything happens in this browser. Your images are never uploaded.</p>
       </div>
     {/if}
+    {#if editor.left}
+      <p class="message" role="alert">{tools.find((x) => x.id === editor.left!.tool)!.name} was not applied to {editor.left.item.name}.
+        <span><button onclick={() => editor.applyLeft()}>Apply it</button> <button onclick={() => (editor.left = null)}>Leave it</button></span></p>
+    {/if}
     {#if editor.message}<p class="message" role="alert">{editor.message} <button onclick={() => (editor.message = '')}>Close</button></p>{/if}
     {#if editor.items.length || editor.opening}
       <div class="files" aria-label="Open images">
@@ -78,7 +82,7 @@
           <div class={['file', { selected: i === item }]} {@attach (node) => { if (i === item) node.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }}>
             <button class="show" aria-pressed={i === item} onclick={() => (editor.selected = i)}>
               <img src={i.thumb} alt=""><span><b>{i.name}</b>
-              <small>{#if i.error}Failed{:else if i.working}Working…{:else if i.result}{fileSize(i.result.data.blob.size)}, {savedText(i.size, i.result.data.blob.size)}{/if}</small></span>
+              <small>{#if i.error}Failed{:else if i.working}Working…{:else if i.current}{fileSize(i.current.data.blob.size)}, {savedText(i.size, i.current.data.blob.size)}{:else}{fileSize(i.size)}{#if i.changed}, edited{/if}{/if}</small></span>
             </button>
             <button class="close" aria-label="Close {i.name}" onclick={() => editor.remove(i)}>×</button>
           </div>
@@ -90,38 +94,51 @@
 
   <aside aria-label="Options">
     <header><h2>{tool.name}</h2>
-      {#if item && inUse(editor.tool, item.doc)}<button onclick={() => editor.edit('reset', (d) => resetTool(editor.tool, d))}>Reset</button>{/if}
+      {#if item && inUse(editor.tool, item.doc)}<button onclick={() => { editor.discard(); editor.change(() => { item.doc = resetTool(editor.tool, item.doc); }); }}>Remove</button>{/if}
     </header>
     <div class="options">
       {#if editor.tool === 'create'}<Create />
       {:else if editor.tool === 'join' && item}<Join />
       {:else if item}
         {#key `${item.id}-${editor.tool}`}<Panel {item} bind:active bind:ratio />{/key}
-        {#if editor.items.length > 1 && editor.tool !== 'compress' && !['details', 'split', 'frames'].includes(editor.tool)}
-          <label class="every"><input type="checkbox" bind:checked={editor.everyImage}> Change all {editor.items.length} images</label>
+        {#if parts[editor.tool]}
+          <div class="apply">
+            {#if editor.items.length > 1}
+              <button class="main" onclick={() => editor.apply()} disabled={!editor.draft}>Apply</button>
+              <button onclick={() => editor.apply(true)} disabled={!editor.draft}>Apply to all {editor.items.length}</button>
+            {:else}<button class="main wide" onclick={() => editor.apply()} disabled={!editor.draft}>Apply</button>{/if}
+            {#if editor.draft}<button class="wide" onclick={() => editor.discard()}>Discard</button>{/if}
+          </div>
         {/if}
       {:else}<p class="soft">Options appear here once an image is open.</p>{/if}
     </div>
     {#if item}
       <footer>
         {#if item.error}<p role="alert">{item.error}</p>
-        {:else if r}
-          <p class={['result', { working: item.working }]}><b>{fileSize(r.blob.size)}</b> {savedText(item.size, r.blob.size)}<br>
-            <span class="soft">{r.width} × {r.height} px{#if editor.settings.mode === 'size' && !r.kept}, {['png', 'gif'].includes(editor.outputOf(item)) ? `${r.value} colors` : `quality ${r.value}`}{/if}</span></p>
+        {:else if item.working}<p class="soft">Working…</p>
+        {:else if made && r}
+          <p class="result"><b>{fileSize(r.blob.size)}</b> {savedText(item.size, r.blob.size)}<br>
+            <span class="soft">{formatName[made.to]}, {r.width} × {r.height} px{#if made.output?.mode === 'size' && !r.kept}, {['png', 'gif'].includes(made.to) ? `${r.value} colors` : `quality ${r.value}`}{/if}</span></p>
           {#if r.kept}<p class="soft">The original was already smaller, so its pixels were kept.{#if !r.clean} Any location or camera details in it are still inside.{/if}</p>{/if}
-          {#if !r.kept && r.fits && r.blob.size > item.size && isUntouched(item.doc)}
-            <p>This is larger than the original. {['webp', 'avif'].includes(editor.outputOf(item)) ? 'Try a lower quality, or keep the original.' : 'For a smaller file, try WebP or AVIF.'}</p>
+          {#if r.lowered}<p class="soft">Quality was lowered to {r.value} so the file isn't larger than the original.</p>{/if}
+          {#if !r.kept && r.fits && made.output && r.blob.size > item.size && !item.edited}
+            <p>This is larger than the original. {['webp', 'avif'].includes(made.to) ? 'Try a lower quality, or keep the original.' : 'For a smaller file, try AVIF or WebP.'}</p>
           {/if}
           {#if !r.fits}<p role="alert">This is as small as it gets at these dimensions. Allow a smaller image, or pick another format.</p>{/if}
-        {:else}<p class="soft">Working…</p>{/if}
+        {:else}
+          <p class="result"><b>{fileSize(item.size)}</b> original<br><span class="soft">{formatName[item.format]}, {out!.w} × {out!.h} px{#if item.edited}, edited{/if}</span></p>
+          {#if item.output}<p class="soft">Edited since it was compressed. Saving compresses it again.</p>{/if}
+        {/if}
         <div class="row">
-          <button onclick={() => editor.undo()} disabled={!editor.past.length}>Undo</button>
-          <button onclick={() => editor.redo()} disabled={!editor.future.length}>Redo</button>
-          <button class="main" onclick={() => editor.save()} disabled={!item.result || item.working || !!item.error}>Save</button>
+          <button onclick={() => editor.undo()} disabled={!editor.canUndo}>Undo</button>
+          <button onclick={() => editor.redo()} disabled={!!editor.draft || !editor.future.length}>Redo</button>
+          <button class="main" onclick={() => editor.save()} disabled={!!editor.draft || !item.changed || item.working}>Save</button>
         </div>
         {#if editor.items.length > 1}
-          <button class="all" onclick={() => editor.saveAll()} disabled={!editor.ready}>Save all {editor.items.length} as a zip{#if editor.ready}, {fileSize(totals.after)}{/if}</button>
+          <button class="all" onclick={() => editor.saveAll()} disabled={!!editor.draft || !editor.items.some((i) => i.changed)}>Save all {editor.items.length} as a zip</button>
         {/if}
+        {#if editor.draft}<p class="soft">Apply or discard your changes before saving.</p>
+        {:else if !item.changed}<p class="soft">Nothing to save yet.</p>{/if}
       </footer>
     {/if}
   </aside>
@@ -148,12 +165,12 @@
   .show img { width: 40px; height: 40px; object-fit: contain; background: var(--checks); } .show span { display: grid; width: 132px; }
   .show b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .show small { color: var(--soft); white-space: nowrap; }
   .close { border: 0; background: none; padding: 0 10px; color: var(--soft); font-size: 17px; } .close:hover { color: inherit; }
-  .more { position: sticky; right: 0; border-width: 0 0 0 1px; border-radius: 0; background: var(--panel); padding: 0 18px; white-space: nowrap; margin-left: -1px; }
+  .more { flex: none; position: sticky; right: 0; border-width: 0 0 0 1px; border-radius: 0; background: var(--panel); padding: 0 18px; white-space: nowrap; margin-left: -1px; }
   aside header { display: flex; justify-content: space-between; align-items: center; padding: 0 16px; min-height: 49px; border-bottom: 1px solid var(--line); } aside h2 { font-size: 15px; margin: 0; }
   .options { padding: 16px; display: grid; gap: 16px; align-content: start; overflow: auto; flex: 1; } .options p { margin: 0; }
-  .every { border-top: 1px solid var(--line); padding-top: 14px; }
+  .apply { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; border-top: 1px solid var(--line); padding-top: 14px; } .wide { grid-column: 1 / -1; }
   footer { border-top: 1px solid var(--line); padding: 12px 16px 16px; display: grid; gap: 10px; } footer p { margin: 0; }
-  .result b { font-size: 22px; font-weight: 600; margin-right: 6px; font-variant-numeric: tabular-nums; } .working { opacity: 0.45; }
+  .result b { font-size: 22px; font-weight: 600; margin-right: 6px; font-variant-numeric: tabular-nums; }
   .row { display: grid; grid-template-columns: auto auto 1fr; gap: 6px; }
   @media (max-width: 800px) {
     main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(220px, 1fr) minmax(0, 44dvh); }

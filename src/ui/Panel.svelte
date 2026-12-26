@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Picture, type Stamp, type Adjust, type Doc, type Effects, type Frame, type HideBox, type Look, type Settings, type TextItem, type Transparency } from '../lib/doc';
+  import { goodQuality, Picture, setups, type Stamp, type Adjust, type Doc, type Effects, type Frame, type HideBox, type Look, type Settings, type TextItem, type Transparency } from '../lib/doc';
   import { formatName, sameFormat } from '../lib/files';
   import { effectiveCrop, fitRatio, flip, limitCrop, orientedSize, roundCrop, setAngle, turnLeft, turnRight, type Edits, type Resize } from '../lib/geometry';
   import { layout } from '../lib/layout';
@@ -8,11 +8,11 @@
   import Frames from './Frames.svelte';
   import Split from './Split.svelte';
   import Slider from './Slider.svelte';
-  import { editor, type Item } from './store.svelte';
+  import { editor, outputOf, type Item } from './store.svelte';
 
   let { item, active = $bindable(), ratio = $bindable() }: { item: Item; active: number; ratio: number | null } = $props();
-  const doc = $derived(item.doc), s = $derived(editor.settings);
-  const to = $derived(editor.outputOf(item));
+  const doc = $derived(editor.view(item)), s = $derived(editor.settings);
+  const to = $derived(outputOf(item, s));
 
   const part = <K extends keyof Doc>(name: K, change: Partial<Doc[K]>) =>
     editor.edit(`${name}-${Object.keys(change)}`, (d) => ({ ...d, [name]: { ...d[name], ...change } }));
@@ -85,10 +85,17 @@
   }
   const resizeStart: Record<Resize['mode'], () => number> = { none: () => 0, percent: () => 50, longest: () => Math.min(2000, Math.max(crop.w, crop.h)), width: () => crop.w, height: () => crop.h };
   const result = $derived(layout(doc, item.w, item.h).picture);
-  const format = (v: string) => editor.set({ format: v as Settings['format'] });
+  const format = (v: string) => editor.set({ format: v as Settings['format'], quality: goodQuality(v as Settings['format']) });
+  const setup = $derived(setups.find((p) => p.format === s.format && p.quality === s.quality && s.mode === 'quality' && !s.lossless));
+  const done = $derived(!!item.output && !!item.current && JSON.stringify(item.output) === JSON.stringify(s));
+  const verb = $derived(to === item.format ? 'Compress' : `Convert to ${formatName[to]}`);
 </script>
 
 {#if editor.tool === 'compress'}
+  <fieldset class="setups"><legend>Setup</legend>
+    {#each setups as p}<button aria-pressed={setup === p} onclick={() => editor.set({ format: p.format, quality: p.quality, mode: 'quality', lossless: false })}>{p.name}</button>{/each}
+  </fieldset>
+  <p class="soft">{setup ? setup.note : 'Your own settings.'}</p>
   <label class="field">Format
     <select value={s.format} onchange={(e) => format(e.currentTarget.value)}>
       <option value="same">Same as original ({formatName[sameFormat(item.format)]})</option>
@@ -115,12 +122,20 @@
       <p class="soft">Fewer colors make a smaller file. For photos, JPG or WebP is much smaller.</p>
     {:else if !(to === 'webp' && s.lossless) && to !== 'png'}
       <Slider label="Quality" value={s.quality} min={1} max={100} onchange={(quality) => editor.set({ quality })} />
+      <label class="check"><input type="checkbox" checked={s.neverLarger} onchange={(e) => editor.set({ neverLarger: e.currentTarget.checked })}> Never larger than the original</label>
     {/if}
   {/if}
   {/if}
   {#if item.frames > 1 && to !== 'gif'}<p>Only GIF keeps the animation. This saves one frame.</p>{/if}
-  <p class="soft">These settings apply to every open image. Location and camera details are removed.</p>
   {#if to === 'jpeg' && item.format !== 'jpeg'}<p class="soft">JPG has no transparency, so clear areas turn white.</p>{/if}
+  {#if editor.items.length > 1}
+    <button class="main" onclick={() => editor.compress(true)}>{verb.replace('Convert', 'Convert all')}{verb === 'Compress' ? ' all' : ''} ({editor.items.length} images)</button>
+    <button onclick={() => editor.compress(false)} disabled={item.working || done}>{done ? 'This image is done' : 'Only this image'}</button>
+  {:else}
+    <button class="main" onclick={() => editor.compress(false)} disabled={item.working || done}>{item.working ? 'Working…' : done ? 'Done' : verb}</button>
+  {/if}
+  {#if item.output}<button onclick={() => editor.change(() => { item.output = null; })}>Undo compression</button>{/if}
+  <p class="soft">Location and camera details are removed.</p>
 
 {:else if editor.tool === 'split'}
   <Split {item} />
@@ -251,6 +266,7 @@
 <style>
   .add { display: grid; gap: 6px; }
   fieldset { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  .setups { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; } .setups legend { grid-column: 1 / -1; }
   .choices { gap: 6px; }
   p { margin: 0; }
 </style>

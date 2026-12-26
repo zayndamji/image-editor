@@ -11,17 +11,18 @@
   let width = $state(0), height = $state(0), canvas: HTMLCanvasElement;
   let zoom = $state<number | null>(null), pan = $state({ x: 0, y: 0 }), split = $state(50), error = $state('');
 
-  const size = $derived(layout(item.doc, item.w, item.h).out);
+  const doc = $derived(editor.view(item)), made = $derived(item.current);
+  const size = $derived(layout(doc, item.w, item.h).out);
   const fit = $derived(Math.min(1 / devicePixelRatio, Math.max(0.001, (width - 32) / size.w), Math.max(0.001, (height - 32) / size.h)));
   const scale = $derived(zoom ?? fit);
   const box = $derived({ w: size.w * scale, h: size.h * scale, x: (width - size.w * scale) / 2 + pan.x, y: (height - size.h * scale) / 2 + pan.y });
   const comparing = $derived(editor.tool === 'compress');
-  const toImage = $derived(fullMatrix(item.doc, item.w, item.h));
+  const toImage = $derived(fullMatrix(doc, item.w, item.h));
 
   $effect(() => { void item.id; untrack(() => { zoom = null; pan = { x: 0, y: 0 }; }); });
   $effect(() => {
     preview({
-      from: item, doc: item.doc, maxSide: comparing ? 4096 : 1600,
+      from: item, doc, maxSide: comparing ? 8192 : 1600, // comparing needs the real pixels
       show: (b) => {
         error = '';
         if (!canvas) return b.close();
@@ -83,7 +84,7 @@
   }
   function press(e: PointerEvent) {
     if (editor.tool !== 'hide') return startPan(e);
-    const a = onSource(e.clientX, e.clientY), id = Date.now(), last = item.doc.hide.at(-1);
+    const a = onSource(e.clientX, e.clientY), id = Date.now(), last = doc.hide.at(-1);
     const look = last ? { style: last.style, color: last.color, strength: last.strength } : { style: 'solid' as const, color: '#000000', strength: 50 };
     begin(e, (x, y) => {
       const b = onSource(x, y);
@@ -132,13 +133,13 @@
   {@attach onwheel} onpointerdown={press} onpointermove={moved} onpointerup={ended} onpointercancel={ended}>
   <div class={['image', { pixels: scale * devicePixelRatio >= 3 }]} style:left="{box.x}px" style:top="{box.y}px" style:width="{box.w}px" style:height="{box.h}px">
     <canvas bind:this={canvas} aria-label="Preview of {item.name}"></canvas>
-    {#if comparing && item.result}
-      <div class="after" style:clip-path="inset(0 0 0 {split}%)"><img src={item.result.url} alt="Compressed result" draggable="false"></div>
+    {#if comparing && made && item.output}
+      <div class="after" style:clip-path="inset(0 0 0 {split}%)"><img src={made.url} alt="Compressed result" draggable="false"></div>
       <div class="split" style:left="{split}%" onpointerdown={moveSplit}><i></i></div>
     {/if}
     {#if editor.tool === 'hide'}
       <svg viewBox="0 0 {size.w} {size.h}">
-        {#each item.doc.hide as b (b.id)}
+        {#each doc.hide as b (b.id)}
                     <polygon points={corners(toImage, b).map((p) => `${p.x},${p.y}`).join(' ')} class={{ active: active === b.id }} onpointerdown={(e) => moveBox(e, b)} />
           {#if active === b.id}
             {#each corners(toImage, b) as p, i}<circle cx={p.x} cy={p.y} r={7 / scale} onpointerdown={(e) => sizeBox(e, b, i)} />{/each}
@@ -149,14 +150,14 @@
       {#each { length: editor.pieces.columns - 1 } as _, i}<i class="cut" style:left="{((i + 1) / editor.pieces.columns) * 100}%"></i>{/each}
       {#each { length: editor.pieces.rows - 1 } as _, i}<i class="cut across" style:top="{((i + 1) / editor.pieces.rows) * 100}%"></i>{/each}
     {:else if editor.tool === 'picture'}
-      {#each item.doc.stamps as s (s.id)}
+      {#each doc.stamps as s (s.id)}
         {#if !s.repeat}
           <div class={['text', { active: active === s.id }]} onpointerdown={(e) => moveStamp(e, s)} style:left="{s.x * 100}%" style:top="{s.y * 100}%"
             style:width="{s.size}%" style:aspect-ratio="{s.picture.width} / {s.picture.height}" style:transform="translate(-50%, -50%) rotate({s.angle}deg)"></div>
         {/if}
       {/each}
     {:else if editor.tool === 'text'}
-      {#each item.doc.text as t (t.id)}
+      {#each doc.text as t (t.id)}
         {#if !t.repeat}
           <div class={['text', { active: active === t.id }]} onpointerdown={(e) => moveText(e, t)}
             style:left="{t.x * 100}%" style:top="{t.y * 100}%" style:font-family={t.font} style:font-weight={t.bold ? 700 : 400}
@@ -165,14 +166,14 @@
       {/each}
     {/if}
   </div>
-  {#if comparing && item.result}
+  {#if comparing && made && item.output}
     <p class="tag left">Before{#if item.size}, {formatName[item.format]} {fileSize(item.size)}{/if}</p>
-    <p class="tag right">After, {fileSize(item.result.data.blob.size)}</p>
+    <p class="tag right">After, {formatName[made.to]} {fileSize(made.data.blob.size)}</p>
   {/if}
   {#if error}<p class="tag left" role="alert">{error}</p>{/if}
 </div>
 <div class="bar">
-  {#if comparing}
+  {#if comparing && made && item.output}
     <label>Compare <input type="range" min="0" max="100" bind:value={split} aria-label="Before and after position"></label>
   {:else}<span></span>{/if}
   <span class="zoom">

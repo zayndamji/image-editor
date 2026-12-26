@@ -34,8 +34,8 @@
   async function copy(text: string, what: string) {
     try { await navigator.clipboard.writeText(text); note = `${what} copied.`; } catch { note = 'The browser did not allow copying.'; }
   }
-  function copyData() {
-    const blob = item.result?.data.blob;
+  async function copyData() {
+    const blob = item.changed ? (await item.make(true))?.data.blob : item.original;
     if (!blob) return;
     const reader = new FileReader();
     reader.onload = () => copy(reader.result as string, 'Base64 data URI');
@@ -58,7 +58,7 @@
     <li><button onclick={() => copy(c.hex, c.hex)} title="Copy {c.hex}, rgb({hexToRgb(c.hex).join(', ')})"><i style:background={c.hex}></i>{c.hex}<span>{Math.max(1, Math.round(c.share * 100))}%</span></button></li>
   {/each}
 </ul>
-<button onclick={copyData} disabled={!item.result || item.working}>Copy finished image as Base64</button>
+<button onclick={copyData} disabled={item.working}>Copy finished image as Base64</button>
 <p role="status" class="soft">{note}</p>
 
 <style>
