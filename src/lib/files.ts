@@ -1,11 +1,13 @@
 export type Output = 'jpeg' | 'png' | 'webp' | 'avif' | 'gif' | 'bmp' | 'ico';
-export type Format = Output | 'tiff' | 'heic' | 'jxl' | 'svg' | 'other';
+export type VideoFormat = 'mp4' | 'mov' | 'webm' | 'mkv';
+export type Format = Output | VideoFormat | 'tiff' | 'heic' | 'jxl' | 'svg' | 'other';
 
 export const formatName: Record<Format, string> = {
   jpeg: 'JPG', png: 'PNG', webp: 'WebP', avif: 'AVIF', gif: 'GIF', bmp: 'BMP', tiff: 'TIFF', heic: 'HEIC',
-  jxl: 'JPEG XL', ico: 'ICO', svg: 'SVG', other: 'Unknown',
+  jxl: 'JPEG XL', ico: 'ICO', svg: 'SVG', mp4: 'MP4', mov: 'MOV', webm: 'WebM', mkv: 'MKV', other: 'Unknown',
 };
-const extension: Record<Output, string> = { jpeg: 'jpg', png: 'png', webp: 'webp', avif: 'avif', gif: 'gif', bmp: 'bmp', ico: 'ico' };
+const extension: Record<Output | VideoFormat, string> = { jpeg: 'jpg', png: 'png', webp: 'webp', avif: 'avif', gif: 'gif', bmp: 'bmp', ico: 'ico', mp4: 'mp4', mov: 'mov', webm: 'webm', mkv: 'mkv' };
+export const isVideo = (f: Format): f is VideoFormat => f === 'mp4' || f === 'mov' || f === 'webm' || f === 'mkv';
 export const mimeType = (f: Output) => (f === 'ico' ? 'image/x-icon' : `image/${f}`);
 
 export function detectFormat(b: Uint8Array): Format {
@@ -20,7 +22,9 @@ export function detectFormat(b: Uint8Array): Format {
     const brand = text(8, 12);
     if (brand === 'avif' || brand === 'avis') return 'avif';
     if (/^(hei|hev|mif1|msf1)/.test(brand)) return 'heic';
+    return brand === 'qt  ' ? 'mov' : 'mp4';
   }
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return text(0, 64).includes('webm') ? 'webm' : 'mkv';
   if ((b[0] === 0xff && b[1] === 0x0a) || text(4, 8) === 'JXL ') return 'jxl';
   if (b[0] === 0 && b[1] === 0 && b[2] === 1 && b[3] === 0) return 'ico';
   if (/<svg[\s>]/i.test(text(0, 1024))) return 'svg';
@@ -32,7 +36,7 @@ export function sameFormat(f: Format): Output {
   return f === 'jpeg' || f === 'webp' || f === 'avif' || f === 'gif' ? f : f === 'heic' ? 'jpeg' : 'png';
 }
 
-export function outputName(name: string, format: Output): string {
+export function outputName(name: string, format: Output | VideoFormat): string {
   const dot = name.lastIndexOf('.'), base = dot > 0 ? name.slice(0, dot) : name;
   const next = `${base}.${extension[format]}`;
   return next.toLowerCase() === name.toLowerCase() || (format === 'jpeg' && /\.jpeg$/i.test(name))

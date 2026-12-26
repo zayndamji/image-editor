@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import { detectFormat, outputName } from '../../src/lib/files';
+import { hdrCorrection } from '../../src/lib/hdr';
+import { clipRange, evenSize, nextBitrate, readTime, timeText, videoBitrate } from '../../src/lib/video';
+
+const bytes = (...parts: (string | number[])[]) =>
+  new Uint8Array(parts.flatMap((p) => (typeof p === 'string' ? [...p].map((c) => c.charCodeAt(0)) : p)));
+
+describe('video files', () => {
+  it('detects videos from content and still tells HEIC and AVIF apart', () => {
+    expect(detectFormat(bytes([0, 0, 0, 20], 'ftypqt  '))).toBe('mov');
+    for (const brand of ['isom', 'mp42', 'avc1', 'M4V ', 'iso5']) expect(detectFormat(bytes([0, 0, 0, 20], 'ftyp', brand))).toBe('mp4');
+    expect(detectFormat(bytes([0x1a, 0x45, 0xdf, 0xa3], [0x42, 0x82, 0x84], 'webm'))).toBe('webm');
+    expect(detectFormat(bytes([0x1a, 0x45, 0xdf, 0xa3], [0x42, 0x82, 0x88], 'matroska'))).toBe('mkv');
+    expect(detectFormat(bytes([0, 0, 0, 28], 'ftypheic'))).toBe('heic');
+    expect(detectFormat(bytes([0, 0, 0, 28], 'ftypavif'))).toBe('avif');
+  });
+  it('names video outputs', () => {
+    expect(outputName('IMG_1.MOV', 'mp4')).toBe('IMG_1.mp4');
+    expect(outputName('IMG_1.MOV', 'mov')).toBe('IMG_1-edited.mov');
+  });
+});
+
+describe('time', () => {
+  it('writes and reads times', () => {
+    expect(timeText(3.26)).toBe('0:03.2');
+    expect(timeText(125)).toBe('2:05.0');
+    expect(timeText(3725.5)).toBe('1:02:05.5');
+    expect(readTime('2:05.5')).toBe(125.5);
+    expect(readTime('7')).toBe(7);
+    expect(readTime('1:02:05')).toBe(3725);
+    expect(readTime('abc')).toBeNull();
+    expect(readTime('')).toBeNull();
+  });
+  it('keeps a trim inside the video and never empty', () => {
+    const clip = { start: 0, end: null, mute: false, fast: false };
+    expect(clipRange(clip, 10)).toEqual({ start: 0, end: 10, trimmed: false });
+    expect(clipRange({ ...clip, start: 2, end: 5 }, 10)).toEqual({ start: 2, end: 5, trimmed: true });
+    const late = clipRange({ ...clip, start: 50, end: 60 }, 10);
+    expect(late.end).toBe(10);
+    expect(late.end - late.start).toBeGreaterThan(0.05);
+  });
+});
+
+describe('bitrates', () => {
+  it('grows with quality and size, and less than doubles at 60 frames per second', () => {
+    expect(videoBitrate(70, 1920, 1080, 30)).toBeGreaterThan(videoBitrate(40, 1920, 1080, 30));
+    expect(videoBitrate(50, 3840, 2160, 30)).toBeGreaterThan(videoBitrate(50, 1920, 1080, 30) * 2);
+    const k = videoBitrate(50, 1920, 1080, 60) / videoBitrate(50, 1920, 1080, 30);
+    expect(k).toBeGreaterThan(1.2);
+    expect(k).toBeLessThan(1.9);
+  });
+  it('corrects the next try by how far the last one missed', () => {
+    expect(nextBitrate(4e6, 12e6, 10e6)).toBeLessThan(4e6 * (10 / 12));
+    expect(nextBitrate(4e6, 5e6, 10e6)).toBeGreaterThan(7e6);
+    expect(nextBitrate(4e6, 5e6, 10e6)).toBeLessThanOrEqual(8e6);
+  });
+  it('makes even sizes, which H.264 needs', () => {
+    expect(evenSize({ w: 1081, h: 607 })).toEqual({ w: 1080, h: 606 });
+    expect(evenSize({ w: 1, h: 1 })).toEqual({ w: 2, h: 2 });
+  });
+});
+
+// What the two browsers were measured to give for the built-in grey ramp and for four known colours.
+const chromeRamp = [0, 3, 16, 31, 46, 61, 76, 92, 107, 126, 150, 180, 207, 224, 242, 255];
+const safariRamp = [0, 17, 34, 52, 69, 86, 103, 120, 137, 154, 171, 188, 205, 222, 239, 255];
+const wanted = [[200, 50, 50], [50, 160, 80], [128, 128, 128], [224, 176, 144]];
+
+describe('HDR to standard colour', () => {
+  for (const [name, ramp, given] of [
+    ['a browser that converts colours but too dark (Chrome)', chromeRamp, [[146, 29, 29], [27, 117, 53], [91, 92, 92], [164, 130, 105]]],
+    ['a browser that hands over the raw signal (Safari)', safariRamp, [[160, 73, 49], [91, 143, 79], [120, 120, 120], [174, 159, 132]]],
+  ] as const) it(`restores known colours from ${name}`, () => {
+    const fix = hdrCorrection('hlg', [...ramp]);
+    given.forEach((c, i) => fix(c[0] / 255, c[1] / 255, c[2] / 255).forEach((v, j) => expect(Math.abs(v * 255 - wanted[i][j])).toBeLessThan(16)));
+  });
+  it('keeps greys neutral, in order and in range, up to the brightest', () => {
+    for (const ramp of [chromeRamp, safariRamp]) {
+      const fix = hdrCorrection('hlg', ramp);
+      let last = -1;
+      for (const v of ramp) {
+        const [r, g, b] = fix(v / 255, v / 255, v / 255);
+        expect(Math.abs(r - g) + Math.abs(b - g)).toBeLessThan(0.02);
+        expect(g).toBeGreaterThanOrEqual(last);
+        expect(g).toBeLessThanOrEqual(1);
+        last = g;
+      }
+      expect(last).toBeGreaterThan(0.97);
+    }
+  });
+});

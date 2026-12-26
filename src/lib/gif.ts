@@ -4,7 +4,7 @@ import { quantize } from './quantize';
 export interface GifFrame { data: Uint8ClampedArray; delay: number }
 
 /** Changes the frames' pixels while working. Delays are in milliseconds. */
-export function encodeGif(frames: GifFrame[], w: number, h: number, colors: number): Uint8Array<ArrayBuffer> {
+export function encodeGif(frames: GifFrame[], w: number, h: number, colors: number, progress?: (share: number) => void): Uint8Array<ArrayBuffer> {
   const gif = GIFEncoder();
   let clear = false; // GIF pixels are either solid or clear
   for (const { data } of frames) for (let i = 3; i < data.length; i += 4) {
@@ -12,6 +12,7 @@ export function encodeGif(frames: GifFrame[], w: number, h: number, colors: numb
     if (!data[i]) clear = true;
   }
   let before: Uint32Array | null = null;
+  let written = 0;
   for (const { data, delay } of frames) {
     const now = new Uint32Array(data.slice().buffer);
     // When nothing is transparent, pixels that didn't change are left out, so the last frame shows through.
@@ -28,6 +29,7 @@ export function encodeGif(frames: GifFrame[], w: number, h: number, colors: numb
       dispose: frames.length === 1 ? -1 : clear ? 2 : 1, repeat: frames.length > 1 ? 0 : -1,
     });
     before = now;
+    progress?.(++written / frames.length);
   }
   gif.finish();
   return gif.bytes();

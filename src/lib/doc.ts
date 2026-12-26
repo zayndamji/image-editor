@@ -1,4 +1,5 @@
 import type { Output } from './files';
+import { defaultVideoSettings, noClip, type Clip, type VideoSettings } from './video';
 import { noEdits, type Edits, type Resize } from './geometry';
 
 export interface Adjust { brightness: number; contrast: number; saturation: number; warmth: number; hue: number }
@@ -28,6 +29,8 @@ export interface Frame { padding: number; paddingColor: string | null; border: n
 export interface Doc {
   shape: Edits; resize: Resize; adjust: Adjust; effects: Effects; transparency: Transparency;
   hide: HideBox[]; text: TextItem[]; stamps: Stamp[]; frame: Frame; animation: Animation;
+  /** For videos only. */
+  clip: Clip;
 }
 export interface Settings {
   format: 'same' | Output;
@@ -39,6 +42,7 @@ export interface Settings {
   shrink: boolean;
   /** Lower the quality when a file would come out larger than the original. */
   neverLarger: boolean;
+  video: VideoSettings;
 }
 
 export const defaultDoc: Doc = {
@@ -52,6 +56,7 @@ export const defaultDoc: Doc = {
   stamps: [],
   animation: { frame: 0, speed: 100, reverse: false },
   frame: { padding: 0, paddingColor: '#ffffff', border: 0, borderColor: '#000000', radius: 0 },
+  clip: noClip,
 };
 /**
  * Ready-made setups. Each quality is the lowest that kept all 20 test photos at about 70 (never under 68) on
@@ -65,7 +70,7 @@ export const setups = [
 export const goodQuality = (format: Settings['format']) => setups.find((s) => s.format === format)?.quality ?? 80;
 
 export const defaultSettings: Settings = {
-  format: 'avif', mode: 'quality', quality: 72, lossless: false, colors: 256, targetKB: 500, shrink: false, neverLarger: true,
+  format: 'avif', mode: 'quality', quality: 72, lossless: false, colors: 256, targetKB: 500, shrink: false, neverLarger: true, video: defaultVideoSettings,
 };
 
 export const isUntouched = (d: Doc) => JSON.stringify(d) === JSON.stringify(defaultDoc);

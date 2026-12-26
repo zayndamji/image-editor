@@ -1,3 +1,4 @@
+import { defaultSettings, type Settings } from '../lib/doc';
 import { stripMetadata } from '../lib/metadata';
 import type { Output } from '../lib/files';
 import { addWasm, encode, encodeAnimation, getWasm, pngExact } from './encode';
@@ -48,7 +49,7 @@ async function runJoin(r: Of<'join'>) {
   const made = join(r.images.map(({ bitmap, doc }) => { const c = render(bitmap, doc); bitmap.close(); return c; }), r.options).map(pixels);
   if (r.options.layout !== 'animation') return own(await pngExact(made[0]));
   const { width, height } = made[0];
-  const settings = { format: 'gif', mode: 'quality', quality: 0, lossless: false, colors: 256, targetKB: 0, shrink: false, neverLarger: false } as const;
+  const settings: Settings = { ...defaultSettings, format: 'gif', mode: 'quality', colors: 256 };
   return own((await encodeAnimation(made.map(({ data }) => ({ data, delay: r.options.delay })), width, height, settings)).bytes);
 }
 
