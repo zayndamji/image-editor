@@ -41,6 +41,14 @@ test('compresses a phone video, keeps it upright with sound, and removes the loc
   expect(out.bytes.includes('37.4275')).toBe(false);
 });
 
+test('makes an MP4 even when the original WebM was already smaller', async ({ editor: page }) => {
+  await openVideo(page, 'clip.webm');
+  await compress(page);
+  const out = await save(page);
+  expect(out.name).toBe('clip.mp4');
+  expect(detectFormat(out.bytes)).toBe('mp4');
+});
+
 test('makes a video of a chosen file size', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
   await page.getByLabel('A file size').check();
@@ -84,7 +92,7 @@ test('a fast trim keeps the original quality and leaves nothing hidden from outs
   await apply(page);
   const out = await save(page), seen = await watch(page, out.bytes);
   expect(out.name).toBe('phone-edited.mov');
-  expect(seen.duration).toBeLessThanOrEqual(2.75); // the first clean cut after 1.3 s is at 2 s
+  expect(seen.duration).toBeLessThan(2.1); // the first clean cut after 1.3 s is at 2 s, for the sound too
   expect(seen.duration).toBeGreaterThan(1.5);
   expect(out.bytes.length).toBeLessThan((await fixture('phone.mov')).buffer.length * 0.72);
 });

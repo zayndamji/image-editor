@@ -2,7 +2,8 @@ import type { Doc, Settings } from '../lib/doc';
 import type { Output, VideoFormat } from '../lib/files';
 import type { VideoInfo } from '../lib/video';
 
-export interface VideoOpened { w: number; h: number; info: VideoInfo; poster: Uint8Array<ArrayBuffer> }
+// Pictures cross as bitmaps. In Safari, a worker in a page opened by double-click can't read a Blob, even its own.
+export interface VideoOpened { w: number; h: number; info: VideoInfo; poster: ImageBitmap }
 export interface VideoMade {
   width: number; height: number; to: Output | VideoFormat;
   /** Bits per second that were asked for, or 0 when the picture was copied. */
@@ -23,5 +24,5 @@ export type FromVideoWorker =
   | { type: 'progress'; share: number }
   | { type: 'chunk'; attempt: number; position: number; bytes: Uint8Array<ArrayBuffer> }
   | { type: 'thumb'; index: number; bitmap: ImageBitmap }
-  | { type: 'done'; result: VideoOpened | VideoMade | Uint8Array<ArrayBuffer> | null }
+  | { type: 'done'; result: VideoOpened | VideoMade | ImageBitmap | null }
   | { type: 'error'; message: string };

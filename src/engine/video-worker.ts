@@ -1,6 +1,6 @@
 import { registerAacEncoder } from '@mediabunny/aac-encoder';
 import {
-  ALL_FORMATS, BufferSource, canEncodeAudio, canEncodeVideo, Conversion, CustomSource, Input, MkvOutputFormat, MovOutputFormat, Mp4OutputFormat, Output, Quality,
+  ALL_FORMATS, BufferSource, canEncodeAudio, canEncodeVideo, Conversion, CustomSource, EncodedPacketSink, Input, MkvOutputFormat, MovOutputFormat, Mp4OutputFormat, Output, Quality,
   StreamTarget, VideoSampleSink, WebMOutputFormat, type ConversionOptions, type InputVideoTrack, type VideoSample,
 } from 'mediabunny';
 import { defaultDoc, type Doc, type Settings } from '../lib/doc';
@@ -78,7 +78,7 @@ async function open(job: Of<'open'>, size: number): Promise<VideoOpened> {
   const k = Math.min(1, 1280 / Math.max(w, h)), small = { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
   const picture = painter(defaultDoc, w, h, small, info)(first);
   first.close();
-  return { w, h, info, poster: new Uint8Array(await (await picture.convertToBlob({ type: 'image/jpeg', quality: 0.9 })).arrayBuffer()) };
+  return { w, h, info, poster: picture.transferToImageBitmap() };
 }
 async function firstFrame(track: InputVideoTrack) {
   const sample = await new VideoSampleSink(track).getSample(await track.getFirstTimestamp());
@@ -107,7 +107,7 @@ async function frame(job: Of<'frame'>, size: number) {
   const sample = (await new VideoSampleSink(track).getSample(job.time)) ?? (await firstFrame(track));
   const picture = painter(job.doc, w, h, layout(job.doc, w, h).out, job.info)(sample);
   sample.close();
-  return new Uint8Array(await (await picture.convertToBlob({ type: 'image/png' })).arrayBuffer());
+  return picture.transferToImageBitmap();
 }
 
 const untouched = JSON.stringify([defaultDoc.shape, defaultDoc.resize]);
@@ -141,16 +141,25 @@ async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade>
   const base = { fits: true, kept: false, lowered: false };
   if (s?.format === 'gif') return gif(track, job, w, h, full, range);
 
-  const copy = async (attempt: number): Promise<VideoMade> => {
+  const copy = async (attempt: number, to: VideoFormat): Promise<VideoMade> => {
     try {
-      const r = await write(input, info.kind, attempt, fileSize, {
-        trim, video: {}, audio: silent ? { discard: true } : {}, copy: { mode: 'forced', boundaryPolicy: 'shrink', shiftTolerance: Infinity },
+      let from = trim;
+      if (trim && trim.start > 0) {
+        // Start at the first frame that stands on its own, so the sound doesn't begin before the picture.
+        const packets = new EncodedPacketSink(track);
+        let key = await packets.getKeyPacket(trim.start);
+        if (!key || key.timestamp < trim.start - 0.001) key = key ? await packets.getNextKeyPacket(key) : await packets.getFirstKeyPacket();
+        if (!key || key.timestamp >= trim.end) throw new Error();
+        from = { start: key.timestamp, end: trim.end };
+      }
+      const r = await write(input, to, attempt, fileSize, {
+        trim: from, video: {}, audio: silent ? { discard: true } : {}, copy: { mode: 'forced', boundaryPolicy: 'shrink', shiftTolerance: Infinity },
       }, share);
       if (!r.size) throw new Error();
-      return { ...base, width: full.w, height: full.h, to: info.kind, value: 0, attempt, soundLost: r.soundLost };
+      return { ...base, width: full.w, height: full.h, to, value: 0, attempt, soundLost: r.soundLost };
     } catch { throw new Error(trim ? 'There is no clean cut inside this part. Turn off the fast trim, or keep a longer part.' : `This ${formatName[info.kind]} file can't be copied without changing it. Use Compress instead.`); }
   };
-  if (!s && !shaped && (!trim || doc.clip.fast)) return copy(0);
+  if (!s && !shaped && (!trim || doc.clip.fast)) return copy(0, info.kind);
 
   // Encode again, as H.264.
   let size = evenSize(full);
@@ -195,8 +204,9 @@ async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade>
     rate = next;
   }
   const best = anySize() ?? { ...tries.sort((a, b) => a.size - b.size)[0], fits: limit === Infinity };
-  if (settings?.neverLarger && !shaped && !trim && !doc.clip.mute && !info.hdr && best.size >= fileSize) {
-    try { return { ...(await copy(most)), kept: true }; } catch { /* keep what was made */ }
+  // Keeping the original is only right when it is as easy to play as what was asked for.
+  if (settings?.neverLarger && (info.kind === 'mp4' || info.kind === 'mov') && !shaped && !trim && !doc.clip.mute && !info.hdr && best.size >= fileSize) {
+    try { return { ...(await copy(most, 'mp4')), kept: true }; } catch { /* keep what was made */ }
   }
   return best;
 }
@@ -229,6 +239,6 @@ self.onmessage = async ({ data }: MessageEvent<ToVideoWorker>) => {
   const { job, size } = data;
   try {
     const result = job.type === 'open' ? await open(job, size) : job.type === 'frame' ? await frame(job, size) : job.type === 'convert' ? await convert(job, size) : (await thumbs(job, size), null);
-    send({ type: 'done', result });
+    send({ type: 'done', result }, result instanceof ImageBitmap ? [result] : result && 'poster' in result ? [result.poster] : []);
   } catch (e) { send({ type: 'error', message: e instanceof Error ? e.message : String(e) }); }
 };

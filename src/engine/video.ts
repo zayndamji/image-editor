@@ -34,8 +34,19 @@ function run<T>(file: Blob, job: VideoJob, watch: Watch = {}): Promise<T> {
   });
 }
 
-export const openVideo = (file: Blob, kind: VideoFormat) => run<VideoOpened>(file, { type: 'open', kind });
-export const videoFrame = async (file: Blob, time: number, doc: Doc, info: VideoInfo) => new Blob([await run<Uint8Array<ArrayBuffer>>(file, { type: 'frame', time, doc, info })], { type: 'image/png' });
+/** Closes the bitmap. */
+function pictureFile(bitmap: ImageBitmap, type: 'image/png' | 'image/jpeg'): Promise<Blob> {
+  const canvas = document.createElement('canvas');
+  canvas.width = bitmap.width; canvas.height = bitmap.height;
+  canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('The picture could not be made.'))), type, 0.9));
+}
+export async function openVideo(file: Blob, kind: VideoFormat) {
+  const { poster, ...rest } = await run<VideoOpened>(file, { type: 'open', kind });
+  return { ...rest, poster: await pictureFile(poster, 'image/jpeg') };
+}
+export const videoFrame = async (file: Blob, time: number, doc: Doc, info: VideoInfo) => pictureFile(await run<ImageBitmap>(file, { type: 'frame', time, doc, info }), 'image/png');
 export const videoThumbs = (file: Blob, count: number, height: number, thumb: (index: number, bitmap: ImageBitmap) => void, signal: AbortSignal) =>
   run<null>(file, { type: 'thumbs', count, height }, { thumb, signal });
 

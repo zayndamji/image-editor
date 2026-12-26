@@ -290,10 +290,10 @@ async function read(file: File): Promise<Item> {
 
 async function readVideo(file: File, format: VideoFormat): Promise<Item> {
   try {
-    const { openVideo, videoType } = await videoEngine(), { w, h, info, poster } = await openVideo(file, format), still = new Blob([poster], { type: 'image/jpeg' });
+    const { openVideo, videoType } = await videoEngine(), { w, h, info, poster } = await openVideo(file, format);
     // Safari plays a file only when its type is set, and the system doesn't always know it.
     const url = URL.createObjectURL(file.slice(0, file.size, videoType(format)));
-    return new Item(file.name || `pasted.${format}`, file.size, format, still, file, w, h, await smallPicture(await createImageBitmap(still)), 1, { info, url });
+    return new Item(file.name || `pasted.${format}`, file.size, format, poster, file, w, h, await smallPicture(await createImageBitmap(poster)), 1, { info, url });
   } catch (e) { throw new Error(`${file.name} could not be opened. ${(e as Error).message}`); }
 }
 
