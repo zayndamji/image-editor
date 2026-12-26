@@ -3,6 +3,7 @@
   import { layout } from '../lib/layout';
   import { rateText } from '../lib/video';
   import Create from './Create.svelte';
+  import Clips from './Clips.svelte';
   import CropView from './CropView.svelte';
   import Join from './Join.svelte';
   import Panel from './Panel.svelte';
@@ -53,6 +54,7 @@
   {#snippet options()}
       {#if editor.tool === 'create'}<Create />
       {:else if editor.tool === 'join' && item}<Join />
+      {:else if editor.tool === 'clips' && item}<Clips />
       {:else if item}
         {#key `${item.id}-${editor.tool}`}<Panel {item} bind:active bind:ratio />{/key}
         {#if parts[editor.tool]}
@@ -94,12 +96,12 @@
         <div class="row">
           <button onclick={() => editor.undo()} disabled={!editor.canUndo}>Undo</button>
           <button onclick={() => editor.redo()} disabled={!!editor.draft || !editor.future.length}>Redo</button>
-          <button class="main" onclick={() => editor.save()} disabled={!!editor.draft || !item.changed || item.working}>Save</button>
+          <button class="main" onclick={() => editor.save()} disabled={!!editor.draft || !(item.changed || item.fresh) || item.working}>Save</button>
         </div>
         {#if editor.items.length > 1}
-          <button class="all" onclick={() => editor.saveAll()} disabled={!!editor.draft || !editor.items.some((i) => i.changed)}>Save all {editor.items.length} as a zip</button>
+          <button class="all" onclick={() => editor.saveAll()} disabled={!!editor.draft || !editor.items.some((i) => i.changed || i.fresh)}>Save all {editor.items.length} as a zip</button>
         {/if}
         {#if editor.draft}<p class="soft">Apply or discard your changes before saving.</p>
-        {:else if !item.changed}<p class="soft">Nothing to save yet.</p>{/if}
+        {:else if !item.changed && !item.fresh}<p class="soft">Nothing to save yet.</p>{/if}
   {/if}
 {/snippet}

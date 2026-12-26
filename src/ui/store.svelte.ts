@@ -30,6 +30,8 @@ export class Item {
   progress = $state(0);
   /** Where a video is paused or playing, in seconds. */
   time = $state(0);
+  /** Made here, for example by joining, so it can be saved without further edits. */
+  fresh = $state(false);
   private job: { doc: Doc; output: Settings | null; promise: Promise<Result | null>; stop: () => void } | null = null;
   constructor(
     readonly name: string, readonly size: number, readonly format: Format, readonly source: Blob, readonly original: Blob,
@@ -317,6 +319,12 @@ class Editor {
   async save() {
     const item = this.chosen;
     if (!item || this.draft) return;
+    if (item.fresh && !item.changed) {
+      const url = URL.createObjectURL(item.original);
+      download(url, item.name);
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      return;
+    }
     const r = await item.make(true);
     if (r) download(r.url, r.name);
   }

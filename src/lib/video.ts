@@ -10,7 +10,7 @@ export interface VideoInfo {
   kind: VideoFormat;
 }
 /** Which part of a video is kept, in seconds. `fast` copies the picture as it is, so it can only cut at certain frames. */
-export interface Clip { start: number; end: number | null; mute: boolean; fast: boolean }
+export interface Clip { start: number; end: number | null; mute: boolean; fast: boolean; /** A percentage. */ speed: number; /** Louder or quieter, in dB. */ volume: number }
 export interface VideoSettings {
   format: 'webm' | 'mp4' | 'gif'; mode: 'quality' | 'size'; quality: number; targetMB: number;
   /** Make the picture smaller when the bitrate would be too low for it. */
@@ -19,7 +19,7 @@ export interface VideoSettings {
   fps: number; width: number;
 }
 
-export const noClip: Clip = { start: 0, end: null, mute: false, fast: false };
+export const noClip: Clip = { start: 0, end: null, mute: false, fast: false, speed: 100, volume: 0 };
 export const videoSetups = [
   { name: 'Small', quality: 40, note: 'For messages and email. Fine detail gets softer.' },
   { name: 'Balanced', quality: 55, note: 'Looks close to the original in most videos.' },
@@ -32,6 +32,12 @@ export function clipRange(c: Clip, duration: number) {
   const start = Math.min(Math.max(0, c.start), Math.max(0, duration - least));
   const end = Math.min(duration, Math.max(start + least, c.end ?? duration));
   return { start, end, trimmed: start > 0 || end < duration };
+}
+
+/** The largest even size of a picture inside a box. */
+export function containSize(p: { w: number; h: number }, box: { w: number; h: number }) {
+  const k = Math.min(box.w / p.w, box.h / p.h);
+  return evenSize({ w: Math.min(box.w, p.w * k + 1e-6), h: Math.min(box.h, p.h * k + 1e-6) });
 }
 
 /**

@@ -7,7 +7,8 @@ import { mostSamples, type Channels, type SoundOp, type SoundSettings } from '..
 import SoundWorker from './sound-worker?worker&inline';
 import type { Rendered, SoundJob, SoundReply } from './sound-worker';
 
-export interface SoundInfo { seconds: number; rate: number; channels: number; codec: string; bitrate: number; tags: MetadataTags }
+/** `size` is the sound's own share when it comes from a video. */
+export interface SoundInfo { size: number; seconds: number; rate: number; channels: number; codec: string; bitrate: number; tags: MetadataTags }
 
 let worker: Worker | null = null, next = 0;
 const waiting = new Map<number, { ok: (r: Rendered | undefined) => void; no: (e: Error) => void }>();
@@ -60,8 +61,9 @@ export async function openSound(id: string, file: Blob): Promise<SoundInfo> {
     channels = Array.from({ length: Math.min(2, whole.numberOfChannels) }, (_, i) => whole.getChannelData(i).slice());
   }
   const seconds = channels[0].length / rate, count = channels.length;
+  const size = (await input.getPrimaryVideoTrack()) ? Math.round(((await track.computePacketStats(500)).averageBitrate * seconds) / 8) : file.size;
   await ask({ type: 'keep', sound: id, channels, rate }, channels.map((c) => c.buffer));
-  return { seconds, rate, channels: count, codec: codec ?? 'unknown', bitrate: (file.size * 8) / seconds, tags };
+  return { size, seconds, rate, channels: count, codec: codec ?? 'unknown', bitrate: (size * 8) / seconds, tags };
 }
 export const dropSound = (id: string) => void ask({ type: 'drop', sound: id }).catch(() => {});
 

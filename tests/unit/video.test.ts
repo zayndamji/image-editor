@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { detectFormat, outputName } from '../../src/lib/files';
 import { hdrCorrection } from '../../src/lib/hdr';
-import { clipRange, evenSize, nextBitrate, readTime, timeText, videoBitrate } from '../../src/lib/video';
+import { clipRange, containSize, evenSize, nextBitrate, noClip, readTime, timeText, videoBitrate } from '../../src/lib/video';
 
 const bytes = (...parts: (string | number[])[]) =>
   new Uint8Array(parts.flatMap((p) => (typeof p === 'string' ? [...p].map((c) => c.charCodeAt(0)) : p)));
@@ -33,9 +33,11 @@ describe('time', () => {
     expect(readTime('')).toBeNull();
   });
   it('keeps a trim inside the video and never empty', () => {
-    const clip = { start: 0, end: null, mute: false, fast: false };
+    const clip = noClip;
     expect(clipRange(clip, 10)).toEqual({ start: 0, end: 10, trimmed: false });
     expect(clipRange({ ...clip, start: 2, end: 5 }, 10)).toEqual({ start: 2, end: 5, trimmed: true });
+    expect(containSize({ w: 1080, h: 1920 }, { w: 1920, h: 1080 })).toEqual({ w: 606, h: 1080 });
+    expect(containSize({ w: 640, h: 360 }, { w: 1920, h: 1080 })).toEqual({ w: 1920, h: 1080 });
     const late = clipRange({ ...clip, start: 50, end: 60 }, 10);
     expect(late.end).toBe(10);
     expect(late.end - late.start).toBeGreaterThan(0.05);

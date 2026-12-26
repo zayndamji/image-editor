@@ -1,6 +1,6 @@
 import { defaultDoc, type Doc } from '../lib/doc';
 
-export type ToolId = 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'looks' | 'effects' | 'transparency' | 'hide' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'sound' | 'snapshot';
+export type ToolId = 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'looks' | 'effects' | 'transparency' | 'hide' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'sound' | 'snapshot' | 'speed' | 'clips';
 export interface Tool { id: ToolId; name: string; group: string; words: string[]; for?: 'video' | 'both' }
 
 /** `words` are the things people look for. Search shows the matching one next to the tool. */
@@ -10,7 +10,9 @@ export const tools: Tool[] = [
   { id: 'frames', name: 'Animation', group: 'File', words: ['GIF frames', 'GIF speed', 'reverse GIF', 'extract frames', 'slow down', 'speed up'] },
   { id: 'create', name: 'New image', group: 'File', words: ['blank image', 'empty image', 'gradient', 'solid color', 'Base64 to image', 'data URI to image', 'decode Base64'] },
   { id: 'trim', name: 'Trim', for: 'video', group: 'Video', words: ['cut', 'shorten', 'start', 'end', 'length', 'clip'] },
-  { id: 'sound', name: 'Sound', for: 'video', group: 'Video', words: ['mute', 'remove audio', 'silent', 'volume'] },
+  { id: 'sound', name: 'Sound', for: 'video', group: 'Video', words: ['mute', 'remove audio', 'silent', 'volume', 'louder', 'quieter', 'extract audio', 'MP4 to MP3', 'video to MP3'] },
+  { id: 'speed', name: 'Speed', for: 'video', group: 'Video', words: ['slow motion', 'slow down', 'speed up', 'time lapse', 'faster'] },
+  { id: 'clips', name: 'Join clips', for: 'video', group: 'Video', words: ['merge', 'combine', 'concatenate', 'stitch', 'add videos together'] },
   { id: 'snapshot', name: 'Save a frame', for: 'video', group: 'Video', words: ['screenshot', 'still', 'thumbnail', 'video to JPG', 'video to PNG', 'extract frame'] },
   { id: 'crop', name: 'Crop', for: 'both', group: 'Shape', words: ['cut', 'trim', 'aspect ratio', 'square', 'Instagram', 'story'] },
   { id: 'rotate', name: 'Rotate and flip', for: 'both', group: 'Shape', words: ['turn', 'mirror', 'straighten', 'tilt', 'horizontal', 'vertical', 'orientation'] },
@@ -45,8 +47,9 @@ export const parts: Partial<Record<ToolId, (d: Doc) => Partial<Doc>>> = {
   text: (d) => ({ text: d.text }),
   picture: (d) => ({ stamps: d.stamps }),
   frames: (d) => ({ animation: d.animation }),
-  trim: (d) => ({ clip: { ...d.clip, mute: false } }),
-  sound: (d) => ({ clip: { ...defaultDoc.clip, mute: d.clip.mute } }),
+  trim: (d) => ({ clip: { ...defaultDoc.clip, start: d.clip.start, end: d.clip.end, fast: d.clip.fast } }),
+  sound: (d) => ({ clip: { ...defaultDoc.clip, mute: d.clip.mute, volume: d.clip.volume } }),
+  speed: (d) => ({ clip: { ...defaultDoc.clip, speed: d.clip.speed } }),
 };
 export function inUse(id: ToolId, d: Doc) {
   const part = parts[id];
@@ -59,8 +62,9 @@ export function resetTool(id: ToolId, d: Doc): Doc {
     case 'rotate': return { ...d, shape: defaultDoc.shape };
     case 'looks': return { ...d, effects: { ...e, look: z.look, level: z.level } };
     case 'effects': return { ...d, effects: { ...z, look: e.look, level: e.level } };
-    case 'trim': return { ...d, clip: { ...defaultDoc.clip, mute: d.clip.mute } };
-    case 'sound': return { ...d, clip: { ...d.clip, mute: false } };
+    case 'trim': return { ...d, clip: { ...d.clip, start: 0, end: null, fast: false } };
+    case 'sound': return { ...d, clip: { ...d.clip, mute: false, volume: 0 } };
+    case 'speed': return { ...d, clip: { ...d.clip, speed: 100 } };
     default: return { ...d, ...(parts[id]?.(defaultDoc) ?? {}) };
   }
 }

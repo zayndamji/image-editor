@@ -1,7 +1,7 @@
 import type { Doc, Settings } from '../lib/doc';
 import { mimeType, type Output, type VideoFormat } from '../lib/files';
 import type { VideoInfo } from '../lib/video';
-import type { FromVideoWorker, ToVideoWorker, VideoJob, VideoMade, VideoOpened } from './video-protocol';
+import type { FromVideoWorker, ToVideoWorker, JoinPart, VideoJob, VideoMade, VideoOpened } from './video-protocol';
 import VideoWorker from './video-worker?worker&inline';
 
 export class Stopped extends Error {}
@@ -10,7 +10,8 @@ interface Watch { chunk?: (attempt: number, position: number, bytes: Uint8Array<
 /** Browsers sometimes offer an encoder that then never answers, so a job that shows no sign of life is stopped. */
 const patience = 30_000;
 
-function run<T>(file: Blob, job: VideoJob, watch: Watch = {}): Promise<T> {
+function run<T>(file: Blob | Blob[], job: VideoJob, watch: Watch = {}): Promise<T> {
+  const files = Array.isArray(file) ? file : [file];
   return new Promise((done, fail) => {
     const worker = new VideoWorker(), post = (m: ToVideoWorker, transfer: Transferable[] = []) => worker.postMessage(m, transfer);
     let timer = 0;
@@ -22,7 +23,7 @@ function run<T>(file: Blob, job: VideoJob, watch: Watch = {}): Promise<T> {
     worker.onerror = (e) => { e.preventDefault(); end(() => fail(new Error('This video needs more memory than the browser allows.'))); };
     worker.onmessage = ({ data: m }: MessageEvent<FromVideoWorker>) => {
       alive();
-      if (m.type === 'read') file.slice(m.start, m.end).arrayBuffer().then((bytes) => post({ answer: m.id, bytes }, [bytes]), () => end(() => fail(new Error('The file could not be read. It may have been moved or changed. Open it again.'))));
+      if (m.type === 'read') files[m.file].slice(m.start, m.end).arrayBuffer().then((bytes) => post({ answer: m.id, bytes }, [bytes]), () => end(() => fail(new Error('The file could not be read. It may have been moved or changed. Open it again.'))));
       else if (m.type === 'progress') watch.progress?.(m.share);
       else if (m.type === 'chunk') watch.chunk?.(m.attempt, m.position, m.bytes);
       else if (m.type === 'thumb') watch.thumb?.(m.index, m.bitmap);
@@ -30,7 +31,7 @@ function run<T>(file: Blob, job: VideoJob, watch: Watch = {}): Promise<T> {
       else end(() => done(m.result as T));
     };
     alive();
-    post({ job, size: file.size });
+    post({ job, sizes: files.map((f) => f.size) });
   });
 }
 
@@ -54,11 +55,12 @@ export const videoType = (to: Output | VideoFormat) => (to === 'gif' ? mimeType(
 
 // One at a time: a computer has only a few video encoders, and each uses a lot of memory.
 let last: Promise<unknown> = Promise.resolve();
-export function convertVideo(file: Blob, doc: Doc, info: VideoInfo, settings: Settings | null, progress: (share: number) => void, signal: AbortSignal): Promise<VideoMade & { blob: Blob }> {
+type Finished = VideoMade & { blob: Blob };
+function make(file: Blob | Blob[], job: VideoJob, progress: (share: number) => void, signal: AbortSignal): Promise<Finished> {
   const mine = last.then(async () => {
     // Pieces are kept as Blobs, which the browser can move to disk. Some arrive again, to fill in sizes.
     let pieces = new Map<number, Blob>();
-    const made = await run<VideoMade>(file, { type: 'convert', doc, info, settings }, {
+    const made = await run<VideoMade>(file, job, {
       progress, signal,
       chunk(attempt, position, bytes) {
         const had = pieces.get(attempt) ?? new Blob([]);
@@ -72,3 +74,8 @@ export function convertVideo(file: Blob, doc: Doc, info: VideoInfo, settings: Se
   last = mine.catch(() => {});
   return mine;
 }
+export const convertVideo = (file: Blob, doc: Doc, info: VideoInfo, settings: Settings | null, progress: (share: number) => void, signal: AbortSignal) =>
+  make(file, { type: 'convert', doc, info, settings }, progress, signal);
+/** Puts clips after each other in one video, in high quality. */
+export const joinVideos = (clips: ({ file: Blob } & JoinPart)[], progress: (share: number) => void, signal: AbortSignal) =>
+  make(clips.map((c) => c.file), { type: 'join', parts: clips.map(({ doc, info }) => ({ doc, info })) }, progress, signal);

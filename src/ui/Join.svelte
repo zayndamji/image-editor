@@ -17,7 +17,7 @@
     try {
       const used = chosen.map((i) => i.id), bytes = await join(chosen.map((i) => ({ from: i, doc: editor.view(i) })), $state.snapshot(o));
       const [item] = await editor.open([new File([bytes], o.layout === 'animation' ? 'animation.gif' : 'joined.png')], true);
-      if (item) skip = [...skip, item.id]; // so joining again doesn't include the result
+      if (item) { item.fresh = true; skip = [...skip, item.id]; } // so joining again doesn't include the result
       note = `Joined ${used.length} images into a new one. It is open now, ready to edit or save.`;
     } catch (e) { note = (e as Error).message; } finally { busy = false; }
   }

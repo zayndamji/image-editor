@@ -14,15 +14,18 @@ export interface VideoMade {
   attempt: number;
   fits: boolean; kept: boolean; lowered: boolean; soundLost: boolean;
 }
+/** One clip of a joined video. The first file is the job's own, and so on in order. */
+export interface JoinPart { doc: Doc; info: VideoInfo }
 export type VideoJob =
   | { type: 'open'; kind: VideoFormat }
   | { type: 'thumbs'; count: number; height: number }
   | { type: 'frame'; time: number; doc: Doc; info: VideoInfo }
   /** Without `settings`, the video is saved close to the original, copying whatever wasn't edited. */
-  | { type: 'convert'; doc: Doc; info: VideoInfo; settings: Settings | null };
-export type ToVideoWorker = { job: VideoJob; size: number } | { answer: number; bytes: ArrayBuffer };
+  | { type: 'convert'; doc: Doc; info: VideoInfo; settings: Settings | null }
+  | { type: 'join'; parts: JoinPart[] };
+export type ToVideoWorker = { job: VideoJob; sizes: number[] } | { answer: number; bytes: ArrayBuffer };
 export type FromVideoWorker =
-  | { type: 'read'; id: number; start: number; end: number }
+  | { type: 'read'; id: number; file: number; start: number; end: number }
   | { type: 'progress'; share: number }
   | { type: 'chunk'; attempt: number; position: number; bytes: Uint8Array<ArrayBuffer> }
   | { type: 'thumb'; index: number; bitmap: ImageBitmap }

@@ -124,6 +124,83 @@ test('removes the sound without touching the picture', async ({ editor: page }) 
   expect(seen).toMatchObject({ w: 240, h: 320, sound: false });
 });
 
+/** The pitch-independent parts of a sound: its length and how loud its loudest moment is. */
+const hear = (page: Page, bytes: Buffer) => page.evaluate(async (data) => {
+  const b = await new OfflineAudioContext(2, 1, 48_000).decodeAudioData(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer);
+  let most = 0;
+  for (const v of b.getChannelData(0).subarray(9600, -9600)) most = Math.max(most, Math.abs(v));
+  return { seconds: b.duration, level: most };
+}, bytes.toString('base64'));
+
+test('plays faster and slower, with sound that keeps up', async ({ editor: page }) => {
+  await openVideo(page, 'phone.mov');
+  await tool(page, 'Speed');
+  await page.getByLabel('Speed value').fill('200');
+  await page.getByLabel('Speed value').blur();
+  await expect(page.getByText('0:04.0 becomes 0:02.0')).toBeVisible();
+  await apply(page);
+  const fast = await save(page), seen = await watch(page, fast.bytes, 0.5, [0.2, 0.5]);
+  expect(seen).toMatchObject({ w: 240, h: 320, sound: true });
+  expect(Math.abs(seen.duration - 2)).toBeLessThan(0.1);
+  expect(red(seen.at[0])).toBe(true);
+  expect(Math.abs((await hear(page, fast.bytes)).seconds - 2)).toBeLessThan(0.1);
+  await page.getByLabel('Speed value').fill('50');
+  await page.getByLabel('Speed value').blur();
+  await apply(page);
+  await tool(page, 'Compress and convert');
+  await compress(page);
+  expect(Math.abs((await watch(page, (await save(page)).bytes)).duration - 8)).toBeLessThan(0.15);
+});
+
+test('changes the volume without touching the picture', async ({ editor: page }) => {
+  await openVideo(page, 'phone.mov');
+  const { buffer } = await fixture('phone.mov'), before = await hear(page, buffer);
+  await tool(page, 'Sound');
+  await page.getByLabel('Volume value').fill('-6');
+  await page.getByLabel('Volume value').blur();
+  await apply(page);
+  const out = await save(page), after = await hear(page, out.bytes);
+  expect(out.name).toBe('phone-edited.mov');
+  expect(after.level / before.level).toBeCloseTo(0.5, 1);
+  expect(Math.abs(after.seconds - before.seconds)).toBeLessThan(0.1);
+  expect(await watch(page, out.bytes)).toMatchObject({ w: 240, h: 320, sound: true });
+});
+
+test('joins clips of different kinds in order, each with its own edits', async ({ editor: page }) => {
+  await open(page, await fixture('phone.mov'), await fixture('clip.webm'));
+  await tool(page, 'Trim');
+  await page.getByLabel('End', { exact: true }).first().fill('1');
+  await page.getByLabel('End', { exact: true }).first().blur();
+  await apply(page);
+  await tool(page, 'Details');
+  await page.getByRole('button', { name: /^clip\.webm/ }).click();
+  const second = Number((await page.locator('dd', { hasText: /^0:\d/ }).first().innerText()).split(':')[1]);
+  await tool(page, 'Join clips');
+  await page.getByRole('button', { name: 'Join 2 clips' }).click();
+  await expect(page.getByRole('button', { name: /^joined\.mp4/ })).toBeVisible({ timeout: 25_000 });
+  const out = await save(page), seen = await watch(page, out.bytes, 0.5, [0.2, 0.5]);
+  expect(out.name).toBe('joined.mp4');
+  expect(seen).toMatchObject({ w: 240, h: 320, sound: true });
+  expect(Math.abs(seen.duration - 1 - second)).toBeLessThan(0.15);
+  expect(red(seen.at[0])).toBe(true);
+  expect((await watch(page, out.bytes, 1.2, [0.5, 0.02])).at[0].slice(0, 3).every((v) => v < 30)).toBe(true); // bars above a wide clip
+});
+
+test("opens a video's sound in the Audio tab, with the same trim", async ({ editor: page }) => {
+  await openVideo(page, 'phone.mov');
+  await tool(page, 'Trim');
+  await page.getByLabel('Start', { exact: true }).first().fill('1');
+  await page.getByLabel('Start', { exact: true }).first().blur();
+  await apply(page);
+  await tool(page, 'Sound');
+  await page.getByRole('button', { name: 'Open the sound in Audio' }).click();
+  await expect(page.getByRole('tab', { name: 'Audio 1' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('footer')).toContainText('0:03.0');
+  const out = await save(page);
+  expect(out.name).toBe('phone.m4a');
+  expect(Math.abs((await hear(page, out.bytes)).seconds - 3)).toBeLessThan(0.1);
+});
+
 test('turns a video into a GIF', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
   await page.getByLabel('Format').selectOption('gif');

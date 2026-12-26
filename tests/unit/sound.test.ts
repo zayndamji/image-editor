@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyOps, peaks, type Channels } from '../../src/lib/sound';
+import { applyOps, peaks, Resampler, Stretcher, type Channels } from '../../src/lib/sound';
 
 const rate = 8000;
 const tone = (seconds: number, hz = 200, loud = 0.5): Float32Array<ArrayBuffer> => Float32Array.from({ length: seconds * rate }, (_, i) => loud * Math.sin((2 * Math.PI * hz * i) / rate));
@@ -46,6 +46,21 @@ describe('sound edits', () => {
       expect(most(out)).toBeLessThan(0.56);
       expect(most(out.slice(rate / 4, rate / 2))).toBeGreaterThan(0.42);
     }
+  });
+  it('changes speed piece by piece, exactly as it does all at once', () => {
+    const whole = [tone(2), tone(2, 300)], want = applyOps(whole, rate, [{ type: 'speed', percent: 150 }]), s = new Stretcher(rate, 2, 1.5), got: number[][] = [[], []];
+    const take = (c: Channels) => c.forEach((v, i) => got[i].push(...v));
+    for (let at = 0; at < 2 * rate; at += 700) take(s.push(whole.map((c) => c.slice(at, at + 700))));
+    take(s.end());
+    expect(got[0].length).toBe(want[0].length);
+    expect(got[1].every((v, i) => Math.abs(v - want[1][i]) < 1e-6)).toBe(true);
+  });
+  it('changes the sample rate piece by piece', () => {
+    const from = tone(1), r = new Resampler(1, rate, 11_025), got: number[] = [];
+    for (let at = 0; at < rate; at += 333) got.push(...r.push([from.slice(at, at + 333)])[0]);
+    got.push(...r.end()[0]);
+    expect(Math.abs(got.length - 11_025)).toBeLessThan(3);
+    for (let i = 50; i < 10_900; i += 97) expect(Math.abs(got[i] - 0.5 * Math.sin((2 * Math.PI * 200 * i) / 11_025))).toBeLessThan(0.003);
   });
   it('plays backwards, works in order, and never changes the original', () => {
     const a = Float32Array.from([1, 2, 3, 4].map((v) => v / 10)), before = [...a];

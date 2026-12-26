@@ -15,7 +15,8 @@
     if (fill !== 'clear') ctx.fillRect(0, 0, w, h);
     const blob = await new Promise<Blob | null>((r) => c.toBlob(r));
     if (!blob) { note = 'That size is too large for this browser.'; return; }
-    await editor.open([new File([blob], 'new.png')], true);
+    const [item] = await editor.open([new File([blob], 'new.png')], true);
+    if (item) item.fresh = true;
   }
   async function decode() {
     const bytes = imageFromText(text);

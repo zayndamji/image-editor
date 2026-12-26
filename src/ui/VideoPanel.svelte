@@ -3,6 +3,8 @@
   import { layout } from '../lib/layout';
   import { player } from './player.svelte';
   import Slider from './Slider.svelte';
+  import { sounds } from './sounds.svelte';
+  import { tabs } from './tabs.svelte';
   import { download, editor, videoEngine, type Item } from './store.svelte';
 
   let { item }: { item: Item } = $props();
@@ -17,6 +19,25 @@
     if (name === 'start') setClip({ start: Math.min(Math.max(0, time), info.duration - 0.1), ...(time >= range.end && { end: null }) });
     else setClip({ end: time >= info.duration ? null : Math.max(0.1, time), ...(time <= range.start && { start: 0 }) });
     player.seek(time);
+  }
+  const setAll = (change: Partial<Clip>) => editor.edit(`clip-${Object.keys(change)}`, (d) => ({ ...d, clip: { ...d.clip, ...change } }));
+  const kept = $derived(range.end - range.start);
+  $effect(() => player.tune(clip.speed, clip.volume));
+  async function openSound() {
+    busy = true;
+    note = '';
+    try {
+      const { start, end, trimmed } = range, { speed, volume } = clip, webm = info.kind === 'webm' || info.kind === 'mkv', kind = webm ? 'ogg' as const : 'm4a' as const;
+      const problem = await sounds.open(new File([item.original], `${item.name.replace(/\.[^.]+$/, '')}.${kind}`), kind, true);
+      if (problem) { note = problem; return; }
+      const sound = sounds.chosen!;
+      sound.fresh = true;
+      if (trimmed) sound.apply({ type: 'keep', from: start, to: end });
+      if (speed !== 100) sound.apply({ type: 'speed', percent: speed });
+      if (volume) sound.apply({ type: 'volume', db: volume });
+      player.pause();
+      tabs.now = 'audio';
+    } finally { busy = false; }
   }
   const firefox = /Firefox/.test(navigator.userAgent);
   let busy = $state(false), note = $state('');
@@ -86,9 +107,18 @@
 
 {:else if editor.tool === 'sound'}
   {#if info.sound}
-    <label class="check"><input type="checkbox" checked={clip.mute} onchange={(e) => { const mute = e.currentTarget.checked; editor.edit('clip-mute', (d) => ({ ...d, clip: { ...d.clip, mute } })); }}> Remove the sound</label>
-    <p class="soft">On its own, this keeps the picture exactly as it is.</p>
+    <label class="check"><input type="checkbox" checked={clip.mute} onchange={(e) => { setAll({ mute: e.currentTarget.checked }); }}> Remove the sound</label>
+    {#if !clip.mute}<Slider label="Volume" value={clip.volume} min={-30} max={20} step={0.5} unit="dB" onchange={(volume) => setAll({ volume })} />{/if}
+    <p class="soft">On its own, this keeps the picture exactly as it is.{#if clip.volume > 0} Parts that were already loud can sound distorted.{/if}</p>
+    <button onclick={openSound} disabled={busy || !!editor.draft}>{busy ? 'Opening…' : 'Open the sound in Audio'}</button>
+    <p class="soft">There you can cut it, or save it as MP3. It keeps this video's trim, speed and volume.</p>
+    {#if note}<p role="alert">{note}</p>{/if}
   {:else}<p>This video has no sound.</p>{/if}
+
+{:else if editor.tool === 'speed'}
+  <Slider label="Speed" value={clip.speed} min={25} max={400} step={5} unit="%" onchange={(speed) => setAll({ speed })} />
+  <p>{timeText(kept)} becomes {timeText(kept / (clip.speed / 100))}</p>
+  <p class="soft">{info.sound && !clip.mute ? 'Voices and music keep their pitch. ' : ''}Play the video to try it.{#if clip.speed < 60} Slowed down this much, movement can look uneven.{/if}</p>
 
 {:else if editor.tool === 'snapshot'}
   <p>Pause on the moment you want. This saves the picture at {timeText(item.time)}, with your crop and other edits.</p>

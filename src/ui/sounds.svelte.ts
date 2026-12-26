@@ -23,6 +23,8 @@ export class Sound {
   view = $state.raw<{ buffer: AudioBuffer; peaks: Float32Array } | null>(null);
   selection = $state.raw<{ from: number; to: number } | null>(null);
   time = $state(0);
+  /** Taken from a video, so it can be saved without further edits. */
+  fresh = $state(false);
   working = $state(false);
   progress = $state(0);
   error = $state('');
@@ -34,7 +36,7 @@ export class Sound {
 
   get seconds() { return this.view?.buffer.duration ?? this.info.seconds; }
   get edited() { return this.state.ops.length > 0; }
-  get changed() { return this.edited || !!this.state.output; }
+  get changed() { return this.fresh || this.edited || !!this.state.output; }
   get current() { return this.result?.state === this.state ? this.result : null; }
   get canUndo() { return !!this.draft || this.past.length > 0; }
   get canRedo() { return !this.draft && this.future.length > 0; }
@@ -115,9 +117,9 @@ export class Sound {
     try {
       await this.drawing;
       if (job.signal.aborted || !this.view) return null;
-      const blob = await (await engine()).writeSound(this.view.buffer, s, this.info.tags, (p) => { if (this.job === job) this.progress = p; }, job.signal);
+      const kind = s.format === 'opus' ? 'ogg' : s.format, blob = await (await engine()).writeSound(this.view.buffer, s, this.info.tags, (p) => { if (this.job === job) this.progress = p; }, job.signal);
       if (this.job !== job || job.signal.aborted) return null;
-      return (this.result = { state, blob, name: outputName(this.name, s.format === 'opus' ? 'ogg' : s.format) });
+      return (this.result = { state, blob, name: this.fresh ? `${this.name.replace(/\.[^.]+$/, '')}.${kind}` : outputName(this.name, kind) });
     } catch (e) {
       if (this.job === job && !job.signal.aborted) this.error = (e as Error).message;
       return null;
@@ -209,7 +211,7 @@ class Sounds {
   async open(file: File, format: AudioFormat, show: boolean): Promise<string> {
     this.opening++;
     try {
-      const id = crypto.randomUUID(), sound = new Sound(id, file.name || `pasted.${format}`, file.size, format, await (await engine()).openSound(id, file));
+      const id = crypto.randomUUID(), info = await (await engine()).openSound(id, file), sound = new Sound(id, file.name || `pasted.${format}`, info.size, format, info);
       await sound.draw();
       if (!sound.view) throw new Error(sound.error);
       this.items = [...this.items, sound];

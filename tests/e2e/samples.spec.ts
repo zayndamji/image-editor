@@ -1,6 +1,6 @@
 import { existsSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { expect, save, test } from './helpers';
+import { apply, expect, save, test, tool } from './helpers';
 
 const sample = (name: string) => fileURLToPath(new URL(`../videos/${name}`, import.meta.url));
 test.skip(!existsSync(sample('sample-5s.mp4')), 'run npm run videos first');
@@ -23,3 +23,20 @@ for (const [name, size] of [['sample-5s.mp4', '1920 × 1080'], ['sample-vertical
     expect(sizes[0]).toBeLessThan(sizes[1] * 0.85);
   });
 }
+
+test('joins real clips of different shapes, one of them slowed down', async ({ editor: page }) => {
+  await page.locator('input[type=file]').setInputFiles([sample('sample-5s.mp4'), sample('sample-vertical-15s.mp4')]);
+  await expect(page.getByRole('button', { name: /^sample-vertical/ })).toBeVisible();
+  await tool(page, 'Speed');
+  await page.getByLabel('Speed value').fill('50');
+  await page.getByLabel('Speed value').blur();
+  await apply(page);
+  await tool(page, 'Join clips');
+  const total = (await page.getByText(/in total/).innerText()).split(' ')[0], began = Date.now();
+  await page.getByRole('button', { name: 'Join 2 clips' }).click();
+  await expect(page.getByRole('button', { name: /^joined/ })).toBeVisible({ timeout: 80_000 });
+  console.log(`joined ${total} in ${((Date.now() - began) / 1000).toFixed(1)} s`);
+  await tool(page, 'Details');
+  await expect(page.locator('dl')).toContainText('1920 × 1080');
+  await expect(page.locator('dl')).toContainText(total.slice(0, 4));
+});
