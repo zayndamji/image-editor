@@ -152,6 +152,21 @@ test('plays faster and slower, with sound that keeps up', async ({ editor: page 
   expect(Math.abs((await watch(page, (await save(page)).bytes)).duration - 8)).toBeLessThan(0.15);
 });
 
+test('fits a video into an exact size with bars', async ({ editor: page }) => {
+  await openVideo(page, 'phone.mov');
+  await tool(page, 'Resize');
+  await page.getByLabel('Resize by').selectOption('exact');
+  await page.getByLabel('Width', { exact: true }).fill('320');
+  await page.getByLabel('Height', { exact: true }).fill('320');
+  await page.getByLabel('If the shape differs').selectOption('contain');
+  await page.getByLabel('Space color').fill('#0000ff');
+  await apply(page);
+  const seen = await watch(page, (await save(page)).bytes, 0.5, [0.05, 0.5], [0.3, 0.5]);
+  expect(seen).toMatchObject({ w: 320, h: 320 });
+  expect(seen.at[0][2]).toBeGreaterThan(200);
+  expect(red(seen.at[1])).toBe(true);
+});
+
 test('changes the volume without touching the picture', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
   const { buffer } = await fixture('phone.mov'), before = await hear(page, buffer);

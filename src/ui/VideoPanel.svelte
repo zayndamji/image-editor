@@ -109,7 +109,7 @@
   {#if info.sound}
     <label class="check"><input type="checkbox" checked={clip.mute} onchange={(e) => { setAll({ mute: e.currentTarget.checked }); }}> Remove the sound</label>
     {#if !clip.mute}<Slider label="Volume" value={clip.volume} min={-30} max={20} step={0.5} unit="dB" onchange={(volume) => setAll({ volume })} />{/if}
-    <p class="soft">On its own, this keeps the picture exactly as it is.{#if clip.volume > 0} Parts that were already loud can sound distorted.{/if}</p>
+    <p class="soft">On its own, this keeps the picture exactly as it is.{clip.volume > 0 ? ' Parts that were already loud can sound distorted.' : ''}</p>
     <button onclick={openSound} disabled={busy || !!editor.draft}>{busy ? 'Opening…' : 'Open the sound in Audio'}</button>
     <p class="soft">There you can cut it, or save it as MP3. It keeps this video's trim, speed and volume.</p>
     {#if note}<p role="alert">{note}</p>{/if}
@@ -118,7 +118,7 @@
 {:else if editor.tool === 'speed'}
   <Slider label="Speed" value={clip.speed} min={25} max={400} step={5} unit="%" onchange={(speed) => setAll({ speed })} />
   <p>{timeText(kept)} becomes {timeText(kept / (clip.speed / 100))}</p>
-  <p class="soft">{info.sound && !clip.mute ? 'Voices and music keep their pitch. ' : ''}Play the video to try it.{#if clip.speed < 60} Slowed down this much, movement can look uneven.{/if}</p>
+  <p class="soft">{info.sound && !clip.mute ? 'Voices and music keep their pitch. ' : ''}Play the video to try it.{clip.speed < 60 ? ' Slowed down this much, movement can look uneven.' : ''}</p>
 
 {:else if editor.tool === 'snapshot'}
   <p>Pause on the moment you want. This saves the picture at {timeText(item.time)}, with your crop and other edits.</p>

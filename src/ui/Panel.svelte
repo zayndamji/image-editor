@@ -4,6 +4,7 @@
   import { effectiveCrop, fitRatio, flip, limitCrop, orientedSize, roundCrop, setAngle, turnLeft, turnRight, type Edits, type Resize } from '../lib/geometry';
   import { layout } from '../lib/layout';
   import { cropAll } from './crop';
+  import CurveEditor from './CurveEditor.svelte';
   import Details from './Details.svelte';
   import Frames from './Frames.svelte';
   import Upscale from './Upscale.svelte';
@@ -86,8 +87,10 @@
     } catch { pictureNote = `${file.name} could not be opened.`; }
   }
   const before = $derived({ w: crop.w * doc.upscale.scale, h: crop.h * doc.upscale.scale });
-  const resizeStart: Record<Resize['mode'], () => number> = { none: () => 0, percent: () => 50, longest: () => Math.min(2000, Math.max(before.w, before.h)), width: () => before.w, height: () => before.h };
-  const result = $derived(layout(doc, item.w, item.h).picture);
+  const resizeStart: Record<Resize['mode'], () => number> = { none: () => 0, percent: () => 50, longest: () => Math.min(2000, Math.max(before.w, before.h)), width: () => before.w, height: () => before.h, exact: () => before.w };
+  const sized = $derived(layout(doc, item.w, item.h)), result = $derived(sized.picture);
+  const whole = (v: number, was: number | undefined) => (v >= 1 && v <= 16000 ? Math.round(v) : was ?? 1);
+  const fit = $derived(doc.resize.fit ?? 'cover');
   const format = (v: string) => editor.set({ format: v as Settings['format'], quality: goodQuality(v as Settings['format']) });
   const setup = $derived(setups.find((p) => p.format === s.format && p.quality === s.quality && s.mode === 'quality' && !s.lossless));
   const done = $derived(!!item.output && !!item.current && JSON.stringify(item.output) === JSON.stringify(s));
@@ -186,17 +189,28 @@
 
 {:else if editor.tool === 'resize'}
   <label class="field">Resize by
-    <select value={doc.resize.mode} onchange={(e) => { const mode = e.currentTarget.value as Resize['mode']; part('resize', { mode, value: resizeStart[mode]() }); }}>
-      <option value="none">Keep the size</option><option value="percent">Percent</option><option value="longest">Longest side, at most</option><option value="width">Width</option><option value="height">Height</option>
+    <select value={doc.resize.mode} onchange={(e) => { const mode = e.currentTarget.value as Resize['mode']; part('resize', { mode, value: resizeStart[mode](), ...(mode === 'exact' && { height: before.h, fit: 'cover', fill: item.video ? '#000000' : '#ffffff' }) }); }}>
+      <option value="none">Keep the size</option><option value="percent">Percent</option><option value="longest">Longest side, at most</option><option value="width">Width</option><option value="height">Height</option><option value="exact">Exact width and height</option>
     </select>
   </label>
   {#if doc.resize.mode === 'percent'}
     <Slider label="Percent" value={doc.resize.value} min={1} max={400} unit="%" onchange={(value) => part('resize', { value })} />
+  {:else if doc.resize.mode === 'exact'}
+    <div class="pair">
+      <label class="field">Width<input type="number" min="1" max="16000" value={doc.resize.value} onchange={(e) => { const value = whole(e.currentTarget.valueAsNumber, doc.resize.value); part('resize', { value }); e.currentTarget.value = String(value); }}></label>
+      <label class="field">Height<input type="number" min="1" max="16000" value={doc.resize.height} onchange={(e) => { const height = whole(e.currentTarget.valueAsNumber, doc.resize.height); part('resize', { height }); e.currentTarget.value = String(height); }}></label>
+    </div>
+    <label class="field">If the shape differs<select value={fit} onchange={(e) => part('resize', { fit: e.currentTarget.value as Resize['fit'] })}><option value="cover">Cut off the edges</option><option value="contain">Add space around it</option><option value="stretch">Stretch it</option></select></label>
+    {#if fit === 'contain'}
+      <label class="color">Space color<input type="color" value={doc.resize.fill ?? '#ffffff'} disabled={doc.resize.fill === null} oninput={(e) => part('resize', { fill: e.currentTarget.value })}></label>
+      {#if !item.video}<label class="check"><input type="checkbox" checked={doc.resize.fill === null} onchange={(e) => part('resize', { fill: e.currentTarget.checked ? null : '#ffffff' })}> Transparent space</label>{/if}
+      {#if doc.resize.fill === null && to === 'jpeg'}<p class="soft">JPG has no transparency, so the space will be white.</p>{/if}
+    {/if}
   {:else if doc.resize.mode !== 'none'}
     <label class="field">Pixels<input type="number" min="1" max="16000" value={doc.resize.value} onchange={(e) => { const v = Math.round(e.currentTarget.valueAsNumber); if (v >= 1 && v <= 16000) part('resize', { value: v }); else e.currentTarget.value = String(doc.resize.value); }}></label>
   {/if}
   <p>{before.w} × {before.h} becomes {result.w} × {result.h} px</p>
-  {#if result.w > before.w}<p class="soft">Enlarging here can't add detail, so the image will look softer.{#if !item.video} The AI upscaler keeps it sharper.{/if}</p>{/if}
+  {#if sized.inner.w > sized.crop.w * doc.upscale.scale || sized.inner.h > sized.crop.h * doc.upscale.scale}<p class="soft">Enlarging here can't add detail, so the image will look softer.{item.video ? '' : ' The AI upscaler keeps it sharper.'}</p>{/if}
 
 {:else if editor.tool === 'upscale'}
   <Upscale {item} />
@@ -211,9 +225,12 @@
   <label class="check"><input type="checkbox" checked={f.paddingColor === null} onchange={(e) => setFrame({ paddingColor: e.currentTarget.checked ? null : '#ffffff' })}> Transparent space</label>
 
 {:else if editor.tool === 'adjust'}
-  {#each [['brightness', 'Brightness', 100], ['contrast', 'Contrast', 100], ['saturation', 'Saturation', 100], ['warmth', 'Warmth', 100], ['hue', 'Hue', 180]] as const as [key, name, max]}
+  {#each [['brightness', 'Brightness', 100], ['contrast', 'Contrast', 100], ['highlights', 'Highlights', 100], ['shadows', 'Shadows', 100], ['saturation', 'Saturation', 100], ['warmth', 'Warmth', 100], ['hue', 'Hue', 180]] as const as [key, name, max]}
     <Slider label={name} value={doc.adjust[key]} min={-max} {max} onchange={(v) => part('adjust', { [key]: v } as Partial<Adjust>)} />
   {/each}
+
+{:else if editor.tool === 'curves'}
+  <CurveEditor curves={doc.curves} onchange={(change) => part('curves', change)} />
 
 {:else if editor.tool === 'looks'}
   <fieldset class="choices"><legend>Look</legend>

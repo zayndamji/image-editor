@@ -127,6 +127,58 @@ test('resizes and adds a frame', async ({ editor: page }) => {
   expect(r.at[1][0]).toBeGreaterThan(190);
 });
 
+test('resizes to an exact size three ways', async ({ editor: page }) => {
+  await open(page, { name: 'photo.png', buffer: await picture(page, 800, 400, 'image/png') });
+  await tool(page, 'Resize');
+  await page.getByLabel('Resize by').selectOption('exact');
+  await page.getByLabel('Width', { exact: true }).fill('200');
+  await page.getByLabel('Height', { exact: true }).fill('200');
+  await page.getByLabel('Height', { exact: true }).blur();
+  await apply(page);
+  const get = async () => look(page, (await save(page)).bytes, [0.25, 0.05], [0.25, 0.5]);
+  const cut = await get();
+  expect([cut.w, cut.h]).toEqual([200, 200]);
+  expect(cut.at[0][0]).toBeGreaterThan(190); // red up to the edge
+  await page.getByLabel('If the shape differs').selectOption('contain');
+  await page.getByLabel('Space color').fill('#0000ff');
+  await apply(page);
+  const spaced = await get();
+  expect([spaced.w, spaced.h]).toEqual([200, 200]);
+  expect(spaced.at[0]).toEqual([0, 0, 255, 255]);
+  expect(spaced.at[1][0]).toBeGreaterThan(190);
+  await page.getByLabel('Transparent space').check();
+  await apply(page);
+  expect((await get()).at[0][3]).toBe(0);
+});
+
+test('lifts shadows, and bends a curve by dragging and by keyboard', async ({ editor: page }) => {
+  await open(page, { name: 'photo.png', buffer: await picture(page, 300, 300, 'image/png') });
+  const middle = async () => (await look(page, (await save(page)).bytes, [0.75, 0.5])).at[0].slice(0, 3).reduce((a, b) => a + b);
+  await tool(page, 'Adjust color');
+  await page.getByLabel('Shadows', { exact: true }).fill('80');
+  await apply(page);
+  const before = (await look(page, (await save(page)).bytes, [0.25, 0.5])).at[0];
+  expect(before[0]).toBeLessThan(230); // strong red is not a shadow
+  const lifted = await middle();
+  await tool(page, 'Curves');
+  await page.getByRole('button', { name: 'Red', exact: true }).click();
+  const box = (await page.getByRole('group', { name: 'Curve' }).boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.85, box.y + box.height * 0.15);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.85, box.y + box.height * 0.6, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.getByRole('slider', { name: 'Point 2 of 3' })).toBeFocused();
+  await apply(page);
+  expect((await look(page, (await save(page)).bytes, [0.25, 0.5])).at[0][0]).toBeLessThan(before[0] - 60);
+  await page.getByRole('slider', { name: 'Point 2 of 3' }).press('Delete');
+  await expect(page.getByRole('slider', { name: 'Point 2 of 2' })).toBeVisible();
+  await apply(page);
+  await tool(page, 'Adjust color');
+  await page.getByLabel('Shadows', { exact: true }).fill('10');
+  await apply(page);
+  expect(await middle()).toBeLessThan(lifted);
+});
+
 test('changes colours and removes one', async ({ editor: page }) => {
   await open(page, { name: 'photo.png', buffer: await picture(page, 300, 300, 'image/png') });
   await tool(page, 'Transparency');

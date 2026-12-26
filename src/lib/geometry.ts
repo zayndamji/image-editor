@@ -13,7 +13,13 @@ export interface Edits {
   crop: Rect | null;
 }
 export type Matrix = [number, number, number, number, number, number];
-export interface Resize { mode: 'none' | 'percent' | 'longest' | 'width' | 'height'; value: number }
+export interface Resize {
+  mode: 'none' | 'percent' | 'longest' | 'width' | 'height' | 'exact'; value: number;
+  /** For an exact size, `value` is its width. A different shape is cut to fit, given space around, or stretched. */
+  height?: number; fit?: 'cover' | 'contain' | 'stretch';
+  /** The color of the space, or null for none. */
+  fill?: string | null;
+}
 
 export const noEdits: Edits = { turns: 0, flipH: false, flipV: false, angle: 0, crop: null };
 
@@ -140,6 +146,7 @@ export function invert(m: Matrix): Matrix {
 
 export function resizedSize(w: number, h: number, r: Resize) {
   if (r.mode === 'none' || !(r.value > 0)) return { w, h };
+  if (r.mode === 'exact') return { w: r.value, h: r.height ?? h };
   const k = r.mode === 'percent' ? r.value / 100
     : r.mode === 'longest' ? Math.min(1, r.value / Math.max(w, h))
     : r.mode === 'width' ? r.value / w : r.value / h;

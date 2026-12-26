@@ -43,7 +43,7 @@
 <p role="status">{note}</p>
 
 <style>
-  fieldset { display: grid; gap: 2px; }
+  fieldset { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .line { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 36px; } .line button { padding: 2px 8px; }
   .line label { display: flex; align-items: center; gap: 8px; min-width: 0; } .line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   img { width: 28px; height: 28px; object-fit: contain; }

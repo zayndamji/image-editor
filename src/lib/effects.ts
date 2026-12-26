@@ -1,4 +1,4 @@
-import type { Adjust, Look, RemoveColor } from './doc';
+import type { Adjust, Curve, Curves, Look, RemoveColor } from './doc';
 
 // Pixel functions on RGBA bytes. Written here instead of using canvas filters, which Safari lacks.
 
@@ -36,6 +36,52 @@ export function adjust(d: Data, a: Adjust): void {
     d[i + 1] = m[3] * R + m[4] * G + m[5] * B;
     d[i + 2] = m[6] * R + m[7] * G + m[8] * B;
   }
+}
+
+const steps = 1024;
+/** What each lightness from 0 to 1 becomes, in 1024 steps. Black, white and their order always stay. */
+export function toneTable(highlights: number, shadows: number): Float32Array {
+  // A gamma curve for the dark end that fades out towards white. The bright end is the same thing upside down.
+  const dark = (v: number, by: number) => { const w = (1 - v) ** 2; return v * (1 - w) + v ** (2 ** (-by / 100)) * w; };
+  return Float32Array.from({ length: steps }, (_, i) => 1 - dark(1 - dark(i / (steps - 1), shadows), -highlights));
+}
+/**
+ * Changes only the bright or dark parts. Every channel changes by the same factor, which keeps the hue. A pixel is as
+ * bright as its strongest channel, so strong colours don't count as dark and nothing goes over the top.
+ */
+export function tone(d: Data, highlights: number, shadows: number): void {
+  if (!highlights && !shadows) return;
+  const table = toneTable(highlights, shadows).map((v, i) => (i ? Math.min(4, (v * (steps - 1)) / i) : 1));
+  for (let i = 0; i < d.length; i += 4) {
+    const k = table[Math.round((Math.max(d[i], d[i + 1], d[i + 2]) / 255) * (steps - 1))];
+    d[i] *= k; d[i + 1] *= k; d[i + 2] *= k;
+  }
+}
+
+/** A smooth curve through the points that never goes above or below its neighbours (Fritsch and Carlson's method). */
+export function curveTable(points: Curve): Uint8ClampedArray {
+  const n = points.length, slope = points.slice(1).map(([x, y], i) => (y - points[i][1]) / (x - points[i][0]));
+  const m = points.map((_, i) => (i === 0 ? slope[0] : i === n - 1 ? slope[n - 2] : slope[i - 1] * slope[i] <= 0 ? 0 : (slope[i - 1] + slope[i]) / 2));
+  slope.forEach((s, i) => {
+    if (s === 0) { m[i] = m[i + 1] = 0; return; }
+    const a = m[i] / s, b = m[i + 1] / s, r = Math.hypot(a, b);
+    if (r > 3) { m[i] = (3 * a * s) / r; m[i + 1] = (3 * b * s) / r; }
+  });
+  let k = 0;
+  return Uint8ClampedArray.from({ length: 256 }, (_, x) => {
+    if (x <= points[0][0]) return points[0][1];
+    if (x >= points[n - 1][0]) return points[n - 1][1];
+    while (x > points[k + 1][0]) k++;
+    const [x0, y0] = points[k], [x1, y1] = points[k + 1], w = x1 - x0, t = (x - x0) / w, u = 1 - t;
+    return y0 * u * u * (1 + 2 * t) + m[k] * w * t * u * u + y1 * t * t * (3 - 2 * t) - m[k + 1] * w * t * t * u;
+  });
+}
+export const isStraight = (c: Curve) => c.every(([x, y]) => x === y) && c[0][0] === 0 && c.at(-1)![0] === 255;
+/** Each color's own curve first, then the one for all. */
+export function curves(d: Data, c: Curves): void {
+  if (Object.values(c).every(isStraight)) return;
+  const all = curveTable(c.all), [r, g, b] = [c.red, c.green, c.blue].map((p) => curveTable(p).map((v) => all[v]));
+  for (let i = 0; i < d.length; i += 4) { d[i] = r[d[i]]; d[i + 1] = g[d[i + 1]]; d[i + 2] = b[d[i + 2]]; }
 }
 
 /** `level` (0 to 100) is the split point, or how few colours to keep. */

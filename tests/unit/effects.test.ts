@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adjust, blur, look, noise, pixelate, removeColor, sharpen } from '../../src/lib/effects';
+import { adjust, blur, curveTable, curves, look, noise, pixelate, removeColor, sharpen, tone, toneTable } from '../../src/lib/effects';
 import { defaultDoc } from '../../src/lib/doc';
 
 const px = (...c: number[]) => new Uint8ClampedArray(c);
@@ -23,6 +23,56 @@ describe('adjust', () => {
     const d = px(200, 0, 0, 255);
     adjust(d, { ...zero, hue: 120 });
     expect(d[1]).toBeGreaterThan(d[0]);
+  });
+});
+
+describe('highlights and shadows', () => {
+  it('change nothing at zero, and leave black and white alone', () => {
+    const d = px(10, 120, 250, 255);
+    tone(d, 0, 0);
+    expect([...d]).toEqual([10, 120, 250, 255]);
+    const ends = px(0, 0, 0, 255, 255, 255, 255, 255);
+    tone(ends, -100, 100);
+    expect([...ends]).toEqual([0, 0, 0, 255, 255, 255, 255, 255]);
+  });
+  it('lift the dark parts and calm the bright ones, each without much effect on the other', () => {
+    const d = px(50, 50, 50, 255, 220, 220, 220, 255);
+    tone(d, 0, 100);
+    expect(d[0]).toBeGreaterThan(75);
+    expect(d[4]).toBeLessThan(228);
+    const e = px(50, 50, 50, 255, 220, 220, 220, 255);
+    tone(e, -100, 0);
+    expect(e[0]).toBeGreaterThan(44);
+    expect(e[4]).toBeLessThan(200);
+  });
+  it('never swap the order of light and dark, at any setting', () => {
+    for (let h = -100; h <= 100; h += 25) for (let s = -100; s <= 100; s += 25) toneTable(h, s).forEach((v, i, t) => { if (i) expect(v).toBeGreaterThanOrEqual(t[i - 1] - 1e-6); });
+  });
+  it('keep the hue', () => {
+    const d = px(60, 30, 15, 255);
+    tone(d, 0, 60);
+    expect(d[0] / d[1]).toBeCloseTo(2, 1);
+    expect(d[1] / d[2]).toBeCloseTo(2, 0);
+    const red = px(221, 0, 0, 255);
+    tone(red, 0, 100);
+    expect(red[0]).toBeLessThan(230); // a strong colour is not a shadow
+  });
+});
+
+describe('curves', () => {
+  it('pass through their points, smoothly and without overshooting', () => {
+    const t = curveTable([[0, 0], [64, 40], [192, 220], [255, 255]]);
+    expect([t[0], t[64], t[192], t[255]]).toEqual([0, 40, 220, 255]);
+    t.forEach((v, i) => { if (i) expect(v).toBeGreaterThanOrEqual(t[i - 1]); });
+    expect([...curveTable([[0, 0], [255, 255]])]).toEqual(Array.from({ length: 256 }, (_, i) => i));
+    expect(curveTable([[50, 0], [200, 255]])[10]).toBe(0); // flat outside the end points
+  });
+  it('change one color or all of them', () => {
+    const up: [number, number][] = [[0, 0], [100, 150], [255, 255]], d = px(100, 100, 100, 255);
+    curves(d, { ...defaultDoc.curves, red: up });
+    expect([...d]).toEqual([150, 100, 100, 255]);
+    curves(d, { ...defaultDoc.curves, all: up });
+    expect([d[1], d[2]]).toEqual([150, 150]);
   });
 });
 

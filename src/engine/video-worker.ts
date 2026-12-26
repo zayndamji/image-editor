@@ -48,9 +48,17 @@ async function readRamp(kind: 'hlg' | 'pq') {
 /** Returns a function that draws a frame with the edits applied. The canvas it returns is used again for the next one. */
 function painter(doc: Doc, w: number, h: number, size: { w: number; h: number }, info: VideoInfo) {
   const canvas = new OffscreenCanvas(size.w, size.h), ctx = canvas.getContext('2d', { alpha: false })!;
-  const m = fullMatrix(doc, w, h), { out } = layout(doc, w, h), kx = size.w / out.w, ky = size.h / out.h;
+  const m = fullMatrix(doc, w, h), { out, inner, space } = layout(doc, w, h), kx = size.w / out.w, ky = size.h / out.h;
   const fix = info.hdr && info.ramp ? hdrFilter(info.hdr, info.ramp) : null;
   ctx.imageSmoothingQuality = 'high';
+  if (inner.w !== out.w || inner.h !== out.h) {
+    // Nothing but the picture is drawn inside this, so the space around it stays as it is.
+    ctx.fillStyle = doc.resize.fill ?? '#000000';
+    ctx.fillRect(0, 0, size.w, size.h);
+    ctx.beginPath();
+    ctx.rect(Math.round(space.x * kx), Math.round(space.y * ky), Math.round(inner.w * kx), Math.round(inner.h * ky));
+    ctx.clip();
+  }
   return (sample: VideoSample) => {
     ctx.setTransform(m[0] * kx, m[1] * ky, m[2] * kx, m[3] * ky, m[4] * kx, m[5] * ky);
     sample.draw(ctx, 0, 0, w, h);

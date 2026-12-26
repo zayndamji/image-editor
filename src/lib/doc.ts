@@ -3,7 +3,11 @@ import { defaultVideoSettings, noClip, type Clip, type VideoSettings } from './v
 import { noEdits, type Edits, type Resize } from './geometry';
 import { noUpscale, type Upscale } from './upscale';
 
-export interface Adjust { brightness: number; contrast: number; saturation: number; warmth: number; hue: number }
+export interface Adjust { brightness: number; contrast: number; saturation: number; warmth: number; hue: number; highlights: number; shadows: number }
+/** Points of a curve from 0 to 255: how bright a value was, and how bright it becomes. In order, at least two. */
+export type Curve = [number, number][];
+export interface Curves { all: Curve; red: Curve; green: Curve; blue: Curve }
+export const straight: Curve = [[0, 0], [255, 255]];
 export type Look = 'none' | 'grayscale' | 'sepia' | 'invert' | 'threshold' | 'dither' | 'posterize';
 export interface Effects { look: Look; level: number; blur: number; sharpen: number; pixelate: number; noise: number; vignette: number }
 export interface RemoveColor { on: boolean; color: string; tolerance: number; edgesOnly: boolean }
@@ -28,7 +32,7 @@ export interface Frame { padding: number; paddingColor: string | null; border: n
 
 /** Everything done to one image. Never changed in place: each edit makes a new object. */
 export interface Doc {
-  shape: Edits; upscale: Upscale; resize: Resize; adjust: Adjust; effects: Effects; transparency: Transparency;
+  shape: Edits; upscale: Upscale; resize: Resize; adjust: Adjust; curves: Curves; effects: Effects; transparency: Transparency;
   hide: HideBox[]; text: TextItem[]; stamps: Stamp[]; frame: Frame; animation: Animation;
   /** For videos only. */
   clip: Clip;
@@ -50,7 +54,8 @@ export const defaultDoc: Doc = {
   shape: noEdits,
   upscale: noUpscale,
   resize: { mode: 'none', value: 0 },
-  adjust: { brightness: 0, contrast: 0, saturation: 0, warmth: 0, hue: 0 },
+  adjust: { brightness: 0, contrast: 0, saturation: 0, warmth: 0, hue: 0, highlights: 0, shadows: 0 },
+  curves: { all: straight, red: straight, green: straight, blue: straight },
   effects: { look: 'none', level: 50, blur: 0, sharpen: 0, pixelate: 0, noise: 0, vignette: 0 },
   transparency: { remove: { on: false, color: '#ffffff', tolerance: 12, edgesOnly: true }, opacity: 100, fill: null },
   hide: [],

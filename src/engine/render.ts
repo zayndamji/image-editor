@@ -1,7 +1,7 @@
 import type { Doc, HideBox, Stamp, TextItem } from '../lib/doc';
 import * as fx from '../lib/effects';
 import { apply, matrix, type Matrix } from '../lib/geometry';
-import { corners, fullMatrix, layout } from '../lib/layout';
+import { corners, finalShape, fullMatrix, layout } from '../lib/layout';
 import { arrange, type JoinOptions } from '../lib/join';
 import { resample } from '../lib/resample';
 import type { Still } from './protocol';
@@ -18,16 +18,16 @@ function canvas(w: number, h: number): Ctx {
 const scaled = (p: { x: number; y: number }, k: number): [number, number] => [p.x * k, p.y * k];
 
 /**
- * Applies every edit. The order is fixed: shape, upscale, resize, transparency, colour, effects, hidden areas,
- * frame, pictures, text. With `maxSide`, everything is drawn smaller for a quick preview.
+ * Applies every edit. The order is fixed: shape, upscale, resize, transparency, colour, effects, space for an exact
+ * size, hidden areas, frame, pictures, text. With `maxSide`, everything is drawn smaller for a quick preview.
  */
 export function render({ bitmap: source, place }: Pick<Still, 'bitmap' | 'place'>, doc: Doc, maxSide = Infinity): Ctx {
   // Edits are in the original's pixels. An upscaled source has `grow` of its own for each of those.
   const { x, y, scale: grow, w: W, h: H } = place ?? { x: 0, y: 0, scale: 1, w: source.width, h: source.height };
   const full = layout(doc, W, H), cw = full.crop.w * grow, ch = full.crop.h * grow;
   const k = Math.min(1, maxSide / Math.max(full.picture.w, full.picture.h));
-  const w = Math.max(1, Math.round(full.picture.w * k)), h = Math.max(1, Math.round(full.picture.h * k));
-  const o = matrix(doc.shape, W, H), m: Matrix = [o[0], o[1], o[2], o[3], ...scaled(apply(o, x, y), grow)];
+  const w = Math.max(1, Math.round(full.inner.w * k)), h = Math.max(1, Math.round(full.inner.h * k));
+  const o = matrix(finalShape(doc, W, H), W, H), m: Matrix = [o[0], o[1], o[2], o[3], ...scaled(apply(o, x, y), grow)];
 
   let ctx: Ctx;
   if (k === 1 && (w !== cw || h !== ch)) {
@@ -54,6 +54,12 @@ export function render({ bitmap: source, place }: Pick<Still, 'bitmap' | 'place'
     ctx.fillRect(0, 0, w, h);
     ctx.globalCompositeOperation = 'source-over';
   }
+  if (full.inner !== full.picture) {
+    const wide = canvas(Math.max(w, Math.round(full.picture.w * k)), Math.max(h, Math.round(full.picture.h * k))), fill = doc.resize.fill ?? doc.transparency.fill;
+    if (fill) { wide.fillStyle = fill; wide.fillRect(0, 0, wide.canvas.width, wide.canvas.height); }
+    wide.drawImage(ctx.canvas, Math.round(full.space.x * k), Math.round(full.space.y * k));
+    ctx = wide;
+  }
   if (doc.hide.length) {
     const f = fullMatrix({ ...doc, frame: { ...doc.frame, padding: 0, border: 0 } }, W, H);
     const s = [f[0] * k, f[1] * k, f[2] * k, f[3] * k, f[4] * k, f[5] * k] as Matrix;
@@ -67,12 +73,14 @@ export function render({ bitmap: source, place }: Pick<Still, 'bitmap' | 'place'
 
 function pixels(ctx: Ctx, doc: Doc, w: number, h: number) {
   const e = doc.effects, a = doc.adjust, t = doc.transparency, short = Math.min(w, h);
-  const idle = Object.values(a).every((v) => v === 0) && e.look === 'none' && !e.blur && !e.sharpen && !e.pixelate
+  const idle = Object.values(a).every((v) => v === 0) && Object.values(doc.curves).every(fx.isStraight) && e.look === 'none' && !e.blur && !e.sharpen && !e.pixelate
     && !e.noise && !e.vignette && !t.remove.on && t.opacity >= 100;
   if (idle) return;
   let d = ctx.getImageData(0, 0, w, h).data as Uint8ClampedArray;
   fx.removeColor(d, w, h, t.remove);
+  fx.tone(d, a.highlights, a.shadows);
   fx.adjust(d, a);
+  fx.curves(d, doc.curves);
   if (e.blur) d = fx.blur(d, w, h, (e.blur / 100) * short * 0.05);
   if (e.sharpen) d = fx.sharpen(d, w, h, Math.max(1, short / 1200), e.sharpen / 40);
   if (e.pixelate) fx.pixelate(d, w, h, Math.max(2, (e.pixelate / 100) * short * 0.12));

@@ -14,9 +14,11 @@
   let zoom = $state<number | null>(null), pan = $state({ x: 0, y: 0 }), split = $state(50), error = $state('');
 
   const doc = $derived(editor.view(item)), made = $derived(item.current);
-  const size = $derived(layout(doc, item.w, item.h).out);
+  const sizes = $derived(layout(doc, item.w, item.h)), size = $derived(sizes.out);
   const fit = $derived(Math.min(1 / devicePixelRatio, Math.max(0.001, (width - 32) / size.w), Math.max(0.001, (height - 32) / size.h)));
   const scale = $derived(zoom ?? fit);
+  /** Keeps a video's cut-off edges out of the space around it. */
+  const clip = $derived(`inset(${sizes.space.y * scale}px ${(size.w - sizes.space.x - sizes.inner.w) * scale}px ${(size.h - sizes.space.y - sizes.inner.h) * scale}px ${sizes.space.x * scale}px)`);
   const box = $derived({ w: size.w * scale, h: size.h * scale, x: (width - size.w * scale) / 2 + pan.x, y: (height - size.h * scale) / 2 + pan.y });
   const comparing = $derived(editor.tool === 'compress');
   const toImage = $derived(fullMatrix(doc, item.w, item.h));
@@ -136,7 +138,7 @@
 <div class={['stage', { draw: editor.tool === 'hide' }]} bind:this={stage} bind:clientWidth={width} bind:clientHeight={height}
   {@attach onwheel} onpointerdown={press} onpointermove={moved} onpointerup={ended} onpointercancel={ended}>
   <div class={['image', { pixels: scale * devicePixelRatio >= 3 }]} style:left="{box.x}px" style:top="{box.y}px" style:width="{box.w}px" style:height="{box.h}px">
-    {#if item.video}<div class="moving"><VideoPicture {item} m={toImage.map((v) => v * scale) as Matrix} /></div>
+    {#if item.video}<div class="moving" style:background={doc.resize.fill ?? '#000'}><div class="moving" style:clip-path={clip}><VideoPicture {item} m={toImage.map((v) => v * scale) as Matrix} /></div></div>
     {:else}<canvas bind:this={canvas} aria-label="Preview of {item.name}"></canvas>{/if}
     {#if comparing && made && item.output}
       <div class="after" style:clip-path="inset(0 0 0 {split}%)">{#if item.video && made.to !== 'gif'}<!-- svelte-ignore a11y_media_has_caption --><video src={made.url} aria-label="Compressed result" muted playsinline preload="auto" {@attach (el) => player.showAfter(el as HTMLVideoElement)}></video>

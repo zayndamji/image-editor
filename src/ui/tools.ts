@@ -1,6 +1,6 @@
 import { defaultDoc, type Doc } from '../lib/doc';
 
-export type ToolId = 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'looks' | 'effects' | 'transparency' | 'hide' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'sound' | 'snapshot' | 'speed' | 'clips';
+export type ToolId = 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'sound' | 'snapshot' | 'speed' | 'clips';
 export interface Tool { id: ToolId; name: string; group: string; words: string[]; for?: 'video' | 'both' }
 
 /** `words` are the things people look for. Search shows the matching one next to the tool. */
@@ -16,12 +16,13 @@ export const tools: Tool[] = [
   { id: 'snapshot', name: 'Save a frame', for: 'video', group: 'Video', words: ['screenshot', 'still', 'thumbnail', 'video to JPG', 'video to PNG', 'extract frame'] },
   { id: 'crop', name: 'Crop', for: 'both', group: 'Shape', words: ['cut', 'trim', 'aspect ratio', 'square', 'Instagram', 'story'] },
   { id: 'rotate', name: 'Rotate and flip', for: 'both', group: 'Shape', words: ['turn', 'mirror', 'straighten', 'tilt', 'horizontal', 'vertical', 'orientation'] },
-  { id: 'resize', name: 'Resize', for: 'both', group: 'Shape', words: ['scale', 'downscale', 'enlarge', 'width', 'height', 'percent', 'thumbnail'] },
+  { id: 'resize', name: 'Resize', for: 'both', group: 'Shape', words: ['scale', 'downscale', 'enlarge', 'width', 'height', 'percent', 'thumbnail', 'exact size', 'stretch', 'canvas size', 'fit', 'fill'] },
   { id: 'upscale', name: 'AI upscaler', group: 'Shape', words: ['upscale', 'enlarge', 'enhance', 'super resolution', 'increase resolution', 'make bigger', 'unblur', '2x', '4x'] },
   { id: 'frame', name: 'Border and corners', group: 'Shape', words: ['round corners', 'padding', 'margin', 'stroke', 'space around', 'frame', 'polaroid'] },
   { id: 'split', name: 'Split into pieces', group: 'Shape', words: ['slice', 'tiles', 'cut into strips', 'Instagram grid', 'carousel'] },
   { id: 'join', name: 'Join images', group: 'Shape', words: ['collage', 'merge', 'combine', 'side by side', 'stitch', 'sprite sheet', 'make a GIF', 'images to GIF', 'duplicate'] },
-  { id: 'adjust', name: 'Adjust color', group: 'Color', words: ['brightness', 'contrast', 'saturation', 'hue', 'warmth', 'temperature', 'lightness'] },
+  { id: 'adjust', name: 'Adjust color', group: 'Color', words: ['brightness', 'contrast', 'saturation', 'hue', 'warmth', 'temperature', 'lightness', 'highlights', 'shadows', 'exposure'] },
+  { id: 'curves', name: 'Curves', group: 'Color', words: ['tone curve', 'levels', 'RGB', 'black point', 'white point', 'color balance'] },
   { id: 'looks', name: 'Looks', group: 'Color', words: ['grayscale', 'black and white', 'sepia', 'invert', 'negative', 'dither', 'posterize', 'threshold', 'filter', 'retro'] },
   { id: 'transparency', name: 'Transparency', group: 'Color', words: ['remove background', 'remove white background', 'green screen', 'chroma key', 'remove color', 'add background', 'opacity', 'semitransparent'] },
   { id: 'effects', name: 'Blur and sharpen', group: 'Detail', words: ['blur', 'sharpen', 'pixelate', 'mosaic', 'noise', 'grain', 'vignette'] },
@@ -40,6 +41,7 @@ export const parts: Partial<Record<ToolId, (d: Doc) => Partial<Doc>>> = {
   upscale: (d) => ({ upscale: d.upscale }),
   frame: (d) => ({ frame: d.frame }),
   adjust: (d) => ({ adjust: d.adjust }),
+  curves: (d) => ({ curves: d.curves }),
   looks: (d) => ({ effects: { ...defaultDoc.effects, look: d.effects.look } }),
   effects: (d) => ({ effects: { ...d.effects, look: 'none', level: 50 } }),
   transparency: (d) => ({ transparency: d.transparency }),
