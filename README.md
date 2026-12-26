@@ -4,10 +4,13 @@ An image editor with every tool on one screen. It runs entirely in your browser 
 
 ## What it does
 
-- Compress to a quality or to a file size in KB. Convert between JPG, PNG, WebP and AVIF.
+- Open JPG, PNG, WebP, AVIF, GIF, BMP, SVG, ICO, HEIC and TIFF, or an image as Base64 text.
+- Compress to a quality or to a file size in KB. Save as JPG, PNG, WebP, AVIF, GIF, BMP or ICO.
 - Crop, rotate, flip, straighten, resize, and add borders, space or rounded corners.
+- Join images into a row, column, grid or animated GIF. Split one into pieces.
 - Adjust color, apply looks such as grayscale or sepia, blur, sharpen, pixelate.
-- Make a color transparent, hide private areas, add text or a watermark.
+- Make a color transparent, hide private areas, add text, a logo or a watermark.
+- Edit an animated GIF and keep it moving, change its speed, or save its frames.
 - See dimensions and main colors, or copy an image as Base64.
 - Undo every edit. Originals are never changed.
 
@@ -15,7 +18,7 @@ An image editor with every tool on one screen. It runs entirely in your browser 
 
 - There are two versions: a website that works offline after the first visit, and one HTML file you open by double-click.
 - Edits are stored as settings and applied when a file is made, by workers in your browser.
-- Encoding uses MozJPEG, OxiPNG, libwebp and libaom, built as WebAssembly.
+- Encoding uses MozJPEG, OxiPNG, libwebp and libaom, and HEIC opens with libheif, all built as WebAssembly. Their licences are in `licences.txt` next to each build.
 - Saved files leave out location and camera details.
 - The page's security policy tells the browser to refuse connections to other sites.
 

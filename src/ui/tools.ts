@@ -1,22 +1,27 @@
 import { defaultDoc, type Doc } from '../lib/doc';
 
-export type ToolId = 'compress' | 'crop' | 'rotate' | 'resize' | 'frame' | 'adjust' | 'looks' | 'effects' | 'transparency' | 'hide' | 'text' | 'details';
+export type ToolId = 'compress' | 'crop' | 'rotate' | 'resize' | 'frame' | 'adjust' | 'looks' | 'effects' | 'transparency' | 'hide' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames';
 export interface Tool { id: ToolId; name: string; group: string; words: string[] }
 
 /** `words` are the things people look for. Search shows the matching one next to the tool. */
 export const tools: Tool[] = [
-  { id: 'compress', name: 'Compress and convert', group: 'File', words: ['optimize', 'reduce file size', 'quality', 'target size in KB', 'PNG to JPG', 'JPG to PNG', 'WebP to JPG', 'WebP to PNG', 'JPG to WebP', 'PNG to WebP', 'AVIF to JPG', 'AVIF to PNG', 'JPG to AVIF', 'PNG to AVIF', 'SVG to PNG', 'BMP to PNG', 'GIF to PNG', 'HEIC to JPG', 'remove metadata', 'remove EXIF', 'remove location', 'number of colors'] },
+  { id: 'compress', name: 'Compress and convert', group: 'File', words: ['optimize', 'reduce file size', 'quality', 'target size in KB', 'PNG to JPG', 'JPG to PNG', 'WebP to JPG', 'WebP to PNG', 'JPG to WebP', 'PNG to WebP', 'AVIF to JPG', 'AVIF to PNG', 'JPG to AVIF', 'PNG to AVIF', 'SVG to PNG', 'BMP to PNG', 'GIF to PNG', 'PNG to GIF', 'JPG to GIF', 'WebP to GIF', 'HEIC to JPG', 'TIFF to JPG', 'PNG to BMP', 'JPG to BMP', 'PNG to ICO', 'favicon', 'icon', 'remove metadata', 'remove EXIF', 'remove location', 'number of colors'] },
   { id: 'details', name: 'Details', group: 'File', words: ['dimensions', 'file size', 'color palette', 'top colors', 'Base64', 'data URI', 'file type', 'aspect ratio', 'info'] },
+  { id: 'frames', name: 'Animation', group: 'File', words: ['GIF frames', 'GIF speed', 'reverse GIF', 'extract frames', 'slow down', 'speed up'] },
+  { id: 'create', name: 'New image', group: 'File', words: ['blank image', 'empty image', 'gradient', 'solid color', 'Base64 to image', 'data URI to image', 'decode Base64'] },
   { id: 'crop', name: 'Crop', group: 'Shape', words: ['cut', 'trim', 'aspect ratio', 'square', 'Instagram', 'story'] },
   { id: 'rotate', name: 'Rotate and flip', group: 'Shape', words: ['turn', 'mirror', 'straighten', 'tilt', 'horizontal', 'vertical', 'orientation'] },
   { id: 'resize', name: 'Resize', group: 'Shape', words: ['scale', 'downscale', 'enlarge', 'upscale', 'width', 'height', 'percent', 'thumbnail'] },
   { id: 'frame', name: 'Border and corners', group: 'Shape', words: ['round corners', 'padding', 'margin', 'stroke', 'space around', 'frame', 'polaroid'] },
+  { id: 'split', name: 'Split into pieces', group: 'Shape', words: ['slice', 'tiles', 'cut into strips', 'Instagram grid', 'carousel'] },
+  { id: 'join', name: 'Join images', group: 'Shape', words: ['collage', 'merge', 'combine', 'side by side', 'stitch', 'sprite sheet', 'make a GIF', 'images to GIF', 'duplicate'] },
   { id: 'adjust', name: 'Adjust color', group: 'Color', words: ['brightness', 'contrast', 'saturation', 'hue', 'warmth', 'temperature', 'lightness'] },
   { id: 'looks', name: 'Looks', group: 'Color', words: ['grayscale', 'black and white', 'sepia', 'invert', 'negative', 'dither', 'posterize', 'threshold', 'filter', 'retro'] },
   { id: 'transparency', name: 'Transparency', group: 'Color', words: ['remove background', 'remove white background', 'green screen', 'chroma key', 'remove color', 'add background', 'opacity', 'semitransparent'] },
   { id: 'effects', name: 'Blur and sharpen', group: 'Detail', words: ['blur', 'sharpen', 'pixelate', 'mosaic', 'noise', 'grain', 'vignette'] },
   { id: 'hide', name: 'Hide an area', group: 'Detail', words: ['censor', 'redact', 'blur a face', 'pixelate a face', 'license plate', 'black box', 'cover'] },
   { id: 'text', name: 'Text', group: 'Detail', words: ['watermark', 'meme', 'caption', 'annotate', 'label', 'copyright'] },
+  { id: 'picture', name: 'Picture on top', group: 'Detail', words: ['logo', 'image watermark', 'sticker', 'overlay', 'stamp', 'signature'] },
 ];
 
 /** The part of the edits each tool owns, for "in use" marks, reset and copying to other images. */
@@ -31,6 +36,8 @@ export const parts: Partial<Record<ToolId, (d: Doc) => Partial<Doc>>> = {
   transparency: (d) => ({ transparency: d.transparency }),
   hide: (d) => ({ hide: d.hide }),
   text: (d) => ({ text: d.text }),
+  picture: (d) => ({ stamps: d.stamps }),
+  frames: (d) => ({ animation: d.animation }),
 };
 export function inUse(id: ToolId, d: Doc) {
   const part = parts[id];

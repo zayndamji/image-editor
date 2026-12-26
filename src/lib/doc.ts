@@ -13,12 +13,21 @@ export interface TextItem {
   id: number; text: string; x: number; y: number; size: number; color: string; opacity: number; angle: number;
   font: string; bold: boolean; outline: boolean; repeat: boolean;
 }
+/** Pixels of a picture placed on the image. Compared and written out by `id` alone, since the pixels never change. */
+export class Picture {
+  constructor(readonly id: string, readonly width: number, readonly height: number, readonly data: Uint8ClampedArray<ArrayBuffer>) {}
+  toJSON() { return this.id; }
+}
+/** x, y (centre) and size (width) are fractions of the finished image. */
+export interface Stamp { id: number; name: string; picture: Picture; x: number; y: number; size: number; opacity: number; angle: number; repeat: boolean }
+/** `frame` is the one shown and saved as a still. Speed is a percentage. */
+export interface Animation { frame: number; speed: number; reverse: boolean }
 export interface Frame { padding: number; paddingColor: string | null; border: number; borderColor: string; radius: number }
 
 /** Everything done to one image. Never changed in place: each edit makes a new object. */
 export interface Doc {
   shape: Edits; resize: Resize; adjust: Adjust; effects: Effects; transparency: Transparency;
-  hide: HideBox[]; text: TextItem[]; frame: Frame;
+  hide: HideBox[]; text: TextItem[]; stamps: Stamp[]; frame: Frame; animation: Animation;
 }
 export interface Settings {
   format: 'same' | Output;
@@ -38,6 +47,8 @@ export const defaultDoc: Doc = {
   transparency: { remove: { on: false, color: '#ffffff', tolerance: 12, edgesOnly: true }, opacity: 100, fill: null },
   hide: [],
   text: [],
+  stamps: [],
+  animation: { frame: 0, speed: 100, reverse: false },
   frame: { padding: 0, paddingColor: '#ffffff', border: 0, borderColor: '#000000', radius: 0 },
 };
 export const defaultSettings: Settings = {

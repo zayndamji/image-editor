@@ -1,7 +1,8 @@
-import type { Doc, HideBox, TextItem } from '../lib/doc';
+import type { Doc, HideBox, Stamp, TextItem } from '../lib/doc';
 import * as fx from '../lib/effects';
 import { matrix, type Matrix } from '../lib/geometry';
 import { corners, fullMatrix, layout } from '../lib/layout';
+import { arrange, type JoinOptions } from '../lib/join';
 import { resample } from '../lib/resample';
 
 type Ctx = OffscreenCanvasRenderingContext2D;
@@ -15,7 +16,7 @@ function canvas(w: number, h: number): Ctx {
 
 /**
  * Applies every edit. The order is fixed: shape, resize, transparency, colour, effects, hidden areas,
- * frame, text. With `maxSide`, everything is drawn smaller for a quick preview.
+ * frame, pictures, text. With `maxSide`, everything is drawn smaller for a quick preview.
  */
 export function render(source: ImageBitmap, doc: Doc, maxSide = Infinity): Ctx {
   const full = layout(doc, source.width, source.height);
@@ -54,6 +55,7 @@ export function render(source: ImageBitmap, doc: Doc, maxSide = Infinity): Ctx {
     for (const box of doc.hide) hide(ctx, box, s);
   }
   if (doc.frame.padding || doc.frame.border || doc.frame.radius) ctx = frame(ctx, doc, full.padding * k, full.border * k, full.radius * k);
+  for (const s of doc.stamps) stamp(ctx, s);
   for (const item of doc.text) text(ctx, item);
   return ctx;
 }
@@ -126,6 +128,44 @@ function frame(inner: Ctx, doc: Doc, padding: number, border: number, radius: nu
   const clean = canvas(ctx.canvas.width, ctx.canvas.height); // a context without the clip
   clean.drawImage(ctx.canvas, 0, 0);
   return clean;
+}
+
+function stamp(ctx: Ctx, s: Stamp) {
+  const W = ctx.canvas.width, H = ctx.canvas.height, w = (s.size / 100) * W, h = (w * s.picture.height) / s.picture.width;
+  const p = canvas(s.picture.width, s.picture.height);
+  p.putImageData(new ImageData(s.picture.data, s.picture.width, s.picture.height), 0, 0);
+  ctx.save();
+  ctx.globalAlpha = s.opacity / 100;
+  if (s.repeat) {
+    const gx = w * 1.5, gy = h + w * 0.5, reach = Math.hypot(W, H) / 2, nx = Math.ceil(reach / gx), ny = Math.ceil(reach / gy);
+    ctx.translate(W / 2, H / 2);
+    ctx.rotate((s.angle * Math.PI) / 180);
+    for (let j = -ny; j <= ny; j++) for (let i = -nx; i <= nx; i++) ctx.drawImage(p.canvas, (i + (j % 2 ? 0.5 : 0)) * gx - w / 2, j * gy - h / 2, w, h);
+  } else {
+    ctx.translate(s.x * W, s.y * H);
+    ctx.rotate((s.angle * Math.PI) / 180);
+    ctx.drawImage(p.canvas, -w / 2, -h / 2, w, h);
+  }
+  ctx.restore();
+}
+
+/** Draws several finished images onto one, or gives one picture per image for an animation. */
+export function join(images: Ctx[], o: JoinOptions): Ctx[] {
+  const a = arrange(images.map((c) => ({ w: c.canvas.width, h: c.canvas.height })), o), out: Ctx[] = [];
+  images.forEach((image, i) => {
+    if (o.layout === 'animation' || !i) {
+      out.push(canvas(a.w, a.h));
+      if (o.background) { out.at(-1)!.fillStyle = o.background; out.at(-1)!.fillRect(0, 0, a.w, a.h); }
+    }
+    const b = a.boxes[i], { width: w, height: h } = image.canvas;
+    let from = image;
+    if (b.w !== w || b.h !== h) {
+      from = canvas(b.w, b.h);
+      from.putImageData(new ImageData(resample(image.getImageData(0, 0, w, h).data as Uint8ClampedArray, w, h, b.w, b.h) as Uint8ClampedArray<ArrayBuffer>, b.w, b.h), 0, 0);
+    }
+    out.at(-1)!.drawImage(from.canvas, b.x, b.y);
+  });
+  return out;
 }
 
 export function textFont(t: TextItem, height: number) {

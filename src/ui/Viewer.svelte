@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { preview } from '../engine/pool';
-  import type { HideBox, TextItem } from '../lib/doc';
+  import type { HideBox, Stamp, TextItem } from '../lib/doc';
   import { fileSize, formatName } from '../lib/files';
   import { apply, invert } from '../lib/geometry';
   import { corners, fullMatrix, layout } from '../lib/layout';
@@ -21,7 +21,7 @@
   $effect(() => { void item.id; untrack(() => { zoom = null; pan = { x: 0, y: 0 }; }); });
   $effect(() => {
     preview({
-      source: item.source, doc: item.doc, maxSide: comparing ? 4096 : 1600,
+      from: item, doc: item.doc, maxSide: comparing ? 4096 : 1600,
       show: (b) => {
         error = '';
         if (!canvas) return b.close();
@@ -114,6 +114,14 @@
       editor.edit(`text-${t.id}`, (d) => ({ ...d, text: d.text.map((o) => (o.id === t.id ? { ...o, x: at(t.x + (p.x - a.x) / size.w), y: at(t.y + (p.y - a.y) / size.h) } : o)) }));
     });
   }
+  function moveStamp(e: PointerEvent, s: Stamp) {
+    active = s.id;
+    const a = onImage(e.clientX, e.clientY);
+    begin(e, (x, y) => {
+      const p = onImage(x, y), at = (v: number) => Math.min(1, Math.max(0, v));
+      editor.edit(`stamp-${s.id}`, (d) => ({ ...d, stamps: d.stamps.map((o) => (o.id === s.id ? { ...o, x: at(s.x + (p.x - a.x) / size.w), y: at(s.y + (p.y - a.y) / size.h) } : o)) }));
+    });
+  }
   function moveSplit(e: PointerEvent) {
     begin(e, (x) => { split = Math.min(100, Math.max(0, (onImage(x, 0).x / size.w) * 100)); });
   }
@@ -137,6 +145,16 @@
           {/if}
         {/each}
       </svg>
+    {:else if editor.tool === 'split'}
+      {#each { length: editor.pieces.columns - 1 } as _, i}<i class="cut" style:left="{((i + 1) / editor.pieces.columns) * 100}%"></i>{/each}
+      {#each { length: editor.pieces.rows - 1 } as _, i}<i class="cut across" style:top="{((i + 1) / editor.pieces.rows) * 100}%"></i>{/each}
+    {:else if editor.tool === 'picture'}
+      {#each item.doc.stamps as s (s.id)}
+        {#if !s.repeat}
+          <div class={['text', { active: active === s.id }]} onpointerdown={(e) => moveStamp(e, s)} style:left="{s.x * 100}%" style:top="{s.y * 100}%"
+            style:width="{s.size}%" style:aspect-ratio="{s.picture.width} / {s.picture.height}" style:transform="translate(-50%, -50%) rotate({s.angle}deg)"></div>
+        {/if}
+      {/each}
     {:else if editor.tool === 'text'}
       {#each item.doc.text as t (t.id)}
         {#if !t.repeat}
@@ -183,6 +201,8 @@
   polygon { fill: transparent; stroke: #fff; stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-dasharray: 4 3; cursor: move; filter: drop-shadow(0 0 1px #000); }
   polygon.active { stroke: var(--accent); stroke-dasharray: none; stroke-width: 2; }
   circle { fill: #fff; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: nwse-resize; }
+  .cut { position: absolute; top: 0; bottom: 0; width: 1px; background: #fff; box-shadow: 0 0 0 1px #0007; pointer-events: none; }
+  .cut.across { top: auto; bottom: auto; left: 0; right: 0; width: auto; height: 1px; }
   .text { position: absolute; white-space: pre; text-align: center; line-height: 1.2; color: transparent; outline: 1px dashed #fff; box-shadow: 0 0 0 1px #0008; cursor: move; min-width: 1em; }
   .text.active { outline: 2px solid var(--accent); }
   .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 12px; border-top: 1px solid var(--line); background: var(--panel); min-height: 41px; }

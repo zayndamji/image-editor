@@ -5,8 +5,11 @@ import { defaultOptions as jpegDefaults } from '@jsquash/jpeg/meta.js';
 import initOxipng, { optimise, optimise_raw } from '@jsquash/oxipng/codec/pkg/squoosh_oxipng.js';
 import webpFactory from '@jsquash/webp/codec/enc/webp_enc_simd.js';
 import { defaultOptions as webpDefaults } from '@jsquash/webp/meta.js';
+import type { Codec } from './protocol';
 import type { Settings } from '../lib/doc';
+import { encodeBmp, encodeIco } from '../lib/bmp';
 import type { Output } from '../lib/files';
+import { encodeGif, type GifFrame } from '../lib/gif';
 import { encodeIndexedPng } from '../lib/png';
 import { quantize } from '../lib/quantize';
 import { resample } from '../lib/resample';
@@ -15,11 +18,12 @@ import { largestThatFits } from '../lib/target';
 export interface Pixels { data: Uint8ClampedArray; width: number; height: number }
 type Encoder = (p: Pixels, value: number, lossless: boolean) => Promise<Uint8Array>;
 
-const wasm = new Map<Output, ArrayBuffer>();
-const ready = new Map<Output, Promise<any>>();
-export const addWasm = (format: Output, bytes: ArrayBuffer) => wasm.set(format, bytes);
+const wasm = new Map<Codec, ArrayBuffer>();
+const ready = new Map<Codec, Promise<any>>();
+export const getWasm = (codec: Codec) => wasm.get(codec);
+export const addWasm = (format: Codec, bytes: ArrayBuffer) => wasm.set(format, bytes);
 
-function codec(format: Output): Promise<any> {
+function codec(format: Exclude<Codec, 'heic'>): Promise<any> {
   let p = ready.get(format);
   if (!p) {
     const bytes = wasm.get(format)!;
@@ -39,7 +43,9 @@ const run = (module: any, p: Pixels, options: object): Uint8Array => {
   return new Uint8Array(out);
 };
 
-const encoders: Record<Output, Encoder> = {
+export const pngExact = async (p: Pixels): Promise<Uint8Array> => { await codec('png'); return optimise_raw(p.data, p.width, p.height, 2, false, true); };
+
+const encoders: Record<Exclude<Output, 'gif'>, Encoder> = {
   jpeg: async (p, quality) => run(await codec('jpeg'), p, { ...jpegDefaults, quality }),
   webp: async (p, quality, lossless) =>
     run(await codec('webp'), p, { ...webpDefaults, quality, lossless: lossless ? 1 : 0, exact: 0, use_sharp_yuv: 1 }),
@@ -48,9 +54,20 @@ const encoders: Record<Output, Encoder> = {
     const quality = Math.round(q <= 75 ? (q * 50) / 75 : 50 + (q - 75) * 2);
     return run(await codec('avif'), p, { ...avifDefaults, quality, speed: p.width * p.height > 4e6 ? 8 : 6 });
   },
+  bmp: async (p) => encodeBmp(p.data, p.width, p.height),
+  ico: async (p) => {
+    const icons = [];
+    for (const size of [16, 32, 48, 256]) {
+      const k = size / Math.max(p.width, p.height), w = Math.max(1, Math.round(p.width * k)), h = Math.max(1, Math.round(p.height * k));
+      const small = resample(p.data, p.width, p.height, w, h), data = new Uint8ClampedArray(size * size * 4);
+      for (let y = 0; y < h; y++) data.set(small.subarray(y * w * 4, (y + 1) * w * 4), ((y + ((size - h) >> 1)) * size + ((size - w) >> 1)) * 4);
+      icons.push({ size, png: await pngExact({ data, width: size, height: size }) });
+    }
+    return encodeIco(icons);
+  },
   png: async (p, colors, lossless) => {
+    if (lossless) return pngExact(p);
     await codec('png');
-    if (lossless) return optimise_raw(p.data, p.width, p.height, 2, false, true);
     const { palette, indices } = quantize(p.data, p.width, p.height, colors);
     // Level 1 on large images: a quarter faster for about 1% more bytes.
     return optimise(encodeIndexedPng(p.width, p.height, palette, indices), p.width * p.height > 6e6 ? 1 : 2, false, false);
@@ -60,14 +77,15 @@ const encoders: Record<Output, Encoder> = {
 export interface Encoded { bytes: Uint8Array; size: number; width: number; height: number; value: number; fits: boolean }
 
 export async function encode(p: Pixels, format: Output, s: Settings): Promise<Encoded> {
-  if (format === 'jpeg') flatten(p.data);
+  if (format === 'gif') return encodeAnimation([{ data: p.data, delay: 0 }], p.width, p.height, s);
+  if (format === 'jpeg' || format === 'bmp') flatten(p.data);
   const encoder = encoders[format];
   const lossless = s.lossless && (format === 'png' || format === 'webp');
   const at = async (q: Pixels, value: number, exact = false) => {
     const bytes = await encoder(q, value, exact);
     return { bytes, size: bytes.length };
   };
-  if (s.mode === 'quality') {
+  if (s.mode === 'quality' || format === 'bmp' || format === 'ico') {
     const value = format === 'png' ? s.colors : s.quality;
     return { ...(await at(p, value, lossless)), width: p.width, height: p.height, value, fits: true };
   }
@@ -83,6 +101,17 @@ export async function encode(p: Pixels, format: Output, s: Settings): Promise<En
     // Always from the full picture, so repeated shrinking doesn't soften it.
     now = { data: resample(p.data, p.width, p.height, width, height), width, height };
   }
+}
+
+/** A GIF of one or more frames. For a file size, only the number of colours is lowered. */
+export async function encodeAnimation(frames: GifFrame[], width: number, height: number, s: Settings): Promise<Encoded> {
+  const at = async (colors: number) => {
+    const bytes = encodeGif(frames.map((f) => ({ data: f.data.slice(), delay: f.delay })), width, height, colors);
+    return { bytes, size: bytes.length };
+  };
+  if (s.mode === 'quality') return { ...(await at(s.colors)), width, height, value: s.colors, fits: true };
+  const best = await largestThatFits(at, s.targetKB * 1000, 2, 256);
+  return { ...best.result, width, height, value: best.value, fits: best.fits };
 }
 
 function flatten(d: Uint8ClampedArray) {

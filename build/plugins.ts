@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
 
@@ -14,6 +14,18 @@ export function codecLinks(): Plugin {
       return { code: `const codecMeta = { url: '' };\n${own}`, map: null };
     },
   };
+}
+
+/** The licences of everything that ends up in the builds, which most of them require us to include. */
+function licences(): string {
+  const names = ['@jsquash/avif', '@jsquash/jpeg', '@jsquash/oxipng', '@jsquash/webp', 'libheif-js', 'utif2', 'pako', 'gifenc', 'fflate', 'svelte'];
+  return names.map((name) => {
+    const dir = join('node_modules', name), about = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+    const folders = [dir, join(dir, 'codec'), join(dir, 'libheif-wasm')].filter((d) => existsSync(d));
+    const texts = folders.flatMap((d) => readdirSync(d).filter((f) => /^(licen[cs]e|notice|copying)/i.test(f)).map((f) => readFileSync(join(d, f), 'utf8')));
+    const link = String(about.repository?.url ?? about.repository ?? about.homepage ?? `https://www.npmjs.com/package/${name}`);
+    return `${name} ${about.version}\nLicence: ${about.license}\nSource: ${link}\n\n${texts.join('\n\n')}`;
+  }).join(`\n\n${'='.repeat(80)}\n\n`);
 }
 
 const policy = (script: string, connect: string) => [
@@ -37,6 +49,7 @@ export function site(): Plugin {
         const source = readFileSync('build/service-worker.js', 'utf8')
           .replace('__FILES__', JSON.stringify(files)).replace('__VERSION__', hash.digest('hex').slice(0, 12));
         this.emitFile({ type: 'asset', fileName: 'service-worker.js', source });
+        this.emitFile({ type: 'asset', fileName: 'licences.txt', source: licences() });
       },
     },
   };
@@ -61,6 +74,7 @@ export function singleFile(outDir: string, name: string): Plugin {
         .replace('</body>', () => `<script type="module">${script}</script>\n</body>`);
       rmSync(outDir, { recursive: true });
       writeFileSync(name, html);
+      writeFileSync(name.replace(/[^/]+$/, 'licences.txt'), licences());
     },
   };
 }

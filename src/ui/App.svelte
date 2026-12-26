@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { fileSize, savedText } from '../lib/files';
+  import { detectFormat, fileSize, imageFromText, savedText } from '../lib/files';
+  import Create from './Create.svelte';
   import CropView from './CropView.svelte';
+  import Join from './Join.svelte';
   import Panel from './Panel.svelte';
   import { editor } from './store.svelte';
   import { inUse, resetTool, search, tools } from './tools';
@@ -14,7 +16,14 @@
 
   function pick(id: typeof editor.tool) { editor.tool = id; query = ''; }
   function drop(e: DragEvent) { e.preventDefault(); over = false; if (e.dataTransfer?.files.length) void editor.open(e.dataTransfer.files); }
-  function paste(e: ClipboardEvent) { const files = [...(e.clipboardData?.files ?? [])]; if (files.length) { e.preventDefault(); void editor.open(files); } }
+  function paste(e: ClipboardEvent) {
+    const files = [...(e.clipboardData?.files ?? [])];
+    if (!files.length && !(e.target as HTMLElement).matches('textarea, input')) {
+      const bytes = imageFromText(e.clipboardData?.getData('text') ?? '');
+      if (bytes) files.push(new File([bytes], `pasted.${detectFormat(bytes)}`));
+    }
+    if (files.length) { e.preventDefault(); void editor.open(files, true); }
+  }
   function keys(e: KeyboardEvent) {
     const typing = (e.target as HTMLElement).matches('textarea, input:not([type=range]):not([type=checkbox]):not([type=radio])');
     if (e.key === '/' && !typing) { e.preventDefault(); finder.focus(); return; }
@@ -29,7 +38,7 @@
 
 <svelte:window onkeydown={keys} onpaste={paste} ondragover={(e) => { e.preventDefault(); over = true; }}
   ondragleave={(e) => { if (!e.relatedTarget) over = false; }} ondrop={drop} />
-<input bind:this={picker} type="file" accept="image/*,.heic,.heif,.avif,.svg" multiple hidden
+<input bind:this={picker} type="file" accept="image/*,.heic,.heif,.avif,.svg,.tif,.tiff" multiple hidden
   onchange={(e) => { void editor.open([...e.currentTarget.files!]); e.currentTarget.value = ''; }}>
 
 <main class={{ over }}>
@@ -83,9 +92,11 @@
       {#if item && inUse(editor.tool, item.doc)}<button onclick={() => editor.edit('reset', (d) => resetTool(editor.tool, d))}>Reset</button>{/if}
     </header>
     <div class="options">
-      {#if item}
+      {#if editor.tool === 'create'}<Create />
+      {:else if editor.tool === 'join' && item}<Join />
+      {:else if item}
         {#key `${item.id}-${editor.tool}`}<Panel {item} bind:active bind:ratio />{/key}
-        {#if editor.items.length > 1 && editor.tool !== 'compress' && editor.tool !== 'details'}
+        {#if editor.items.length > 1 && editor.tool !== 'compress' && !['details', 'split', 'frames'].includes(editor.tool)}
           <label class="every"><input type="checkbox" bind:checked={editor.everyImage}> Change all {editor.items.length} images</label>
         {/if}
       {:else}<p class="soft">Options appear here once an image is open.</p>{/if}
@@ -95,8 +106,8 @@
         {#if item.error}<p role="alert">{item.error}</p>
         {:else if r}
           <p class={['result', { working: item.working }]}><b>{fileSize(r.blob.size)}</b> {savedText(item.size, r.blob.size)}<br>
-            <span class="soft">{r.width} × {r.height} px{#if editor.settings.mode === 'size' && !r.kept}, {r.blob.type === 'image/png' ? `${r.value} colors` : `quality ${r.value}`}{/if}</span></p>
-          {#if r.kept}<p class="soft">The original was already smaller, so its pixels were kept.{#if !r.clean} Its location and camera details are still inside.{/if}</p>{/if}
+            <span class="soft">{r.width} × {r.height} px{#if editor.settings.mode === 'size' && !r.kept}, {['png', 'gif'].includes(editor.outputOf(item)) ? `${r.value} colors` : `quality ${r.value}`}{/if}</span></p>
+          {#if r.kept}<p class="soft">The original was already smaller, so its pixels were kept.{#if !r.clean} Any location or camera details in it are still inside.{/if}</p>{/if}
           {#if !r.fits}<p role="alert">This is as small as it gets at these dimensions. Allow a smaller image, or pick another format.</p>{/if}
         {:else}<p class="soft">Working…</p>{/if}
         <div class="row">

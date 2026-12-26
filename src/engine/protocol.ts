@@ -1,12 +1,21 @@
 import type { Doc, Settings } from '../lib/doc';
-import type { Format, Output } from '../lib/files';
+import type { Output } from '../lib/files';
+import type { JoinOptions } from '../lib/join';
+
+/** Codecs that come as a separate .wasm file. */
+export type Codec = 'jpeg' | 'png' | 'webp' | 'avif' | 'heic';
+export interface Still { bitmap: ImageBitmap; delay: number }
 
 // The page decodes images and makes files. In Safari, a worker in a page opened by double-click can't read
 // any Blob, so only bitmaps and bytes cross.
 export type Request =
-  | { type: 'wasm'; format: Output; bytes: ArrayBuffer }
-  | { type: 'encode'; id: number; bitmap: ImageBitmap; original: ArrayBuffer | null; from: Format; to: Output; doc: Doc; settings: Settings }
-  | { type: 'preview'; id: number; bitmap: ImageBitmap | null; doc: Doc; maxSide: number } // null: same image as last time;
+  | { type: 'wasm'; codec: Codec; bytes: ArrayBuffer }
+  /** More than one frame makes an animated GIF. */
+  | { type: 'encode'; id: number; frames: Still[]; original: ArrayBuffer | null; canClean: boolean; to: Output; doc: Doc; settings: Settings }
+  | { type: 'preview'; id: number; bitmap: ImageBitmap | null; doc: Doc; maxSide: number } // null: same image as last time
+  | { type: 'import'; id: number; format: 'heic' | 'tiff'; bytes: ArrayBuffer }
+  | { type: 'split'; id: number; bitmap: ImageBitmap; to: Output; doc: Doc; settings: Settings; columns: number; rows: number }
+  | { type: 'join'; id: number; images: { bitmap: ImageBitmap; doc: Doc }[]; options: JoinOptions };
 
 export interface Made {
   bytes: Uint8Array<ArrayBuffer>; width: number; height: number;
@@ -19,7 +28,10 @@ export interface Made {
   clean: boolean;
 }
 export type EncodeResult = Omit<Made, 'bytes'> & { blob: Blob };
+export interface RawPixels { data: Uint8ClampedArray<ArrayBuffer>; width: number; height: number; wide: boolean }
 export type Reply =
   | { id: number; ok: true; encoded: Made }
   | { id: number; ok: true; preview: ImageBitmap }
+  | { id: number; ok: true; pixels: RawPixels }
+  | { id: number; ok: true; files: Uint8Array<ArrayBuffer>[] }
   | { id: number; ok: false; error: string };

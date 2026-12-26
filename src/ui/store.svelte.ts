@@ -1,8 +1,9 @@
 import { zip } from 'fflate';
-import { cancel, Cancelled, encode } from '../engine/pool';
+import { cancel, Cancelled, encode, readRare } from '../engine/pool';
+import { countFrames } from '../engine/source';
 import type { EncodeResult } from '../engine/protocol';
 import { defaultDoc, defaultSettings, type Doc, type Settings } from '../lib/doc';
-import { detectFormat, formatName, outputName, sameFormat, uniqueNames, type Format } from '../lib/files';
+import { detectFormat, formatName, outputName, sameFormat, uniqueNames, type Format, type Output } from '../lib/files';
 import type { ToolId } from './tools';
 
 export class Item {
@@ -14,7 +15,7 @@ export class Item {
   made: unknown[] = [];
   constructor(
     readonly name: string, readonly size: number, readonly format: Format, readonly source: Blob,
-    readonly w: number, readonly h: number, readonly thumb: string,
+    readonly w: number, readonly h: number, readonly thumb: string, readonly frames: number,
   ) {}
 }
 type Snapshot = Map<string, Doc>;
@@ -29,6 +30,7 @@ class Editor {
   settings = $state.raw<Settings>(savedSettings());
   tool = $state<ToolId>('compress');
   everyImage = $state(false);
+  pieces = $state.raw({ columns: 3, rows: 3 });
   message = $state('');
   opening = $state(0);
   past = $state.raw<Snapshot[]>([]);
@@ -36,21 +38,25 @@ class Editor {
   private lastEdit = { label: '', at: 0 };
   private timer = 0;
 
-  async open(files: Iterable<File>) {
+  /** Opens files and returns the images that worked. `show` selects the first of them. */
+  async open(files: Iterable<File>, show = false): Promise<Item[]> {
     this.message = '';
-    const failed: string[] = [];
+    const failed: string[] = [], opened: Item[] = [];
     for (const file of files) {
       this.opening++;
       try {
         const item = await read(file);
         this.items = [...this.items, item];
+        if (show && !opened.length) this.selected = item;
         this.selected ??= item;
+        opened.push(item);
         this.update(0);
       } catch (e) {
         failed.push(e instanceof Error ? e.message : String(e));
       } finally { this.opening--; }
     }
     this.message = failed.join(' ');
+    return opened;
   }
 
   remove(item: Item) {
@@ -93,6 +99,8 @@ class Editor {
     this.update();
   }
 
+  outputOf(item: Item): Output { return this.settings.format === 'same' ? sameFormat(item.format) : this.settings.format; }
+
   /** Makes new output files for images whose edits or settings changed. */
   update(delay = 250) {
     for (const item of this.items) if (item.made[0] !== item.doc || item.made[1] !== this.settings) item.working = true;
@@ -104,9 +112,9 @@ class Editor {
   private async make(item: Item) {
     const { doc } = item, { settings } = this;
     item.made = [doc, settings];
-    const to = settings.format === 'same' ? sameFormat(item.format) : settings.format;
+    const to = this.outputOf(item);
     try {
-      const data = await encode(item.id, { source: item.source, from: item.format, to, doc, settings }, item === this.selected);
+      const data = await encode(item.id, { from: item, to, doc, settings }, item === this.selected);
       if (item.made[0] !== doc || item.made[1] !== settings) return;
       if (item.result) URL.revokeObjectURL(item.result.url);
       item.result = { data, url: URL.createObjectURL(data.blob), name: outputName(item.name, to) };
@@ -126,12 +134,14 @@ class Editor {
   }
   async saveAll() {
     const done = this.items.filter((i) => i.result && !i.error), names = uniqueNames(done.map((i) => i.result!.name));
-    const files: Record<string, [Uint8Array, { level: 0 }]> = {};
-    for (const [n, item] of done.entries()) files[names[n]] = [new Uint8Array(await item.result!.data.blob.arrayBuffer()), { level: 0 }];
-    zip(files, (error, data) => {
+    const files = await Promise.all(done.map(async (item, n) => ({ name: names[n], data: new Uint8Array(await item.result!.data.blob.arrayBuffer()) })));
+    this.saveZip(files, 'images.zip');
+  }
+  saveZip(files: { name: string; data: Uint8Array }[], name: string) {
+    zip(Object.fromEntries(files.map((f) => [f.name, [f.data, { level: 0 }] as const])), (error, data) => {
       if (error) { this.message = 'The zip file could not be made.'; return; }
       const url = URL.createObjectURL(new Blob([data as Uint8Array<ArrayBuffer>], { type: 'application/zip' }));
-      download(url, 'images.zip');
+      download(url, name);
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     });
   }
@@ -150,10 +160,18 @@ async function read(file: File): Promise<Item> {
   if (format === 'svg') source = await drawSvg(file);
   let bitmap: ImageBitmap;
   try { bitmap = await createImageBitmap(source); } catch {
+    if (format === 'heic' || format === 'tiff') {
+      try { source = await convertRare(file, format); } catch (e) { throw new Error(`${file.name}: ${(e as Error).message}`); }
+      return finish(file, format, source, await createImageBitmap(source));
+    }
     throw new Error(format === 'other' ? `${file.name} is not an image this editor can open.`
-      : format === 'heic' || format === 'tiff' || format === 'jxl' ? `This browser can't open ${formatName[format]} files (${file.name}). Safari can.`
+      : format === 'jxl' ? `This browser can't open ${formatName[format]} files (${file.name}). Safari can.`
       : `${file.name} is damaged or too large to open.`);
   }
+  return finish(file, format, source, bitmap);
+}
+
+async function finish(file: File, format: Format, source: Blob, bitmap: ImageBitmap): Promise<Item> {
   const k = Math.min(1, 160 / Math.max(bitmap.width, bitmap.height)), c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(bitmap.width * k));
   c.height = Math.max(1, Math.round(bitmap.height * k));
@@ -161,9 +179,17 @@ async function read(file: File): Promise<Item> {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bitmap, 0, 0, c.width, c.height);
   const small = await new Promise<Blob | null>((r) => c.toBlob(r));
-  const item = new Item(file.name || 'pasted.png', file.size, format, source, bitmap.width, bitmap.height, small ? URL.createObjectURL(small) : '');
+  const item = new Item(file.name || 'pasted.png', file.size, format, source, bitmap.width, bitmap.height, small ? URL.createObjectURL(small) : '', await countFrames(source, format));
   bitmap.close();
   return item;
+}
+
+/** Turns a file most browsers can't show into a PNG they can. */
+async function convertRare(file: File, format: 'heic' | 'tiff'): Promise<Blob> {
+  const { data, width, height, wide } = await readRare(format, await file.arrayBuffer()), c = document.createElement('canvas');
+  c.width = width; c.height = height;
+  c.getContext('2d')!.putImageData(new ImageData(data, width, height, { colorSpace: wide ? 'display-p3' : 'srgb' }), 0, 0);
+  return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The image is too large to open.')))));
 }
 
 /** Workers can't draw SVG, so it becomes pixels here, at least 1024 on its longest side. */

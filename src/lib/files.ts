@@ -1,11 +1,12 @@
-export type Output = 'jpeg' | 'png' | 'webp' | 'avif';
-export type Format = Output | 'gif' | 'bmp' | 'tiff' | 'heic' | 'jxl' | 'ico' | 'svg' | 'other';
+export type Output = 'jpeg' | 'png' | 'webp' | 'avif' | 'gif' | 'bmp' | 'ico';
+export type Format = Output | 'tiff' | 'heic' | 'jxl' | 'svg' | 'other';
 
 export const formatName: Record<Format, string> = {
   jpeg: 'JPG', png: 'PNG', webp: 'WebP', avif: 'AVIF', gif: 'GIF', bmp: 'BMP', tiff: 'TIFF', heic: 'HEIC',
   jxl: 'JPEG XL', ico: 'ICO', svg: 'SVG', other: 'Unknown',
 };
-const extension: Record<Output, string> = { jpeg: 'jpg', png: 'png', webp: 'webp', avif: 'avif' };
+const extension: Record<Output, string> = { jpeg: 'jpg', png: 'png', webp: 'webp', avif: 'avif', gif: 'gif', bmp: 'bmp', ico: 'ico' };
+export const mimeType = (f: Output) => (f === 'ico' ? 'image/x-icon' : `image/${f}`);
 
 export function detectFormat(b: Uint8Array): Format {
   const text = (from: number, to: number) => String.fromCharCode(...b.subarray(from, to));
@@ -28,7 +29,7 @@ export function detectFormat(b: Uint8Array): Format {
 
 /** The format used for "same as original": itself when we can write it, otherwise PNG. */
 export function sameFormat(f: Format): Output {
-  return f === 'jpeg' || f === 'webp' || f === 'avif' ? f : f === 'heic' ? 'jpeg' : 'png';
+  return f === 'jpeg' || f === 'webp' || f === 'avif' || f === 'gif' ? f : f === 'heic' ? 'jpeg' : 'png';
 }
 
 export function outputName(name: string, format: Output): string {
@@ -58,4 +59,14 @@ export function fileSize(n: number): string {
 export function savedText(before: number, after: number): string {
   const p = Math.round((after / before - 1) * 100);
   return p === 0 ? 'Same size' : p < 0 ? `${-p}% smaller` : `${p}% larger`;
+}
+
+/** The image in a data URI or in plain Base64, or null when the text is something else. */
+export function imageFromText(text: string): Uint8Array<ArrayBuffer> | null {
+  const uri = /^\s*data:image\/[^,]*?(;base64)?,([\s\S]*)$/i.exec(text), body = uri ? uri[2] : text;
+  try {
+    const bytes = uri && !uri[1] ? new TextEncoder().encode(decodeURIComponent(body))
+      : Uint8Array.from(atob(body.replace(/\s+/g, '')), (c) => c.charCodeAt(0));
+    return detectFormat(bytes) === 'other' ? null : bytes;
+  } catch { return null; }
 }

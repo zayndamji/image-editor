@@ -1,16 +1,18 @@
 <script lang="ts">
-  import { type Adjust, type Doc, type Effects, type Frame, type HideBox, type Look, type Settings, type TextItem, type Transparency } from '../lib/doc';
+  import { Picture, type Stamp, type Adjust, type Doc, type Effects, type Frame, type HideBox, type Look, type Settings, type TextItem, type Transparency } from '../lib/doc';
   import { formatName, sameFormat } from '../lib/files';
   import { effectiveCrop, fitRatio, flip, limitCrop, orientedSize, roundCrop, setAngle, turnLeft, turnRight, type Edits, type Resize } from '../lib/geometry';
   import { layout } from '../lib/layout';
   import { cropAll } from './crop';
   import Details from './Details.svelte';
+  import Frames from './Frames.svelte';
+  import Split from './Split.svelte';
   import Slider from './Slider.svelte';
   import { editor, type Item } from './store.svelte';
 
   let { item, active = $bindable(), ratio = $bindable() }: { item: Item; active: number; ratio: number | null } = $props();
   const doc = $derived(item.doc), s = $derived(editor.settings);
-  const to = $derived(s.format === 'same' ? sameFormat(item.format) : s.format);
+  const to = $derived(editor.outputOf(item));
 
   const part = <K extends keyof Doc>(name: K, change: Partial<Doc[K]>) =>
     editor.edit(`${name}-${Object.keys(change)}`, (d) => ({ ...d, [name]: { ...d[name], ...change } }));
@@ -60,6 +62,27 @@
     active = id;
     editor.edit(`text-${id}`, (d) => ({ ...d, text: [...d.text, next] }));
   }
+  const stamp = $derived(doc.stamps.find((p) => p.id === active) ?? doc.stamps.at(-1));
+  const editStamp = (change: Partial<Stamp>) => { const id = stamp!.id; editor.edit(`stamp-${id}-${Object.keys(change)}`, (d) => ({ ...d, stamps: d.stamps.map((p) => (p.id === id ? { ...p, ...change } : p)) })); };
+  let pictureNote = $state('');
+  async function addPicture(file: File | undefined) {
+    if (!file) return;
+    pictureNote = '';
+    try {
+      const url = URL.createObjectURL(file), img = new Image(); // an <img> also reads SVG
+      img.src = url;
+      await img.decode();
+      const w = img.naturalWidth || 512, h = img.naturalHeight || 512, k = Math.min(1, 1600 / Math.max(w, h)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+      const ctx = c.getContext('2d')!;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      const id = Date.now(), picture = new Picture(crypto.randomUUID(), c.width, c.height, ctx.getImageData(0, 0, c.width, c.height).data as Uint8ClampedArray<ArrayBuffer>);
+      active = id;
+      editor.edit(`stamp-${id}`, (d) => ({ ...d, stamps: [...d.stamps, { id, name: file.name, picture, x: 0.5, y: 0.5, size: 25, opacity: 100, angle: 0, repeat: false }] }));
+    } catch { pictureNote = `${file.name} could not be opened.`; }
+  }
   const resizeStart: Record<Resize['mode'], () => number> = { none: () => 0, percent: () => 50, longest: () => Math.min(2000, Math.max(crop.w, crop.h)), width: () => crop.w, height: () => crop.h };
   const result = $derived(layout(doc, item.w, item.h).picture);
   const format = (v: string) => editor.set({ format: v as Settings['format'] });
@@ -69,9 +92,12 @@
   <label class="field">Format
     <select value={s.format} onchange={(e) => format(e.currentTarget.value)}>
       <option value="same">Same as original ({formatName[sameFormat(item.format)]})</option>
-      <option value="jpeg">JPG</option><option value="png">PNG</option><option value="webp">WebP</option><option value="avif">AVIF (smallest, slowest)</option>
+      <option value="jpeg">JPG</option><option value="png">PNG</option><option value="webp">WebP</option><option value="avif">AVIF (smallest, slowest)</option><option value="gif">GIF</option><option value="bmp">BMP</option><option value="ico">ICO (website icon)</option>
     </select>
   </label>
+  {#if to === 'bmp'}<p class="soft">BMP files are not compressed, so they are large.</p>
+  {:else if to === 'ico'}<p class="soft">Makes one icon file with 16, 32, 48 and 256 pixel versions. Crop to a square first for the best fit.</p>
+  {:else}
   <fieldset>
     <legend>Aim for</legend>
     <label><input type="radio" name="mode" checked={s.mode === 'quality'} onchange={() => editor.set({ mode: 'quality' })}> A quality</label>
@@ -84,15 +110,36 @@
     {#if to === 'png' || to === 'webp'}
       <label class="check"><input type="checkbox" checked={s.lossless} onchange={(e) => editor.set({ lossless: e.currentTarget.checked })}> Keep every pixel exact (larger file)</label>
     {/if}
-    {#if to === 'png' && !s.lossless}
+    {#if to === 'gif' || (to === 'png' && !s.lossless)}
       <Slider label="Colors" value={s.colors} min={2} max={256} onchange={(colors) => editor.set({ colors })} />
-      <p class="soft">Fewer colors make a smaller PNG. For photos, JPG or WebP is much smaller.</p>
+      <p class="soft">Fewer colors make a smaller file. For photos, JPG or WebP is much smaller.</p>
     {:else if !(to === 'webp' && s.lossless) && to !== 'png'}
       <Slider label="Quality" value={s.quality} min={1} max={100} onchange={(quality) => editor.set({ quality })} />
     {/if}
   {/if}
+  {/if}
+  {#if item.frames > 1 && to !== 'gif'}<p>Only GIF keeps the animation. This saves one frame.</p>{/if}
   <p class="soft">These settings apply to every open image. Location and camera details are removed.</p>
   {#if to === 'jpeg' && item.format !== 'jpeg'}<p class="soft">JPG has no transparency, so clear areas turn white.</p>{/if}
+
+{:else if editor.tool === 'split'}
+  <Split {item} />
+
+{:else if editor.tool === 'frames'}
+  <Frames {item} />
+
+{:else if editor.tool === 'picture'}
+  <label class="file">Add a picture<input type="file" accept="image/*,.svg" onchange={(e) => { void addPicture(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }}></label>
+  {#if pictureNote}<p role="alert">{pictureNote}</p>{/if}
+  {#if stamp}
+    <p class="soft">{stamp.name}</p>
+    <Slider label="Size" value={stamp.size} min={1} max={100} unit="%" onchange={(size) => editStamp({ size })} />
+    <Slider label="Opacity" value={stamp.opacity} min={5} max={100} unit="%" onchange={(opacity) => editStamp({ opacity })} />
+    <Slider label="Angle" value={stamp.angle} min={-180} max={180} unit="°" onchange={(angle) => editStamp({ angle })} />
+    <label class="check"><input type="checkbox" checked={stamp.repeat} onchange={(e) => editStamp({ repeat: e.currentTarget.checked })}> Repeat across the image</label>
+    {#if !stamp.repeat}<p class="soft">Drag the picture to move it.</p>{/if}
+    <button onclick={() => { const { id } = stamp!; editor.edit('stamp-remove', (d) => ({ ...d, stamps: d.stamps.filter((p) => p.id !== id) })); }}>Remove this picture</button>
+  {:else}<p>Put a logo, signature or sticker on the image.</p>{/if}
 
 {:else if editor.tool === 'details'}
   <Details {item} />
@@ -202,13 +249,8 @@
 {/if}
 
 <style>
-  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .add { display: grid; gap: 6px; }
-  .field { display: grid; gap: 4px; }
-  .check { display: flex; gap: 8px; align-items: baseline; }
-  .color { display: flex; justify-content: space-between; align-items: center; }
-  fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
-  legend { padding: 0; margin-bottom: 6px; }
+  fieldset { display: flex; flex-wrap: wrap; gap: 6px 16px; }
   .choices { gap: 6px; }
   p { margin: 0; }
 </style>

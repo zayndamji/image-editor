@@ -22,5 +22,13 @@ button.main { background: var(--accent); border-color: var(--accent); color: var
 input[type='color'] { width: 48px; height: 28px; padding: 2px; border: 1px solid var(--line); border-radius: 4px; background: var(--field); }
 input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.field { display: grid; gap: 4px; }
+.check { display: flex; gap: 8px; align-items: baseline; }
+.color { display: flex; justify-content: space-between; align-items: center; }
+.file { border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 6px 10px; text-align: center; cursor: pointer; }
+.file:hover { border-color: var(--soft); } .file:focus-within { outline: 2px solid var(--accent); }
+.file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; } legend { padding: 0; margin-bottom: 6px; }
 .soft { color: var(--soft); }
 @media (pointer: coarse) { button, select, input[type='number'], input[type='search'] { min-height: 40px; } input, select, textarea { font-size: 16px; } }
