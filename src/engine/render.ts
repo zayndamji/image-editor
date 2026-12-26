@@ -1,0 +1,167 @@
+import type { Doc, HideBox, TextItem } from '../lib/doc';
+import * as fx from '../lib/effects';
+import { matrix, type Matrix } from '../lib/geometry';
+import { corners, fullMatrix, layout } from '../lib/layout';
+import { resample } from '../lib/resample';
+
+type Ctx = OffscreenCanvasRenderingContext2D;
+
+function canvas(w: number, h: number): Ctx {
+  const ctx = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error(`This browser can't handle an image of ${w} x ${h} pixels.`);
+  ctx.imageSmoothingQuality = 'high';
+  return ctx;
+}
+
+/**
+ * Applies every edit. The order is fixed: shape, resize, transparency, colour, effects, hidden areas,
+ * frame, text. With `maxSide`, everything is drawn smaller for a quick preview.
+ */
+export function render(source: ImageBitmap, doc: Doc, maxSide = Infinity): Ctx {
+  const full = layout(doc, source.width, source.height);
+  const k = Math.min(1, maxSide / Math.max(full.picture.w, full.picture.h));
+  const w = Math.max(1, Math.round(full.picture.w * k)), h = Math.max(1, Math.round(full.picture.h * k));
+  const m = matrix(doc.shape, source.width, source.height);
+
+  let ctx: Ctx;
+  if (k === 1 && (w !== full.crop.w || h !== full.crop.h)) {
+    const big = canvas(full.crop.w, full.crop.h);
+    big.setTransform(...m);
+    big.drawImage(source, 0, 0);
+    const small = resample(big.getImageData(0, 0, full.crop.w, full.crop.h).data, full.crop.w, full.crop.h, w, h);
+    ctx = canvas(w, h);
+    ctx.putImageData(new ImageData(small as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
+  } else {
+    ctx = canvas(w, h);
+    const sx = w / full.crop.w, sy = h / full.crop.h;
+    ctx.imageSmoothingEnabled = doc.shape.angle !== 0 || sx !== 1 || sy !== 1;
+    ctx.setTransform(m[0] * sx, m[1] * sy, m[2] * sx, m[3] * sy, m[4] * sx, m[5] * sy);
+    ctx.drawImage(source, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+  }
+
+  pixels(ctx, doc, w, h);
+  if (doc.transparency.fill) {
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.fillStyle = doc.transparency.fill;
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  if (doc.hide.length) {
+    const f = fullMatrix({ ...doc, frame: { ...doc.frame, padding: 0, border: 0 } }, source.width, source.height);
+    const s = [f[0] * k, f[1] * k, f[2] * k, f[3] * k, f[4] * k, f[5] * k] as Matrix;
+    for (const box of doc.hide) hide(ctx, box, s);
+  }
+  if (doc.frame.padding || doc.frame.border || doc.frame.radius) ctx = frame(ctx, doc, full.padding * k, full.border * k, full.radius * k);
+  for (const item of doc.text) text(ctx, item);
+  return ctx;
+}
+
+function pixels(ctx: Ctx, doc: Doc, w: number, h: number) {
+  const e = doc.effects, a = doc.adjust, t = doc.transparency, short = Math.min(w, h);
+  const idle = Object.values(a).every((v) => v === 0) && e.look === 'none' && !e.blur && !e.sharpen && !e.pixelate
+    && !e.noise && !e.vignette && !t.remove.on && t.opacity >= 100;
+  if (idle) return;
+  let d = ctx.getImageData(0, 0, w, h).data as Uint8ClampedArray;
+  fx.removeColor(d, w, h, t.remove);
+  fx.adjust(d, a);
+  if (e.blur) d = fx.blur(d, w, h, (e.blur / 100) * short * 0.05);
+  if (e.sharpen) d = fx.sharpen(d, w, h, Math.max(1, short / 1200), e.sharpen / 40);
+  if (e.pixelate) fx.pixelate(d, w, h, Math.max(2, (e.pixelate / 100) * short * 0.12));
+  if (e.noise) fx.noise(d, e.noise);
+  if (e.vignette) fx.vignette(d, w, h, e.vignette);
+  fx.look(d, w, h, e.look, e.level);
+  fx.opacity(d, t.opacity);
+  ctx.putImageData(new ImageData(d as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
+}
+
+function hide(ctx: Ctx, box: HideBox, m: Matrix) {
+  const points = corners(m, box), W = ctx.canvas.width, H = ctx.canvas.height;
+  const x0 = Math.max(0, Math.floor(Math.min(...points.map((p) => p.x)))), y0 = Math.max(0, Math.floor(Math.min(...points.map((p) => p.y))));
+  const x1 = Math.min(W, Math.ceil(Math.max(...points.map((p) => p.x)))), y1 = Math.min(H, Math.ceil(Math.max(...points.map((p) => p.y))));
+  const w = x1 - x0, h = y1 - y0;
+  if (w <= 0 || h <= 0) return;
+  ctx.save();
+  ctx.beginPath();
+  points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+  ctx.closePath();
+  if (box.style === 'solid') {
+    ctx.fillStyle = box.color;
+    ctx.fill();
+  } else {
+    // Computed from the covered area alone, so its size sets the strength and nothing sharp remains.
+    let d = ctx.getImageData(x0, y0, w, h).data as Uint8ClampedArray;
+    const block = Math.max(2, (box.strength / 100) * Math.min(w, h) * 0.5);
+    if (box.style === 'pixelate') fx.pixelate(d, w, h, block); else d = fx.blur(d, w, h, block);
+    const patch = canvas(w, h);
+    patch.putImageData(new ImageData(d as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
+    ctx.clip();
+    ctx.clearRect(x0, y0, w, h);
+    ctx.drawImage(patch.canvas, x0, y0);
+  }
+  ctx.restore();
+}
+
+function frame(inner: Ctx, doc: Doc, padding: number, border: number, radius: number): Ctx {
+  const p = Math.round(padding), b = Math.round(border), w = inner.canvas.width, h = inner.canvas.height;
+  const ctx = canvas(w + (p + b) * 2, h + (p + b) * 2);
+  if (p && doc.frame.paddingColor) {
+    ctx.fillStyle = doc.frame.paddingColor;
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  }
+  if (b) {
+    ctx.beginPath();
+    ctx.roundRect(p, p, w + b * 2, h + b * 2, radius);
+    ctx.fillStyle = doc.frame.borderColor;
+    ctx.fill();
+  }
+  if (radius) {
+    ctx.beginPath();
+    ctx.roundRect(p + b, p + b, w, h, Math.max(0, radius - b));
+    ctx.clip();
+  }
+  ctx.drawImage(inner.canvas, p + b, p + b);
+  if (!radius) return ctx;
+  const clean = canvas(ctx.canvas.width, ctx.canvas.height); // a context without the clip
+  clean.drawImage(ctx.canvas, 0, 0);
+  return clean;
+}
+
+export function textFont(t: TextItem, height: number) {
+  return `${t.bold ? '700 ' : ''}${Math.max(4, (t.size / 100) * height)}px ${t.font}`;
+}
+
+function text(ctx: Ctx, t: TextItem) {
+  if (!t.text.trim()) return;
+  const W = ctx.canvas.width, H = ctx.canvas.height, lines = t.text.split('\n');
+  ctx.save();
+  ctx.font = textFont(t, Math.min(W, H));
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.globalAlpha = t.opacity / 100;
+  ctx.fillStyle = t.color;
+  ctx.lineJoin = 'round';
+  const size = parseFloat(ctx.font.match(/([\d.]+)px/)![1]), line = size * 1.2;
+  const [r, g, b] = fx.hexToRgb(t.color);
+  ctx.strokeStyle = r * 0.3 + g * 0.6 + b * 0.1 > 128 ? '#000' : '#fff';
+  ctx.lineWidth = size * 0.14;
+  const draw = (x: number, y: number) => lines.forEach((s, i) => {
+    const at = y + (i - (lines.length - 1) / 2) * line;
+    if (t.outline) ctx.strokeText(s, x, at);
+    ctx.fillText(s, x, at);
+  });
+  if (t.repeat) {
+    const gapX = Math.max(...lines.map((s) => ctx.measureText(s).width)) + size * 2, gapY = lines.length * line + size * 1.6;
+    const reach = Math.hypot(W, H) / 2;
+    ctx.translate(W / 2, H / 2);
+    ctx.rotate((t.angle * Math.PI) / 180);
+    const nx = Math.ceil(reach / gapX), ny = Math.ceil(reach / gapY);
+    for (let j = -ny; j <= ny; j++) for (let i = -nx; i <= nx; i++) draw((i + (j % 2 ? 0.5 : 0)) * gapX, j * gapY);
+  } else {
+    ctx.translate(t.x * W, t.y * H);
+    ctx.rotate((t.angle * Math.PI) / 180);
+    draw(0, 0);
+  }
+  ctx.restore();
+}

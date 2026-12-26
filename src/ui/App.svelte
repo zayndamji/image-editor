@@ -1,0 +1,150 @@
+<script lang="ts">
+  import { fileSize, savedText } from '../lib/files';
+  import CropView from './CropView.svelte';
+  import Panel from './Panel.svelte';
+  import { editor } from './store.svelte';
+  import { inUse, resetTool, search, tools } from './tools';
+  import Viewer from './Viewer.svelte';
+
+  let query = $state(''), active = $state(0), ratio = $state<number | null>(null), over = $state(false), picker: HTMLInputElement, finder: HTMLInputElement;
+  const item = $derived(editor.selected), found = $derived(search(query)), tool = $derived(tools.find((t) => t.id === editor.tool)!);
+  const r = $derived(item?.result?.data);
+  const totals = $derived(editor.items.reduce((t, i) => ({ before: t.before + i.size, after: t.after + (i.result?.data.blob.size ?? 0) }), { before: 0, after: 0 }));
+  const mac = /Mac|iP(hone|ad)/.test(navigator.userAgent);
+
+  function pick(id: typeof editor.tool) { editor.tool = id; query = ''; }
+  function drop(e: DragEvent) { e.preventDefault(); over = false; if (e.dataTransfer?.files.length) void editor.open(e.dataTransfer.files); }
+  function paste(e: ClipboardEvent) { const files = [...(e.clipboardData?.files ?? [])]; if (files.length) { e.preventDefault(); void editor.open(files); } }
+  function keys(e: KeyboardEvent) {
+    const typing = (e.target as HTMLElement).matches('textarea, input:not([type=range]):not([type=checkbox]):not([type=radio])');
+    if (e.key === '/' && !typing) { e.preventDefault(); finder.focus(); return; }
+    if (!(mac ? e.metaKey : e.ctrlKey)) return;
+    const key = e.key.toLowerCase();
+    if (key === 'z' && !typing) { e.preventDefault(); if (e.shiftKey) editor.redo(); else editor.undo(); }
+    else if (key === 'y' && !typing) { e.preventDefault(); editor.redo(); }
+    else if (key === 's') { e.preventDefault(); editor.save(); }
+    else if (key === 'o') { e.preventDefault(); picker.click(); }
+  }
+</script>
+
+<svelte:window onkeydown={keys} onpaste={paste} ondragover={(e) => { e.preventDefault(); over = true; }}
+  ondragleave={(e) => { if (!e.relatedTarget) over = false; }} ondrop={drop} />
+<input bind:this={picker} type="file" accept="image/*,.heic,.heif,.avif,.svg" multiple hidden
+  onchange={(e) => { void editor.open([...e.currentTarget.files!]); e.currentTarget.value = ''; }}>
+
+<main class={{ over }}>
+  <nav aria-label="Tools">
+    <h1>Image editor</h1>
+    <input bind:this={finder} type="search" placeholder="Find a tool" aria-label="Find a tool" bind:value={query}
+      onkeydown={(e) => { if (e.key === 'Enter' && found[0]) pick(found[0].tool.id); if (e.key === 'Escape') query = ''; }}>
+    <div class="tools">
+      {#each found as { tool: t, word }, i (t.id)}
+        {#if !query && t.group !== found[i - 1]?.tool.group}<h2>{t.group}</h2>{/if}
+        <button aria-current={editor.tool === t.id} onclick={() => pick(t.id)}>
+          <span>{t.name}{#if word}<small>{word}</small>{/if}</span>
+          {#if item && inUse(t.id, item.doc)}<small>in use</small>{/if}
+        </button>
+      {:else}<p class="soft">No tool matches “{query}”.</p>{/each}
+    </div>
+  </nav>
+
+  <section class="work" aria-label="Image">
+    {#if item}
+      {#key item.id}
+        {#if editor.tool === 'crop' || editor.tool === 'rotate'}<CropView {item} {ratio} />{:else}<Viewer {item} bind:active />{/if}
+      {/key}
+    {:else}
+      <div class="empty">
+        <h2>Open an image to start</h2>
+        <p>Drop files anywhere, paste one, or choose them. You can open many at once.</p>
+        <p><button class="main" onclick={() => picker.click()}>Choose images</button></p>
+        <p class="soft">Everything happens in this browser. Your images are never uploaded.</p>
+      </div>
+    {/if}
+    {#if editor.message}<p class="message" role="alert">{editor.message} <button onclick={() => (editor.message = '')}>Close</button></p>{/if}
+    {#if editor.items.length || editor.opening}
+      <div class="files" aria-label="Open images">
+        {#each editor.items as i (i.id)}
+          <div class={['file', { selected: i === item }]}>
+            <button class="show" aria-pressed={i === item} onclick={() => (editor.selected = i)}>
+              <img src={i.thumb} alt=""><span><b>{i.name}</b>
+              <small>{#if i.error}Failed{:else if i.working}Working…{:else if i.result}{fileSize(i.result.data.blob.size)}, {savedText(i.size, i.result.data.blob.size)}{/if}</small></span>
+            </button>
+            <button class="close" aria-label="Close {i.name}" onclick={() => editor.remove(i)}>×</button>
+          </div>
+        {/each}
+        <button class="more" onclick={() => picker.click()}>{editor.opening ? 'Opening…' : 'Add images'}</button>
+      </div>
+    {/if}
+  </section>
+
+  <aside aria-label="Options">
+    <header><h2>{tool.name}</h2>
+      {#if item && inUse(editor.tool, item.doc)}<button onclick={() => editor.edit('reset', (d) => resetTool(editor.tool, d))}>Reset</button>{/if}
+    </header>
+    <div class="options">
+      {#if item}
+        {#key `${item.id}-${editor.tool}`}<Panel {item} bind:active bind:ratio />{/key}
+        {#if editor.items.length > 1 && editor.tool !== 'compress' && editor.tool !== 'details'}
+          <label class="every"><input type="checkbox" bind:checked={editor.everyImage}> Change all {editor.items.length} images</label>
+        {/if}
+      {:else}<p class="soft">Options appear here once an image is open.</p>{/if}
+    </div>
+    {#if item}
+      <footer>
+        {#if item.error}<p role="alert">{item.error}</p>
+        {:else if r}
+          <p class={['result', { working: item.working }]}><b>{fileSize(r.blob.size)}</b> {savedText(item.size, r.blob.size)}<br>
+            <span class="soft">{r.width} × {r.height} px{#if editor.settings.mode === 'size' && !r.kept}, {r.blob.type === 'image/png' ? `${r.value} colors` : `quality ${r.value}`}{/if}</span></p>
+          {#if r.kept}<p class="soft">The original was already smaller, so its pixels were kept.{#if !r.clean} Its location and camera details are still inside.{/if}</p>{/if}
+          {#if !r.fits}<p role="alert">This is as small as it gets at these dimensions. Allow a smaller image, or pick another format.</p>{/if}
+        {:else}<p class="soft">Working…</p>{/if}
+        <div class="row">
+          <button onclick={() => editor.undo()} disabled={!editor.past.length}>Undo</button>
+          <button onclick={() => editor.redo()} disabled={!editor.future.length}>Redo</button>
+          <button class="main" onclick={() => editor.save()} disabled={!item.result || item.working || !!item.error}>Save</button>
+        </div>
+        {#if editor.items.length > 1}
+          <button class="all" onclick={() => editor.saveAll()} disabled={!editor.ready}>Save all {editor.items.length} as a zip{#if editor.ready}, {fileSize(totals.after)}{/if}</button>
+        {/if}
+      </footer>
+    {/if}
+  </aside>
+</main>
+
+<style>
+  main { display: grid; grid-template-columns: 212px minmax(0, 1fr) 288px; height: 100dvh; }
+  main.over::after { content: 'Drop to open'; position: fixed; inset: 0; display: grid; place-items: center; font-size: 24px; background: var(--panel); opacity: 0.92; border: 3px solid var(--accent); }
+  nav, aside { background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  nav { border-right: 1px solid var(--line); } aside { border-left: 1px solid var(--line); }
+  h1 { font-size: 15px; margin: 14px 14px 10px; } nav input { margin: 0 14px 4px; }
+  .tools { overflow: auto; padding-bottom: 12px; }
+  .tools h2 { font-size: 12px; font-weight: 400; color: var(--soft); margin: 14px 14px 4px; }
+  .tools button { display: flex; justify-content: space-between; align-items: baseline; width: 100%; text-align: left; border: 0; background: none; padding: 6px 14px; border-left: 3px solid transparent; }
+  .tools button:hover { background: var(--hover); }
+  .tools button[aria-current='true'] { border-left-color: var(--accent); background: var(--hover); font-weight: 600; }
+  .tools small { color: var(--soft); font-weight: 400; } .tools span small { display: block; } .tools p { margin: 8px 14px; }
+  .work { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .empty { margin: auto; padding: 24px; width: min(100%, 440px); } .empty h2 { font-size: 26px; font-weight: 600; margin: 0 0 8px; letter-spacing: -0.01em; } .empty p { margin: 0 0 16px; }
+  .message { margin: 0; padding: 8px 12px; background: var(--panel); border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+  .files { display: flex; overflow-x: auto; background: var(--panel); border-top: 1px solid var(--line); flex: none; }
+  .file { display: flex; border-right: 1px solid var(--line); border-top: 3px solid transparent; flex: none; } .file.selected { border-top-color: var(--accent); }
+  .show { display: flex; gap: 10px; align-items: center; border: 0; background: none; text-align: left; padding: 6px 4px 8px 10px; }
+  .show img { width: 40px; height: 40px; object-fit: contain; background: var(--checks); } .show span { display: grid; width: 132px; }
+  .show b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .show small { color: var(--soft); white-space: nowrap; }
+  .close { border: 0; background: none; padding: 0 10px; color: var(--soft); font-size: 17px; } .close:hover { color: inherit; }
+  .more { border: 0; background: none; padding: 0 18px; white-space: nowrap; }
+  aside header { display: flex; justify-content: space-between; align-items: center; padding: 0 16px; min-height: 49px; border-bottom: 1px solid var(--line); } aside h2 { font-size: 15px; margin: 0; }
+  .options { padding: 16px; display: grid; gap: 16px; align-content: start; overflow: auto; flex: 1; } .options p { margin: 0; }
+  .every { border-top: 1px solid var(--line); padding-top: 14px; }
+  footer { border-top: 1px solid var(--line); padding: 12px 16px 16px; display: grid; gap: 10px; } footer p { margin: 0; }
+  .result b { font-size: 22px; font-weight: 600; margin-right: 6px; font-variant-numeric: tabular-nums; } .working { opacity: 0.45; }
+  .row { display: grid; grid-template-columns: auto auto 1fr; gap: 6px; }
+  @media (max-width: 800px) {
+    main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(220px, 1fr) minmax(0, 44dvh); }
+    nav { border: 0; border-bottom: 1px solid var(--line); } h1, .tools h2 { display: none; } nav input { margin: 8px 12px 0; }
+    .tools { display: flex; overflow-x: auto; padding: 0; } .tools button { width: auto; white-space: nowrap; border: 0; border-bottom: 3px solid transparent; padding: 10px 12px; gap: 6px; } .tools button[aria-current='true'] { border-bottom-color: var(--accent); }
+    aside { border: 0; border-top: 1px solid var(--line); } .show span { width: 110px; }
+    aside header { min-height: 40px; } .options { padding: 12px 16px; } footer { padding: 8px 16px 12px; gap: 6px; } .result b { font-size: 17px; } .result br { display: none; }
+  }
+</style>

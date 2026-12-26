@@ -16,3 +16,7 @@
 # Build output and dependencies
 node_modules/
 dist/
+
+# Test output
+test-results/
+playwright-report/

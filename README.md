@@ -1,9 +1,45 @@
 # Image editor
 
-An image editor and a set of image tools that run entirely in your browser. Your images stay on your device. The project is in its planning stage, so there is nothing to run yet.
+An image editor with every tool on one screen. It runs entirely in your browser and works on one image or many at once. Your images are never uploaded.
 
-## What it will do
+## What it does
 
-- Quick tools for one job each, such as compressing, cropping, resizing and converting.
-- A full editor with layers, masks, selections, adjustments and text.
-- Open as a website that works offline, or as one HTML file you double-click.
+- Compress to a quality or to a file size in KB. Convert between JPG, PNG, WebP and AVIF.
+- Crop, rotate, flip, straighten, resize, and add borders, space or rounded corners.
+- Adjust color, apply looks such as grayscale or sepia, blur, sharpen, pixelate.
+- Make a color transparent, hide private areas, add text or a watermark.
+- See dimensions and main colors, or copy an image as Base64.
+- Undo every edit. Originals are never changed.
+
+## How it works
+
+- There are two versions: a website that works offline after the first visit, and one HTML file you open by double-click.
+- Edits are stored as settings and applied when a file is made, by workers in your browser.
+- Encoding uses MozJPEG, OxiPNG, libwebp and libaom, built as WebAssembly.
+- Saved files leave out location and camera details.
+- The page's security policy tells the browser to refuse connections to other sites.
+
+## Run it
+
+```bash
+npm install
+npm run dev
+```
+
+| Command | What it does |
+| --- | --- |
+| `npm run build` | Makes `dist/site/` (upload to any static host) and `dist/image-editor.html` (double-click) |
+| `npm run preview` | Serves the built site on this computer |
+| `npm test` | Unit tests |
+| `npm run test:e2e` | Builds, then tests both versions in Chrome |
+| `npm run check` | Type check |
+
+## Repository layout
+
+| Path | What it is |
+| --- | --- |
+| `src/lib/` | The logic: geometry, pixels, palettes, file formats. No browser needed |
+| `src/engine/` | Rendering and encoding in workers |
+| `src/ui/` | The screen |
+| `build/` | Build steps for the two versions |
+| `tests/` | Unit and browser tests |
