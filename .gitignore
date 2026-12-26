@@ -1,0 +1,18 @@
+# Agent memory and instructions stay in this checkout
+/context
+/CLAUDE.md
+/AGENTS.md
+
+# Each person's Claude Code settings, and agent worktrees
+.claude/settings.local.json
+.claude/worktrees/
+
+# Research and planning documents stay in this checkout
+/docs/
+
+# macOS
+.DS_Store
+
+# Build output and dependencies
+node_modules/
+dist/
