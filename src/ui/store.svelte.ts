@@ -3,7 +3,7 @@ import { cancel, Cancelled, encode, readRare } from '../engine/pool';
 import { countFrames } from '../engine/source';
 import type { EncodeResult } from '../engine/protocol';
 import { upscaleImage, type Upscaled } from '../engine/upscale';
-import { defaultDoc, defaultSettings, isUntouched, type Doc, type Settings } from '../lib/doc';
+import { defaultDoc, defaultSettings, isUntouched, type Doc, type Mark, type Settings } from '../lib/doc';
 import { detectFormat, formatName, isVideo, outputName, sameFormat, uniqueNames, type Format, type Output, type VideoFormat } from '../lib/files';
 import { covers, noUpscale, tooLarge, wanted, type Wanted } from '../lib/upscale';
 import { onlySound } from '../engine/video-protocol';
@@ -167,6 +167,15 @@ class Editor {
   private rooms = { photo: new Room(), video: new Room() };
   settings = $state.raw<Settings>(savedSettings());
   pieces = $state.raw({ columns: 3, rows: 3 });
+  /** What a drag on the image does in the drawing tool. */
+  drawing = $state<Mark['kind'] | 'select'>('arrow');
+  /** The highlighter keeps its own color and thickness, since it suits neither of the others. */
+  private inks = $state.raw({ pen: { color: '#e5252a', size: 1, fill: false }, highlighter: { color: '#ffe84d', size: 5, fill: false } });
+  ink(kind: Mark['kind']) { return this.inks[kind === 'highlighter' ? kind : 'pen']; }
+  setInk(kind: Mark['kind'], change: Partial<Pick<Mark, 'color' | 'size' | 'fill'>>) { this.inks = { ...this.inks, [kind === 'highlighter' ? kind : 'pen']: { ...this.ink(kind), ...change } }; }
+  removeMark(id: number) { this.edit(`mark-${id}-remove`, (d) => ({ ...d, marks: d.marks.filter((m) => m.id !== id) })); }
+  /** The color setting waiting for a click on the image. */
+  picking = $state.raw<{ id: string; source: boolean; done: (color: string) => void } | null>(null);
   opening = $state(0);
 
   get kind() { return tabs.now === 'video' ? 'video' as const : 'photo' as const; }

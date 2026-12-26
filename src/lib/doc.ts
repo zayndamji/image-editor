@@ -19,6 +19,12 @@ export interface TextItem {
   id: number; text: string; x: number; y: number; size: number; color: string; opacity: number; angle: number;
   font: string; bold: boolean; outline: boolean; repeat: boolean;
 }
+/**
+ * Something drawn by hand. Points are in pixels of the original, so it stays where it was drawn when the crop
+ * changes. All but pen and highlighter have two: the ends, or opposite corners. `size` is a percentage of the
+ * original's shorter side.
+ */
+export interface Mark { id: number; kind: 'pen' | 'highlighter' | 'arrow' | 'line' | 'box' | 'oval'; points: [number, number][]; color: string; size: number; fill: boolean }
 /** Pixels of a picture placed on the image. Compared and written out by `id` alone, since the pixels never change. */
 export class Picture {
   constructor(readonly id: string, readonly width: number, readonly height: number, readonly data: Uint8ClampedArray<ArrayBuffer>) {}
@@ -33,7 +39,7 @@ export interface Frame { padding: number; paddingColor: string | null; border: n
 /** Everything done to one image. Never changed in place: each edit makes a new object. */
 export interface Doc {
   shape: Edits; upscale: Upscale; resize: Resize; adjust: Adjust; curves: Curves; effects: Effects; transparency: Transparency;
-  hide: HideBox[]; text: TextItem[]; stamps: Stamp[]; frame: Frame; animation: Animation;
+  hide: HideBox[]; marks: Mark[]; text: TextItem[]; stamps: Stamp[]; frame: Frame; animation: Animation;
   /** For videos only. */
   clip: Clip;
 }
@@ -59,6 +65,7 @@ export const defaultDoc: Doc = {
   effects: { look: 'none', level: 50, blur: 0, sharpen: 0, pixelate: 0, noise: 0, vignette: 0 },
   transparency: { remove: { on: false, color: '#ffffff', tolerance: 12, edgesOnly: true }, opacity: 100, fill: null },
   hide: [],
+  marks: [],
   text: [],
   stamps: [],
   animation: { frame: 0, speed: 100, reverse: false },

@@ -4,7 +4,9 @@
   import { effectiveCrop, fitRatio, flip, limitCrop, orientedSize, roundCrop, setAngle, turnLeft, turnRight, type Edits, type Resize } from '../lib/geometry';
   import { layout } from '../lib/layout';
   import { cropAll } from './crop';
+  import ColorField from './ColorField.svelte';
   import CurveEditor from './CurveEditor.svelte';
+  import Draw from './Draw.svelte';
   import Details from './Details.svelte';
   import Frames from './Frames.svelte';
   import Upscale from './Upscale.svelte';
@@ -202,7 +204,7 @@
     </div>
     <label class="field">If the shape differs<select value={fit} onchange={(e) => part('resize', { fit: e.currentTarget.value as Resize['fit'] })}><option value="cover">Cut off the edges</option><option value="contain">Add space around it</option><option value="stretch">Stretch it</option></select></label>
     {#if fit === 'contain'}
-      <label class="color">Space color<input type="color" value={doc.resize.fill ?? '#ffffff'} disabled={doc.resize.fill === null} oninput={(e) => part('resize', { fill: e.currentTarget.value })}></label>
+      <ColorField label="Space color" value={doc.resize.fill ?? '#ffffff'} disabled={doc.resize.fill === null} onchange={(color) => part('resize', { fill: color })} />
       {#if !item.video}<label class="check"><input type="checkbox" checked={doc.resize.fill === null} onchange={(e) => part('resize', { fill: e.currentTarget.checked ? null : '#ffffff' })}> Transparent space</label>{/if}
       {#if doc.resize.fill === null && to === 'jpeg'}<p class="soft">JPG has no transparency, so the space will be white.</p>{/if}
     {/if}
@@ -219,9 +221,9 @@
   <Slider label="Rounded corners" value={f.radius} min={0} max={50} unit="%" onchange={(radius) => setFrame({ radius })} />
   {#if f.radius > 0 && to === 'jpeg'}<p class="soft">JPG has no transparency, so the corners will be white. Choose PNG or WebP under Compress and convert.</p>{/if}
   <Slider label="Border" value={f.border} min={0} max={25} step={0.5} unit="%" onchange={(border) => setFrame({ border })} />
-  <label class="color">Border color<input type="color" value={f.borderColor} oninput={(e) => setFrame({ borderColor: e.currentTarget.value })}></label>
+  <ColorField label="Border color" value={f.borderColor} onchange={(color) => setFrame({ borderColor: color })} />
   <Slider label="Space around" value={f.padding} min={0} max={50} unit="%" onchange={(padding) => setFrame({ padding })} />
-  <label class="color">Space color<input type="color" value={f.paddingColor ?? '#ffffff'} disabled={f.paddingColor === null} oninput={(e) => setFrame({ paddingColor: e.currentTarget.value })}></label>
+  <ColorField label="Space color" value={f.paddingColor ?? '#ffffff'} disabled={f.paddingColor === null} onchange={(color) => setFrame({ paddingColor: color })} />
   <label class="check"><input type="checkbox" checked={f.paddingColor === null} onchange={(e) => setFrame({ paddingColor: e.currentTarget.checked ? null : '#ffffff' })}> Transparent space</label>
 
 {:else if editor.tool === 'adjust'}
@@ -248,13 +250,13 @@
 {:else if editor.tool === 'transparency'}
   <label class="check"><input type="checkbox" checked={t.remove.on} onchange={(e) => setClear({ remove: { ...t.remove, on: e.currentTarget.checked } })}> Make one color transparent</label>
   {#if t.remove.on}
-    <label class="color">Color to remove<input type="color" value={t.remove.color} oninput={(e) => setClear({ remove: { ...t.remove, color: e.currentTarget.value } })}></label>
+    <ColorField label="Color to remove" value={t.remove.color} source onchange={(color) => setClear({ remove: { ...t.remove, color } })} />
     <Slider label="Similar colors too" value={t.remove.tolerance} min={0} max={60} unit="%" onchange={(tolerance) => setClear({ remove: { ...t.remove, tolerance } })} />
     <label class="check"><input type="checkbox" checked={t.remove.edgesOnly} onchange={(e) => setClear({ remove: { ...t.remove, edgesOnly: e.currentTarget.checked } })}> Only areas that touch the edge</label>
   {/if}
   <Slider label="Opacity" value={t.opacity} min={0} max={100} unit="%" onchange={(opacity) => setClear({ opacity })} />
   <label class="check"><input type="checkbox" checked={t.fill !== null} onchange={(e) => setClear({ fill: e.currentTarget.checked ? '#ffffff' : null })}> Fill transparent areas</label>
-  {#if t.fill !== null}<label class="color">Fill color<input type="color" value={t.fill} oninput={(e) => setClear({ fill: e.currentTarget.value })}></label>{/if}
+  {#if t.fill !== null}<ColorField label="Fill color" value={t.fill} onchange={(color) => setClear({ fill: color })} />{/if}
   {#if to === 'jpeg'}<p class="soft">JPG has no transparency. Choose PNG or WebP under Compress and convert to keep it.</p>{/if}
 
 {:else if editor.tool === 'hide'}
@@ -264,13 +266,16 @@
       <select value={box.style} onchange={(e) => editBox({ style: e.currentTarget.value as HideBox['style'] })}><option value="solid">Solid color</option><option value="pixelate">Pixels</option><option value="blur">Blur</option></select>
     </label>
     {#if box.style === 'solid'}
-      <label class="color">Color<input type="color" value={box.color} oninput={(e) => editBox({ color: e.currentTarget.value })}></label>
+      <ColorField label="Color" value={box.color} onchange={(color) => editBox({ color })} />
     {:else}
       <Slider label="Strength" value={box.strength} min={10} max={100} onchange={(strength) => editBox({ strength })} />
       <p class="soft">Text and numbers can sometimes be worked out from pixels or blur. Use a solid color for anything private.</p>
     {/if}
     <button onclick={() => { const { id } = box!; editor.edit('hide-remove', (d) => ({ ...d, hide: d.hide.filter((h) => h.id !== id) })); }}>Remove this area</button>
   {/if}
+
+{:else if editor.tool === 'draw'}
+  <Draw {item} bind:active />
 
 {:else if editor.tool === 'text'}
   <div class="add"><button onclick={() => addText('plain')}>Add text</button><button onclick={() => addText('watermark')}>Add watermark</button><button onclick={() => addText('caption')}>Add meme caption</button></div>
@@ -280,7 +285,7 @@
     <Slider label="Size" value={label.size} min={1} max={50} step={0.5} unit="%" onchange={(size) => editText({ size })} />
     <Slider label="Opacity" value={label.opacity} min={5} max={100} unit="%" onchange={(opacity) => editText({ opacity })} />
     <Slider label="Angle" value={label.angle} min={-180} max={180} unit="°" onchange={(angle) => editText({ angle })} />
-    <label class="color">Color<input type="color" value={label.color} oninput={(e) => editText({ color: e.currentTarget.value })}></label>
+    <ColorField label="Color" value={label.color} onchange={(color) => editText({ color })} />
     <label class="check"><input type="checkbox" checked={label.bold} onchange={(e) => editText({ bold: e.currentTarget.checked })}> Bold</label>
     <label class="check"><input type="checkbox" checked={label.outline} onchange={(e) => editText({ outline: e.currentTarget.checked })}> Outline</label>
     <label class="check"><input type="checkbox" checked={label.repeat} onchange={(e) => editText({ repeat: e.currentTarget.checked })}> Repeat across the image</label>

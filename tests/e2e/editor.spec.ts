@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { detectFormat } from '../../src/lib/files';
 import { apply, compress, expect, look, open, picture, save, test, tool } from './helpers';
@@ -213,6 +214,74 @@ test('hides an area and it stays put after a crop', async ({ editor: page }) => 
   r = await look(page, (await save(page)).bytes, [0.5, 0.25]);
   expect(r.w).toBe(400);
   expect(r.at[0].slice(0, 3)).toEqual([0, 0, 0]);
+});
+
+const drag = async (page: Page, from: [number, number], to: [number, number]) => {
+  const b = (await page.locator('.image').boundingBox())!, at = ([u, v]: [number, number]) => [b.x + b.width * u, b.y + b.height * v] as const;
+  await page.mouse.move(...at(from));
+  await page.mouse.down();
+  await page.mouse.move(...at(to), { steps: 6 });
+  await page.mouse.up();
+};
+const blue = ([r, g, b]: number[]) => r < 40 && g < 40 && b > 215;
+
+test('draws an arrow that stays put after a crop, then a filled box', async ({ editor: page }) => {
+  await open(page, { name: 'photo.png', buffer: await picture(page, 800, 600, 'image/png') });
+  await tool(page, 'Draw and annotate');
+  await page.getByRole('button', { name: 'Arrow', exact: true }).click();
+  await page.getByLabel('Color', { exact: true }).fill('#0000ff');
+  await page.getByLabel('Thickness value').fill('3');
+  await page.getByLabel('Thickness value').blur();
+  await drag(page, [0.1, 0.5], [0.4, 0.5]);
+  await apply(page);
+  const first = await look(page, (await save(page)).bytes, [0.2, 0.5], [0.38, 0.5], [0.2, 0.6]);
+  expect([blue(first.at[0]), blue(first.at[1]), blue(first.at[2])]).toEqual([true, true, false]);
+  await page.getByRole('button', { name: 'Box', exact: true }).click();
+  await page.getByLabel('Fill it in').check();
+  await drag(page, [0.6, 0.6], [0.8, 0.8]);
+  await apply(page);
+  await tool(page, 'Crop');
+  await page.getByLabel('Width').fill('400'); // the left half
+  await page.getByLabel('From left').fill('0');
+  await page.getByLabel('From left').blur();
+  await apply(page);
+  const r = await look(page, (await save(page)).bytes, [0.4, 0.5]);
+  expect(r.w).toBe(400);
+  expect(blue(r.at[0])).toBe(true);
+});
+
+test('draws by hand, then moves and removes what was drawn', async ({ editor: page }) => {
+  await open(page, { name: 'photo.png', buffer: await picture(page, 800, 600, 'image/png') });
+  await tool(page, 'Draw and annotate');
+  await page.getByRole('button', { name: 'Pen', exact: true }).click();
+  await page.getByLabel('Color', { exact: true }).fill('#0000ff');
+  await page.getByLabel('Thickness value').fill('4');
+  await page.getByLabel('Thickness value').blur();
+  await drag(page, [0.1, 0.2], [0.4, 0.2]);
+  await drag(page, [0.1, 0.8], [0.4, 0.8]);
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await drag(page, [0.2, 0.2], [0.2, 0.4]);
+  await apply(page);
+  const moved = await look(page, (await save(page)).bytes, [0.2, 0.2], [0.2, 0.4], [0.2, 0.8]);
+  expect(moved.at.map(blue)).toEqual([false, true, true]);
+  await drag(page, [0.2, 0.8], [0.2, 0.8]);
+  await page.keyboard.press('Delete');
+  await apply(page);
+  expect((await look(page, (await save(page)).bytes, [0.2, 0.4], [0.2, 0.8])).at.map(blue)).toEqual([true, false]);
+});
+
+test('picks a color from the image', async ({ editor: page }) => {
+  await open(page, { name: 'photo.png', buffer: await picture(page, 800, 600, 'image/png') });
+  await tool(page, 'Transparency');
+  await page.getByLabel('Make one color transparent').check();
+  await page.getByRole('button', { name: 'Pick' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('Click the image')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Pick' }).click();
+  await drag(page, [0.25, 0.5], [0.25, 0.5]);
+  await expect(page.getByLabel('Color to remove')).toHaveValue('#dd0000');
+  await apply(page);
+  expect((await look(page, (await save(page)).bytes, [0.25, 0.5])).at[0][3]).toBe(0);
 });
 
 test('adds text', async ({ editor: page }) => {

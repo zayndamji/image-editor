@@ -1,8 +1,9 @@
-import type { Doc, HideBox, Stamp, TextItem } from '../lib/doc';
+import type { Doc, HideBox, Mark, Stamp, TextItem } from '../lib/doc';
 import * as fx from '../lib/effects';
 import { apply, matrix, type Matrix } from '../lib/geometry';
 import { corners, finalShape, fullMatrix, layout } from '../lib/layout';
 import { arrange, type JoinOptions } from '../lib/join';
+import { markPath } from '../lib/marks';
 import { resample } from '../lib/resample';
 import type { Still } from './protocol';
 
@@ -19,7 +20,7 @@ const scaled = (p: { x: number; y: number }, k: number): [number, number] => [p.
 
 /**
  * Applies every edit. The order is fixed: shape, upscale, resize, transparency, colour, effects, space for an exact
- * size, hidden areas, frame, pictures, text. With `maxSide`, everything is drawn smaller for a quick preview.
+ * size, hidden areas, frame, drawings, pictures, text. With `maxSide`, everything is drawn smaller for a quick preview.
  */
 export function render({ bitmap: source, place }: Pick<Still, 'bitmap' | 'place'>, doc: Doc, maxSide = Infinity): Ctx {
   // Edits are in the original's pixels. An upscaled source has `grow` of its own for each of those.
@@ -66,6 +67,10 @@ export function render({ bitmap: source, place }: Pick<Still, 'bitmap' | 'place'
     for (const box of doc.hide) hide(ctx, box, s);
   }
   if (doc.frame.padding || doc.frame.border || doc.frame.radius) ctx = frame(ctx, doc, full.padding * k, full.border * k, full.radius * k);
+  if (doc.marks.length) {
+    const m = fullMatrix(doc, W, H).map((v) => v * k) as Matrix;
+    for (const mark of doc.marks) draw(ctx, mark, m, W, H);
+  }
   for (const s of doc.stamps) stamp(ctx, s);
   for (const item of doc.text) text(ctx, item);
   return ctx;
@@ -89,6 +94,19 @@ function pixels(ctx: Ctx, doc: Doc, w: number, h: number) {
   fx.look(d, w, h, e.look, e.level);
   fx.opacity(d, t.opacity);
   ctx.putImageData(new ImageData(d as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
+}
+
+function draw(ctx: Ctx, mark: Mark, m: Matrix, W: number, H: number) {
+  const { line, solid, width } = markPath(mark, m, W, H);
+  ctx.save();
+  if (mark.kind === 'highlighter') ctx.globalCompositeOperation = 'multiply'; // text under it stays readable
+  ctx.strokeStyle = ctx.fillStyle = mark.color;
+  ctx.lineWidth = width;
+  ctx.lineJoin = mark.kind === 'box' ? 'miter' : 'round';
+  ctx.lineCap = 'round';
+  if (line) ctx.stroke(new Path2D(line));
+  if (solid) ctx.fill(new Path2D(solid));
+  ctx.restore();
 }
 
 function hide(ctx: Ctx, box: HideBox, m: Matrix) {

@@ -1,10 +1,12 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { preview } from '../engine/pool';
-  import type { HideBox, Stamp, TextItem } from '../lib/doc';
+  import { still } from '../engine/source';
+  import type { HideBox, Mark, Stamp, TextItem } from '../lib/doc';
   import { fileSize, formatName } from '../lib/files';
   import { apply, invert, type Matrix } from '../lib/geometry';
   import { corners, fullMatrix, layout } from '../lib/layout';
+  import { hasCorners, markPath, moveMark, setCorner } from '../lib/marks';
   import { player } from './player.svelte';
   import { editor, type Item } from './store.svelte';
   import VideoPicture from './VideoPicture.svelte';
@@ -34,6 +36,7 @@
         if (!canvas) return b.close();
         canvas.width = b.width; canvas.height = b.height;
         canvas.getContext('bitmaprenderer')!.transferFromImageBitmap(b);
+        if (!finish) sketch = null; // now part of the picture
       },
       fail: (m) => { error = m; },
     });
@@ -60,6 +63,7 @@
   let drag: ((x: number, y: number) => void) | null = null;
   function begin(e: PointerEvent, move: (x: number, y: number) => void) {
     if (e.button) return;
+    if (fingers.size) { finish = null; sketch = null; } // a second finger means zooming, not drawing
     e.stopPropagation();
     stage.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -77,7 +81,16 @@
     } else drag?.(e.clientX, e.clientY);
     fingers.set(e.pointerId, now);
   }
-  const ended = (e: PointerEvent) => { fingers.delete(e.pointerId); if (!fingers.size) drag = null; };
+  /** Runs when the last finger lifts. */
+  let finish: (() => void) | null = null;
+  const ended = (e: PointerEvent) => {
+    fingers.delete(e.pointerId);
+    if (fingers.size) return;
+    drag = null;
+    const done = finish;
+    finish = null;
+    done?.();
+  };
   const onImage = (x: number, y: number) => {
     const r = stage.getBoundingClientRect();
     return { x: (x - r.left - box.x) / scale, y: (y - r.top - box.y) / scale };
@@ -88,7 +101,66 @@
     const from = { x: e.clientX, y: e.clientY }, start = pan;
     begin(e, (x, y) => { pan = { x: start.x + x - from.x, y: start.y + y - from.y }; });
   }
+  /** What is being drawn. It shows at once, and joins the edits when the finger lifts. */
+  let sketch = $state.raw<Mark | null>(null);
+  function startMark(e: PointerEvent, kind: Mark['kind']) {
+    if (fingers.size) return begin(e, () => {});
+    const a = onSource(e.clientX, e.clientY), round = (v: number) => Math.round(v * 10) / 10, start: [number, number] = [round(a.x), round(a.y)], free = kind === 'pen' || kind === 'highlighter';
+    const mark: Mark = { id: Date.now(), kind, ...editor.ink(kind), points: [start] };
+    let last = { x: e.clientX, y: e.clientY };
+    begin(e, (x, y) => {
+      if (Math.hypot(x - last.x, y - last.y) < (free ? 2 : 0)) return;
+      last = { x, y };
+      const p = onSource(x, y), next: [number, number] = [round(p.x), round(p.y)];
+      sketch = { ...mark, points: free ? [...(sketch?.points ?? [start]), next] : [start, next] };
+    });
+    if (free) sketch = mark;
+    finish = () => {
+      const made = sketch;
+      if (!made) return;
+      active = made.id;
+      editor.edit(`mark-${made.id}`, (d) => ({ ...d, marks: [...d.marks, made] }));
+    };
+  }
+  const editMark = (id: number, change: (m: Mark) => Mark) => editor.edit(`mark-${id}`, (d) => ({ ...d, marks: d.marks.map((m) => (m.id === id ? change(m) : m)) }));
+  function dragMark(e: PointerEvent, mark: Mark, corner: number | null) {
+    active = mark.id;
+    const a = onSource(e.clientX, e.clientY), from = { x: e.clientX, y: e.clientY };
+    let moved = false;
+    begin(e, (x, y) => {
+      if (!moved && Math.hypot(x - from.x, y - from.y) < 3) return; // a click only selects
+      moved = true;
+      const p = onSource(x, y);
+      editMark(mark.id, () => (corner === null ? moveMark(mark, p.x - a.x, p.y - a.y) : setCorner(mark, corner, p.x, p.y)));
+    });
+  }
+  function keys(e: KeyboardEvent) {
+    if (e.key === 'Escape' && editor.picking) { editor.picking = null; return; }
+    if ((e.key !== 'Delete' && e.key !== 'Backspace') || editor.tool !== 'draw' || editor.drawing !== 'select' || (e.target as HTMLElement).matches('input, textarea, select')) return;
+    if (doc.marks.some((m) => m.id === active)) { e.preventDefault(); editor.removeMark(active); }
+  }
+
+  /** Reads the color under the pointer, averaged over 3 by 3 pixels so grain doesn't matter. */
+  async function pickColor(e: PointerEvent) {
+    const wait = editor.picking!, p = wait.source ? onSource(e.clientX, e.clientY) : onImage(e.clientX, e.clientY);
+    begin(e, () => {});
+    const from = wait.source ? (await still(item, doc.animation.frame)).bitmap : canvas!;
+    const x = Math.floor(wait.source ? p.x : (p.x / size.w) * from.width), y = Math.floor(wait.source ? p.y : (p.y / size.h) * from.height);
+    const c = new OffscreenCanvas(3, 3).getContext('2d')!;
+    c.drawImage(from, 1 - x, 1 - y);
+    if (from instanceof ImageBitmap) from.close();
+    const { data } = c.getImageData(0, 0, 3, 3), sum = [0, 0, 0];
+    let weight = 0;
+    for (let i = 0; i < data.length; i += 4) { weight += data[i + 3]; for (let k = 0; k < 3; k++) sum[k] += data[i + k] * data[i + 3]; }
+    if (!weight || editor.picking !== wait) return; // outside the image, or on a clear part
+    wait.done(`#${sum.map((v) => Math.round(v / weight).toString(16).padStart(2, '0')).join('')}`);
+    editor.picking = null;
+  }
+  /** Comes before everything on the image that can be dragged. */
+  function pickFirst(e: PointerEvent) { if (editor.picking && !e.button) { e.stopPropagation(); void pickColor(e); } }
+
   function press(e: PointerEvent) {
+    if (editor.tool === 'draw' && editor.drawing !== 'select') return startMark(e, editor.drawing);
     if (editor.tool !== 'hide') return startPan(e);
     const a = onSource(e.clientX, e.clientY), id = Date.now(), last = doc.hide.at(-1);
     const look = last ? { style: last.style, color: last.color, strength: last.strength } : { style: 'solid' as const, color: '#000000', strength: 50 };
@@ -134,8 +206,9 @@
   }
 </script>
 
+<svelte:window onkeydown={keys} />
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class={['stage', { draw: editor.tool === 'hide' }]} bind:this={stage} bind:clientWidth={width} bind:clientHeight={height}
+<div class={['stage', { draw: editor.tool === 'hide' || !!editor.picking || (editor.tool === 'draw' && editor.drawing !== 'select') }]} onpointerdowncapture={pickFirst} bind:this={stage} bind:clientWidth={width} bind:clientHeight={height}
   {@attach onwheel} onpointerdown={press} onpointermove={moved} onpointerup={ended} onpointercancel={ended}>
   <div class={['image', { pixels: scale * devicePixelRatio >= 3 }]} style:left="{box.x}px" style:top="{box.y}px" style:width="{box.w}px" style:height="{box.h}px">
     {#if item.video}<div class="moving" style:background={doc.resize.fill ?? '#000'}><div class="moving" style:clip-path={clip}><VideoPicture {item} m={toImage.map((v) => v * scale) as Matrix} /></div></div>
@@ -153,6 +226,23 @@
             {#each corners(toImage, b) as p, i}<circle cx={p.x} cy={p.y} r={7 / scale} onpointerdown={(e) => sizeBox(e, b, i)} />{/each}
           {/if}
         {/each}
+      </svg>
+    {:else if editor.tool === 'draw'}
+      <svg viewBox="0 0 {size.w} {size.h}">
+        {#if sketch}
+          {const p = $derived(markPath(sketch, toImage, item.w, item.h))}
+          <g class={sketch.kind}><path d={p.line} fill="none" stroke={sketch.color} stroke-width={p.width} stroke-linecap="round" stroke-linejoin={sketch.kind === 'box' ? 'miter' : 'round'} /><path d={p.solid} fill={sketch.color} /></g>
+        {/if}
+        {#if editor.drawing === 'select'}
+          {#each doc.marks as mark (mark.id)}
+            {const p = $derived(markPath(mark, toImage, item.w, item.h))}
+            <path class={['hit', { active: active === mark.id }]} d={p.line + p.solid} stroke-width={Math.max(p.width, 16 / scale)} fill={p.solid ? 'transparent' : 'none'} onpointerdown={(e) => dragMark(e, mark, null)} />
+            {#if active === mark.id}
+              <path class="chosen" d={p.line + p.solid} />
+              {#if hasCorners(mark)}{#each mark.points as [x, y], i}{const c = $derived(apply(toImage, x, y))}<circle cx={c.x} cy={c.y} r={7 / scale} onpointerdown={(e) => dragMark(e, mark, i)} />{/each}{/if}
+            {/if}
+          {/each}
+        {/if}
       </svg>
     {:else if editor.tool === 'split'}
       {#each { length: editor.pieces.columns - 1 } as _, i}<i class="cut" style:left="{((i + 1) / editor.pieces.columns) * 100}%"></i>{/each}
@@ -210,7 +300,9 @@
   .left { left: 0; } .right { right: 0; }
   polygon { fill: transparent; stroke: #fff; stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-dasharray: 4 3; cursor: move; filter: drop-shadow(0 0 1px #000); }
   polygon.active { stroke: var(--accent); stroke-dasharray: none; stroke-width: 2; }
-  circle { fill: #fff; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: nwse-resize; }
+  circle { pointer-events: all; fill: #fff; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: nwse-resize; }
+  .highlighter { mix-blend-mode: multiply; }
+  .hit { stroke: transparent; stroke-linecap: round; cursor: move; } .chosen { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; pointer-events: none; }
   .cut { position: absolute; top: 0; bottom: 0; width: 1px; background: #fff; box-shadow: 0 0 0 1px #0007; pointer-events: none; }
   .cut.across { top: auto; bottom: auto; left: 0; right: 0; width: auto; height: 1px; }
   .text { position: absolute; white-space: pre; text-align: center; line-height: 1.2; color: transparent; outline: 1px dashed #fff; box-shadow: 0 0 0 1px #0008; cursor: move; min-width: 1em; }

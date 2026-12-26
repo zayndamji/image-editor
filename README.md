@@ -13,7 +13,8 @@ An editor for photos, videos, sound and text on one page, with a tab for each. I
 - Enlarge a photo 2 or 4 times with the AI upscaler, which adds believable detail.
 - Join images into a row, column, grid or animated GIF. Split one into pieces.
 - Adjust color, highlights and shadows, bend tone curves, apply looks such as grayscale or sepia, blur, sharpen, pixelate.
-- Make a color transparent, hide private areas, add text, a logo or a watermark.
+- Draw arrows, lines, boxes, ovals, highlights and freehand lines.
+- Make a color transparent, hide private areas, add text, a logo or a watermark. Pick any color from the image.
 - Edit an animated GIF and keep it moving, change its speed, or save its frames.
 - See dimensions and main colors, or copy an image as Base64.
 - Open MP3, M4A, AAC, WAV, FLAC, Ogg and Opus sounds. Trim, cut out or silence a part, change volume or speed, fade, reverse, and save as Opus, MP3, M4A or WAV.
