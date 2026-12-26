@@ -200,3 +200,13 @@ test('works offline after one visit', async ({ page, app, context }) => {
   await done(page);
   expect(detectFormat((await save(page)).bytes)).toBe('avif');
 });
+
+test('fits a phone: no sideways scrolling, and tool names do not overlap', async ({ editor: page }) => {
+  await page.setViewportSize({ width: 375, height: 750 });
+  await open(page, { name: 'photo.jpg', buffer: await picture(page, 400, 300) });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  const cut = await page.locator('nav .tools button').evaluateAll((all) => all.filter((b) => b.scrollWidth > b.clientWidth + 1).length);
+  expect(cut).toBe(0);
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeInViewport();
+  expect((await page.locator('.stage').boundingBox())!.height).toBeGreaterThan(150);
+});

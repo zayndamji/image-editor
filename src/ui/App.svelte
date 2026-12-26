@@ -127,7 +127,7 @@
   .work { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .empty { margin: auto; padding: 24px; width: min(100%, 440px); } .empty h2 { font-size: 26px; font-weight: 600; margin: 0 0 8px; letter-spacing: -0.01em; } .empty p { margin: 0 0 16px; }
   .message { margin: 0; padding: 8px 12px; background: var(--panel); border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 12px; align-items: center; }
-  .files { display: flex; overflow-x: auto; background: var(--panel); border-top: 1px solid var(--line); flex: none; }
+  .files { display: flex; overflow-x: auto; scrollbar-width: thin; background: var(--panel); border-top: 1px solid var(--line); flex: none; }
   .file { display: flex; border-right: 1px solid var(--line); border-top: 3px solid transparent; flex: none; } .file.selected { border-top-color: var(--accent); }
   .show { display: flex; gap: 10px; align-items: center; border: 0; background: none; text-align: left; padding: 6px 4px 8px 10px; }
   .show img { width: 40px; height: 40px; object-fit: contain; background: var(--checks); } .show span { display: grid; width: 132px; }
@@ -143,8 +143,8 @@
   @media (max-width: 800px) {
     main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(220px, 1fr) minmax(0, 44dvh); }
     nav { border: 0; border-bottom: 1px solid var(--line); } h1, .tools h2 { display: none; } nav input { margin: 8px 12px 0; }
-    .tools { display: flex; overflow-x: auto; padding: 0; } .tools button { width: auto; white-space: nowrap; border: 0; border-bottom: 3px solid transparent; padding: 10px 12px; gap: 6px; } .tools button[aria-current='true'] { border-bottom-color: var(--accent); }
+    .tools { display: flex; overflow-x: auto; padding: 0; scrollbar-width: none; } .tools button { flex: none; width: auto; white-space: nowrap; border: 0; border-bottom: 3px solid transparent; padding: 10px 12px; gap: 6px; } .tools button[aria-current='true'] { border-bottom-color: var(--accent); }
     aside { border: 0; border-top: 1px solid var(--line); } .show span { width: 110px; }
-    aside header { min-height: 40px; } .options { padding: 12px 16px; } footer { padding: 8px 16px 12px; gap: 6px; } .result b { font-size: 17px; } .result br { display: none; }
+    aside header { min-height: 40px; } .options { padding: 12px 16px; } footer { padding: 8px 16px 12px; gap: 6px; grid-template-columns: minmax(0, 1fr); } .all { padding: 4px; } .result b { font-size: 17px; } .result br { display: none; }
   }
 </style>

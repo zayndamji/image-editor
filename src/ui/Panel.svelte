@@ -91,7 +91,8 @@
       <Slider label="Quality" value={s.quality} min={1} max={100} onchange={(quality) => editor.set({ quality })} />
     {/if}
   {/if}
-  <p class="soft">These settings apply to every open image. Location and camera details are removed.{#if to === 'jpeg'} JPG has no transparency, so clear areas turn white.{/if}</p>
+  <p class="soft">These settings apply to every open image. Location and camera details are removed.</p>
+  {#if to === 'jpeg' && item.format !== 'jpeg'}<p class="soft">JPG has no transparency, so clear areas turn white.</p>{/if}
 
 {:else if editor.tool === 'details'}
   <Details {item} />
