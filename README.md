@@ -1,6 +1,6 @@
 # Media editor
 
-An editor for photos, videos, sound, text and PDF on one page, with a tab for each. It runs entirely in your browser. Your files are never uploaded.
+An editor for photos, videos, sound, text and PDF on one page, with a tab for each. It runs entirely in your browser. Your files are never uploaded. Small example files are included, so you can try it at once.
 
 ## What it does
 
@@ -40,7 +40,8 @@ An editor for photos, videos, sound, text and PDF on one page, with a tab for ea
 - Make a PDF from pictures, or save its pages as pictures. Join, split and arrange pages, compress, sign, number, add a watermark, remove private parts for good, fill in forms, copy text, compare two versions, and add or remove a password.
 - Copy a picture or share it, choose light or dark, and use the keyboard for everything (press ? for the keys). Installed, it opens files from the system's Open with menu and takes what phones share.
 - Save a set of edits as a recipe and use it on many files. Name files by a pattern, or type a name before saving.
-- Try an edit in the preview, then apply it. Photos and videos can be edited many at once. Undo every edit. Originals are never changed.
+- See an edit at once and undo it at any time. Each file keeps its own edits, format and quality, and one button does the same to all open files. Originals are never changed.
+- Set the options before you open a file, or find a tool by its icon or by searching.
 
 ## How it works
 
