@@ -29,7 +29,7 @@ test('stops converting a long sound', async ({ editor: page }) => {
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: /^Stop/ }).click();
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
-  await expect(page.getByRole('status')).toHaveCount(0);
+  await expect(page.locator('#options').getByRole('status')).toHaveCount(0);
 });
 
 test('leaves room for a too long sound on a phone', async ({ editor: page }) => {

@@ -454,6 +454,7 @@ test('saves what is being tried, with the key too', async ({ editor: page }) => 
 test('asks before closing a sound with changes that are not saved', async ({ editor: page }) => {
   await openTwo(page);
   const asked: string[] = [];
+  page.removeAllListeners('dialog');
   page.on('dialog', (d) => { asked.push(d.message()); void d.dismiss(); });
   await tool(page, 'Volume');
   await field(page, 'Change volume value', '-6');

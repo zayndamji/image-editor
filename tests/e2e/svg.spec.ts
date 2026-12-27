@@ -35,7 +35,7 @@ test('cleans, recolors and resizes an SVG, and saves it as SVG', async ({ editor
   await open(page, { name: 'art.svg', buffer: art });
   await tool(page, 'Edit SVG');
   await expect(page.getByRole('img', { name: 'The SVG as it will be saved' })).toBeVisible();
-  await expect(page.getByRole('status')).toContainText('Removed');
+  await expect(page.locator('#options').getByRole('status')).toContainText('Removed');
   await page.getByLabel('Change #ff0000').fill('#00ff00');
   await page.getByLabel('Width').fill('400');
   await page.getByLabel('Width').blur();

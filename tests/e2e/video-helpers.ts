@@ -4,7 +4,7 @@ import { expect, open } from './helpers';
 
 // phone.mov is upright at 240 x 320 only after its turn is applied, 4 seconds long, with sound and a location. Its left side is red.
 export const fixture = async (name: string) => ({ name, buffer: await readFile(new URL(`../fixtures/${name}`, import.meta.url)) });
-export const openVideo = async (page: Page, name: string) => { await open(page, await fixture(name)); await expect(page.getByRole('slider', { name: 'Position' })).toBeVisible(); };
+export const openVideo = async (page: Page, name: string) => { await open(page, await fixture(name)); await expect(page.getByRole('slider', { name: 'Position' })).toBeVisible({ timeout: 20_000 }); }; // older ones are converted first
 
 /** Plays a saved video in the page: its size, length, sound and colour at points of the frame at `time`. */
 export async function watch(page: Page, bytes: Buffer, time = 0.5, ...points: [number, number][]) {

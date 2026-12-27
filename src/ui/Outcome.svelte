@@ -37,7 +37,7 @@
   {#if item.upscaling}<div class="busy soft">Upscaling… {Math.round(item.progress * 100)}%<progress value={item.progress} aria-label="Progress"></progress><button onclick={() => editor.stopUpscale(item)}>Stop</button></div>
   {:else if item.working}<div class="busy soft">Working…{#if item.video} {Math.round(item.progress * 100)}%{left === null ? '' : `, ${timeLeftText(left)}`}<progress value={item.progress} aria-label="Progress"></progress>{/if}{#if waiting.length < 2 && !(item.video && editor.tool === 'compress')}<button onclick={() => editor.stop(item)}>Stop</button>{/if}</div>
   {:else if made && r}
-    <p class="result" role="status"><b>{fileSize(r.blob.size)}</b> {item.size && !enlarged ? `${savedText(item.size, r.blob.size)} ` : ''}
+    <p class="result"><b>{fileSize(r.blob.size)}</b> {item.size && !enlarged ? `${savedText(item.size, r.blob.size)} ` : ''}
       <span class="soft">{#if item.size}{`was ${fileSize(item.size)} ${formatName[item.format]}, now `}{/if}{formatName[made.to]}, {r.width} × {r.height} px{#if r.frames}, {r.frames} frames{/if}{#if item.video}{#if r.value}, {rateText(r.value)}{/if}{:else if made.output?.mode === 'size' && !r.kept}, {['png', 'gif'].includes(made.to) ? `${r.value} colors` : `quality ${r.value}`}{/if}</span></p>
   {:else}
     <p class="result"><b>{fileSize(item.size)}</b> {'original '}<span class="soft">{formatName[item.format]}, {out.w} × {out.h} px{#if item.edited}, edited{/if}</span></p>

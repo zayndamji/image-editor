@@ -1,7 +1,7 @@
 <script lang="ts">
   import { releaseEffects } from '../engine/effects-gl';
   import { releasePreview } from '../engine/pool';
-  import { detectFormat, imageFromText } from '../lib/files';
+  import { detectFormat, fileSize, imageFromText } from '../lib/files';
   import AudioTab from './AudioTab.svelte';
   import { draft } from './draft.svelte';
   import { goTo as go } from './go-to';
@@ -46,7 +46,18 @@
     go(names[next % names.length]);
     document.getElementById(`tab-${tabs.now}`)!.focus();
   }
-  function drop(e: DragEvent) { e.preventDefault(); over = false; if (e.dataTransfer?.files.length) void openFiles(e.dataTransfer.files); }
+  function drop(e: DragEvent) {
+    e.preventDefault();
+    over = false;
+    const files = [...e.dataTransfer?.files ?? []];
+    if (files.length === 1 && files[0].type.startsWith('image/') && editor.dropped) editor.dropped(files[0]);
+    else if (files.length) void openFiles(files);
+  }
+  /** Said by screen readers. The region is always there, since one that appears with its words in it is often missed. */
+  const said = $derived.by(() => {
+    const i = tabs.now === 'photo' || tabs.now === 'video' ? editor.selected : tabs.now === 'audio' ? sounds.chosen : null, made = i?.working ? null : i?.current;
+    return tabs.opening ? 'Opening' : i?.working ? 'Working' : made ? `Done, ${fileSize('data' in made ? made.data.blob.size : made.blob.size)}` : '';
+  });
   function paste(e: ClipboardEvent) {
     if (tabs.now === 'audio' && sounds.pastes(e.clipboardData)) return; // the Audio tab takes it
     const files = [...(e.clipboardData?.files ?? [])];
@@ -102,6 +113,7 @@
   onchange={(e) => { void openFiles([...e.currentTarget.files!]); e.currentTarget.value = ''; }}>
 
 <div class={['app', { over }]}>
+  <p class="unseen" role="status">{said}</p>
   <header>
     <h1>Media editor</h1>
     <div class="tabs" role="tablist" aria-label="Kind of media" tabindex="-1" onkeydown={tabKeys}>

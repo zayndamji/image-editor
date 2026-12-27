@@ -182,7 +182,7 @@
 {#snippet about()}
   <p class="name">{sound.name}</p>
   {#if sound.working}<div class="busy soft">Working… {Math.round(sound.progress * 100)}%<progress value={sound.progress} aria-label="Progress"></progress></div>
-  {:else if made}<p class="result" role="status"><b>{fileSize(made.blob.size)}</b> {sound.built ? '' : `${savedText(sound.size, made.blob.size)} `}<span class="soft">{made.name}</span></p>
+  {:else if made}<p class="result"><b>{fileSize(made.blob.size)}</b> {sound.built ? '' : `${savedText(sound.size, made.blob.size)} `}<span class="soft">{made.name}</span></p>
   {:else}<p class="result"><b>{timeText(sound.seconds)}</b> {sound.edited ? 'edited ' : sound.built ? 'new ' : 'original '}<span class="soft">{formatName[sound.format]}{sound.built ? '' : `, ${fileSize(sound.size)}`}</span></p>{/if}
 {/snippet}
 {#snippet actions()}

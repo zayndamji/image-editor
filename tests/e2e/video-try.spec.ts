@@ -48,5 +48,5 @@ test('the main button stays in view, and says what came out', async ({ editor: p
   const press = page.getByRole('button', { name: 'Compress', exact: true });
   await expect(press).toBeInViewport({ ratio: 1 });
   await press.click();
-  await expect(page.getByRole('status').filter({ hasText: 'was 359 KB MOV, now' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('.document').getByText('was 359 KB MOV, now')).toBeVisible({ timeout: 20_000 });
 });

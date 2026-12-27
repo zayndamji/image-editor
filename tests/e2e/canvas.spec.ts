@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { apply, expect, open, picture, test, tool } from './helpers';
+import { apply, compress, expect, open, picture, test, tool } from './helpers';
 import { openVideo } from './video-helpers';
 
 const box = async (page: Page) => (await page.getByLabel(/^Preview of/).boundingBox())!;
@@ -256,4 +256,25 @@ test('works by touch: holds for the original, splits the view and resizes a text
   await touch('touchEnd');
   await expect.poll(async () => (await middle(page))[0] - before).toBeGreaterThan(20);
   await context.close();
+});
+
+test('a picture dropped while Picture on top is open lands on the image, and otherwise opens', async ({ editor: page }) => {
+  await open(page, { name: 'one.png', buffer: await picture(page, 300, 200, 'image/png') });
+  const bytes = [...await picture(page, 40, 40, 'image/png')];
+  const drop = () => page.evaluate((bytes) => { const d = new DataTransfer(); d.items.add(new File([new Uint8Array(bytes)], 'logo.png', { type: 'image/png' })); window.dispatchEvent(new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true })); }, bytes);
+  await tool(page, 'Picture on top');
+  await drop();
+  await expect(page.getByRole('button', { name: 'Picture logo.png' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Photos 1' })).toBeVisible();
+  await tool(page, 'Crop');
+  await drop();
+  await expect(page.getByRole('tab', { name: 'Photos 2' })).toBeVisible();
+});
+
+test('Cmd or Ctrl with S saves in the format on screen, also after compressing in another', async ({ editor: page }) => {
+  await open(page, { name: 'one.png', buffer: await picture(page, 300, 200, 'image/png') });
+  await compress(page, 'webp');
+  await page.getByLabel('Format').selectOption('jpeg');
+  const [d] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('ControlOrMeta+s')]);
+  expect(d.suggestedFilename()).toBe('one.jpg');
 });

@@ -224,6 +224,8 @@ class Editor {
   showResult = $state(false);
   /** The shape the next covered area is drawn in. */
   hiding = $state<NonNullable<HideBox['shape']>>('rect');
+  /** Takes a picture dropped on the page, while the tool that puts pictures on top is open. */
+  dropped: ((file: File) => void) | null = null;
   /** What a drag on the image does in the drawing tool. */
   drawing = $state<Mark['kind'] | 'select'>('arrow');
   /** The highlighter keeps its own color and thickness, since it suits neither of the others. */

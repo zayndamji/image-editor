@@ -10,7 +10,7 @@ test('saves many frames in a zip, with the edits', async ({ editor: page }) => {
   await page.getByRole('button', { name: '1:1' }).click();
   await apply(page);
   await tool(page, 'Save frames');
-  await page.getByLabel('Picture format').selectOption('jpeg');
+  await page.getByLabel('Image format').selectOption('jpeg');
   await page.getByLabel('Seconds between frames').fill('0.5');
   await page.getByLabel('Seconds between frames').blur();
   const zip = await save(page, 'Save 8 frames as a zip'), files = unzipSync(new Uint8Array(zip.bytes)), names = Object.keys(files);
@@ -41,7 +41,7 @@ test('makes a contact sheet', async ({ editor: page }) => {
 test('saves one frame as JPG', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
   await tool(page, 'Save frames');
-  await page.getByLabel('Picture format').selectOption('jpeg');
+  await page.getByLabel('Image format').selectOption('jpeg');
   const out = await save(page, 'Save this frame');
   expect(out.name).toBe('phone-0m00.0s.jpg');
   expect(detectFormat(out.bytes)).toBe('jpeg');

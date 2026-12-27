@@ -29,17 +29,17 @@ test('opens text in its own tab, and finds and replaces', async ({ editor: page 
   await expect(page.getByRole('tab', { name: 'Text 1' })).toHaveAttribute('aria-selected', 'true');
   const box = page.getByRole('textbox', { name: /^Text of/ }), query = page.getByLabel('Find', { exact: true });
   await query.fill('cat');
-  await expect(page.getByRole('status')).toHaveText('2 found');
+  await expect(page.locator('#options').getByRole('status')).toHaveText('2 found');
   await query.press('Enter');
-  await expect(page.getByRole('status')).toHaveText('1 of 2');
+  await expect(page.locator('#options').getByRole('status')).toHaveText('1 of 2');
   await query.press('Enter');
-  await expect(page.getByRole('status')).toHaveText('2 of 2');
+  await expect(page.locator('#options').getByRole('status')).toHaveText('2 of 2');
   await expect(query).toBeFocused(); // so Enter never lands in the text
   await page.getByLabel('Replace with').fill('fox');
   await page.getByRole('button', { name: 'Replace', exact: true }).click();
   await expect(box).toHaveValue('cat,1\ndog,2\nfox,3\n');
   await page.getByRole('button', { name: 'Replace all' }).click();
-  await expect(page.getByRole('status')).toHaveText('Replaced 1.');
+  await expect(page.locator('#options').getByRole('status')).toHaveText('Replaced 1.');
   expect((await save(page)).bytes.toString()).toBe('fox,1\r\ndog,2\r\nfox,3\r\n');
 });
 
@@ -98,7 +98,7 @@ test('finds with a pattern and replaces using its groups', async ({ editor: page
   const box = page.getByRole('textbox', { name: /^Text of/ });
   await page.getByLabel('Use a pattern').check();
   await page.getByLabel('Find', { exact: true }).fill('(\\w+)=(\\d+)');
-  await expect(page.getByRole('status')).toHaveText('2 found');
+  await expect(page.locator('#options').getByRole('status')).toHaveText('2 found');
   await page.getByLabel('Replace with').fill('$2 is $1');
   await page.getByRole('button', { name: 'Replace all' }).click();
   await expect(box).toHaveValue('1 is a\n22 is bb\n');
@@ -106,18 +106,18 @@ test('finds with a pattern and replaces using its groups', async ({ editor: page
   await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Replace', exact: true }).click();
   await expect(box).toHaveValue('1 is a\nbb=22\n');
-  await expect(page.getByRole('status')).toHaveText('1 of 1');
+  await expect(page.locator('#options').getByRole('status')).toHaveText('1 of 1');
   await page.getByLabel('Find', { exact: true }).fill('(');
-  await expect(page.getByRole('status')).toContainText('isn’t complete');
+  await expect(page.locator('#options').getByRole('status')).toContainText('isn’t complete');
 });
 
 test('stops a pattern that would take too long, and keeps working', async ({ editor: page }) => {
   await open(page, { name: 'a.txt', buffer: Buffer.from(`${'a'.repeat(60)}!`) });
   await page.getByLabel('Use a pattern').check();
   await page.getByLabel('Find', { exact: true }).fill('(a+)+$');
-  await expect(page.getByRole('status')).toContainText('took too long', { timeout: 10_000 });
+  await expect(page.locator('#options').getByRole('status')).toContainText('took too long', { timeout: 10_000 });
   await page.getByLabel('Find', { exact: true }).fill('a!');
-  await expect(page.getByRole('status')).toHaveText('1 found');
+  await expect(page.locator('#options').getByRole('status')).toHaveText('1 found');
 });
 
 test('encodes, decodes, hashes and inserts placeholder text', async ({ editor: page }) => {
@@ -145,7 +145,7 @@ test('encodes, decodes, hashes and inserts placeholder text', async ({ editor: p
 
 test('checks and formats JSON and XML, saying the line of a mistake', async ({ editor: page }) => {
   await open(page, { name: 'a.json', buffer: Buffer.from('{"a":[1,2],\n"b":}') });
-  const box = page.getByRole('textbox', { name: /^Text of/ }), said = page.getByRole('status');
+  const box = page.getByRole('textbox', { name: /^Text of/ }), said = page.locator('#options').getByRole('status');
   await tool(page, 'Check and format');
   await page.getByRole('button', { name: 'Check', exact: true }).click();
   await expect(said).toContainText('Line 2');
@@ -248,7 +248,7 @@ test('keeps a draft only when asked, and can delete it', async ({ editor: page }
   const keep = page.getByLabel('Keep a draft on this device');
   await expect(keep).not.toBeChecked();
   await keep.check();
-  await expect(page.getByRole('status')).toContainText('Kept');
+  await expect(page.locator('#options').getByRole('status')).toContainText('Kept');
   await box.fill('remember me too');
   await page.reload();
   await page.getByRole('tab', { name: 'Text 1' }).click();

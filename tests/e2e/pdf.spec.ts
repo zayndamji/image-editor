@@ -150,7 +150,7 @@ test('a redacted page keeps nothing of what was under the box', async ({ editor:
   await page.mouse.down();
   await page.mouse.move(area.x + 200 * k, area.y + 80 * k, { steps: 4 });
   await page.mouse.up();
-  await expect(page.getByRole('status')).toContainText('1 page becomes a picture');
+  await expect(page.locator('#options').getByRole('status')).toContainText('1 page becomes a picture');
   const saved = await savePdf(page);
   expect(await words(saved.bytes)).toEqual(['', 'keepme']);
   expect(await holds(saved.bytes, 'HIDEME')).toBe(false);

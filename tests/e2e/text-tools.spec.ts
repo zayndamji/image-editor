@@ -26,7 +26,7 @@ test('what is set with nothing open is used on the text that opens', async ({ ed
   await tool(page, 'Clean up lines');
   await expect(page.getByLabel('Before each line')).toHaveValue('- ');
   await tool(page, 'Find and replace');
-  await expect(page.getByRole('status')).toHaveText('1 found');
+  await expect(page.locator('#options').getByRole('status')).toHaveText('1 found');
 });
 
 test('a new text can be started from a tool, with its chosen name', async ({ editor: page }) => {
@@ -60,12 +60,13 @@ test('says when nothing changed, and asks about a text with no name by a name', 
   await open(page, { name: 'a.txt', buffer: Buffer.from('a\nb') });
   await tool(page, 'Clean up lines');
   await page.getByRole('button', { name: 'Sort A to Z' }).click();
-  await expect(page.getByRole('status')).toHaveText('Nothing to change.');
+  await expect(page.locator('#options').getByRole('status')).toHaveText('Nothing to change.');
   await page.getByRole('button', { name: 'Sort Z to A' }).click();
-  await expect(page.getByRole('status')).toHaveCount(0);
+  await expect(page.locator('#options').getByRole('status')).toHaveCount(0);
   await tool(page, 'Name and format');
   await page.getByLabel('File name').fill('');
   let asked = '';
+  page.removeAllListeners('dialog');
   page.once('dialog', (d) => { asked = d.message(); void d.dismiss(); });
   await page.getByRole('button', { name: 'Close untitled.txt' }).click();
   expect(asked).toBe('Close untitled.txt without saving?');

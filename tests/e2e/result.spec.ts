@@ -24,6 +24,6 @@ test('does not call an enlarged image a number of percent larger', async ({ edit
   await apply(page);
   await tool(page, 'Compress and convert');
   await compress(page, 'png');
-  await expect(page.getByRole('status').filter({ hasText: '800 × 600' })).toBeVisible();
+  await expect(page.locator('.document').getByText('800 × 600')).toBeVisible();
   await expect(page.getByText(/% larger/)).toHaveCount(0);
 });

@@ -26,7 +26,7 @@
   {#if !((look.kind === 'box' || look.kind === 'oval') && look.fill)}<Slider label="Thickness" normal={mode === 'highlighter' || look.kind === 'highlighter' ? 5 : 1} value={look.size} min={0.1} max={15} step={0.1} unit="%" onchange={(size) => set({ size })} />{/if}
   {#if look.kind === 'box' || look.kind === 'oval'}<label class="check"><input type="checkbox" checked={look.fill} onchange={(e) => set({ fill: e.currentTarget.checked })}> Fill it in</label>{/if}
 {/if}
-{#if mode !== 'select'}<p class="soft">{mode === 'step' ? 'Click' : 'Drag on'} the {item.video ? 'video' : 'image'}{mode === 'step' ? ' to place the next number.' : ' to draw.'} {marks.length ? 'Use Select to move or change what you drew.' : ''}</p>
+{#if mode !== 'select'}<p class="soft">{mode === 'step' ? 'Click' : 'Drag on'} the {item.video ? 'video' : 'image'}{mode === 'step' ? ' to place the next number.' : ' to draw.'} {marks.length ? 'Click what you drew to move or change it.' : ''}</p>
 {:else if chosen}
   {#if item.video}<TimeSpan {item} value={chosen} name="This drawing" onchange={set} />{/if}
   <button onclick={() => editor.removeMark(chosen.id)}>Remove it</button>

@@ -67,6 +67,11 @@
   let pictureNote = $state('');
   /** Just switched on by hand, so the next click on the image picks the color. */
   let asking = $state(false);
+  $effect(() => {
+    if (editor.tool !== 'picture' || item.blank) return;
+    editor.dropped = (file) => void addPicture(file);
+    return () => { editor.dropped = null; };
+  });
   async function addPicture(file: File | undefined) {
     if (!file) return;
     pictureNote = '';
