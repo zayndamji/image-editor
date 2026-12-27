@@ -121,3 +121,34 @@ test('works on a photo meanwhile', async ({ editor: page }) => {
   await card(page).getByRole('button', { name: 'Stop' }).click();
   await expect(card(page)).toHaveCount(0);
 });
+
+// A converter that is stuck, standing in for the real one: it says nothing, or the same thing again and again.
+for (const [what, repeats] of [['silent', false], ['not getting any further', true]] as const) {
+  test(`gives up on a conversion that is ${what}`, async ({ page }) => {
+    await page.clock.install();
+    await page.addInitScript((repeats) => {
+      const Real = Worker;
+      window.Worker = class extends Real {
+        postMessage(message: { wasm?: unknown; file?: unknown }, ...rest: never[]) {
+          if (!message?.wasm || !message.file) return super.postMessage(message, ...rest);
+          document.documentElement.dataset.stuck = 'yes';
+          if (repeats) setInterval(() => this.onmessage?.(new MessageEvent('message', { data: { type: 'progress', share: 0.5, seconds: 1 } })), 1000);
+        }
+      };
+    }, repeats);
+    await page.goto('/');
+    await open(page, await fixture('old-divx.avi'));
+    await expect(page.locator('html[data-stuck]')).toHaveCount(1);
+    await page.clock.runFor(45_000);
+    await expect(page.getByRole('alert')).toContainText('old-divx.avi could not be opened. It could not be converted.');
+    await expect(card(page)).toHaveCount(0);
+  });
+}
+
+// This file's own times put some pictures earlier than the one before. None of them may be lost.
+test('keeps every picture of a file with its times out of order', async ({ editor: page }) => {
+  await openOld(page, 'old-xvid.mkv');
+  const { bytes } = await save(page);
+  // The first table of sample sizes is the picture's, and says how many there are.
+  expect(bytes.readUInt32BE(bytes.indexOf('stsz') + 12)).toBe(48); // as many as FFmpeg counts in it
+});

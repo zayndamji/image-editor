@@ -19,6 +19,9 @@ export class Timeline {
   private last: Record<Kind, number> = { picture: -1, sound: -1 };
   constructor(private readonly start: number) {}
 
+  /** How many seconds of picture or sound are placed. */
+  get reached() { return Math.max(this.end.picture, this.end.sound); }
+
   /**
    * Where something that says `time` and lasts `lasts` seconds goes. Sound follows on without breaks, and only a real gap
    * moves it. A picture that is behind the one before gets null.

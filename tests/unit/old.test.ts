@@ -37,6 +37,7 @@ describe('older video files', () => {
     expect(t.at('picture', 7, 0.04)).toBeCloseTo(0.54);
     expect(t.at('sound', 7, 0.04)).toBeCloseTo(0.54);
     expect(t.at('picture', 7.04, 0.04)).toBeCloseTo(0.58);
+    expect(t.reached).toBeCloseTo(0.62);
   });
   it('never goes back or before the start', () => {
     const t = new Timeline(1);

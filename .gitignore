@@ -28,3 +28,6 @@ tests/videos/*.webm
 
 # Python
 __pycache__/
+
+# AI models, downloaded with npm run models
+models

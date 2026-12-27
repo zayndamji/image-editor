@@ -12,7 +12,8 @@ import create, { type Ffmpeg } from './ffmpeg.js';
 
 export type ToOldWorker = { file: Blob; wasm: WebAssembly.Module };
 export type FromOldWorker =
-  | { type: 'progress'; share: number }
+  /** How much of the file is read, and how many seconds of the video are done. */
+  | { type: 'progress'; share: number; seconds: number }
   | { type: 'chunk'; position: number; bytes: Uint8Array<ArrayBuffer> }
   /** `lost` is the kind of sound that had to be left out. */
   | { type: 'done'; kind: 'mp4' | 'webm' | 'm4a'; lost: string | null }
@@ -183,8 +184,8 @@ async function convert({ file, wasm }: ToOldWorker) {
   };
 
   const showPicture = async () => {
-    const lasts = f._old_lasts() || 1 / fps, time = clock.at('picture', f._old_time(), lasts);
-    if (time === null) return;
+    // A picture that says it comes before the last one follows it instead, so that none is lost.
+    const lasts = f._old_lasts() || 1 / fps, time = clock.at('picture', f._old_time(), lasts) ?? clock.at('picture', NaN, lasts)!;
     const matrix = f._old_matrix(), hd = stored.h >= 720 || stored.w >= 1280;
     const space = matrix === BT709 || (hd && matrix !== BT470BG && matrix !== SMPTE170M) ? 'bt709' : 'smpte170m';
     const at = f._old_picture(), bytes = size.w * size.h + 2 * (size.w / 2) * (size.h / 2);
@@ -244,7 +245,7 @@ async function convert({ file, wasm }: ToOldWorker) {
     else if (kind === step.sound) await showSound();
     else if (kind === step.picturePacket) await copyPicture();
     else await copySoundPacket();
-    if (performance.now() - told > 100) { told = performance.now(); send({ type: 'progress', share: Math.min(0.99, f._old_read_share()) }); }
+    if (performance.now() - told > 100) { told = performance.now(); send({ type: 'progress', share: Math.min(0.99, f._old_read_share()), seconds: Math.max(clock.reached, before) }); }
   }
   // Only assigned inside a function above, which the compiler doesn't follow.
   await (order as ReturnType<typeof reorder> | null)?.end();
