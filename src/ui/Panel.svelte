@@ -6,6 +6,7 @@
   import { takesDetails, writes } from '../lib/exif';
   import { effectiveCrop, flip, roundCrop, setAngle, turnLeft, turnRight, type Edits, type Resize } from '../lib/geometry';
   import { layout } from '../lib/layout';
+  import { beside } from '../lib/places';
   import AdjustOptions from './AdjustOptions.svelte';
   import AreaNote from './AreaNote.svelte';
   import AreaTool from './AreaTool.svelte';
@@ -64,13 +65,15 @@
   const stamp = $derived(doc.stamps.find((p) => p.id === active) ?? doc.stamps.at(-1));
   const editStamp = (change: Partial<Stamp>) => { const id = stamp!.id; editor.edit(`stamp-${id}-${Object.keys(change)}`, (d) => ({ ...d, stamps: d.stamps.map((p) => (p.id === id ? { ...p, ...change } : p)) })); };
   let pictureNote = $state('');
+  /** Just switched on by hand, so the next click on the image picks the color. */
+  let asking = $state(false);
   async function addPicture(file: File | undefined) {
     if (!file) return;
     pictureNote = '';
     try {
       const id = Date.now(), picture = await readPicture(file);
       active = id;
-      editor.edit(`stamp-${id}`, (d) => ({ ...d, stamps: [...d.stamps, { id, name: file.name, picture, x: 0.5, y: 0.5, size: 25, opacity: 100, angle: 0, repeat: false }] }));
+      editor.edit(`stamp-${id}`, (d) => ({ ...d, stamps: [...d.stamps, { id, name: file.name, picture, ...beside(d.stamps, 0.5, 0.5), size: 25, opacity: 100, angle: 0, repeat: false }] }));
     } catch { pictureNote = `${file.name} could not be opened.`; }
   }
   const before = $derived({ w: crop.w * doc.upscale.scale, h: crop.h * doc.upscale.scale });
@@ -273,9 +276,9 @@
   <TransparencyOptions {doc} {jpeg} video={!!item.video} />
 
 {:else if editor.tool === 'recolor'}
-  <label class="check"><input type="checkbox" checked={doc.recolor.on} onchange={(e) => part('recolor', { on: e.currentTarget.checked })}> Replace a color</label>
+  <label class="check"><input type="checkbox" checked={doc.recolor.on} onchange={(e) => { asking = e.currentTarget.checked && !item.blank; part('recolor', { on: e.currentTarget.checked }); }}> Replace a color</label>
   {#if doc.recolor.on}
-    <ColorField label="Color to replace" value={doc.recolor.from} source onchange={(from) => part('recolor', { from })} />
+    <ColorField label="Color to replace" value={doc.recolor.from} ask={asking} source onchange={(from) => part('recolor', { from })} />
     <ColorField label="New color" value={doc.recolor.to} onchange={(to) => part('recolor', { to })} />
     <Slider label="Similar colors too" normal={defaultDoc.recolor.tolerance} value={doc.recolor.tolerance} min={0} max={60} unit="%" onchange={(tolerance) => part('recolor', { tolerance })} />
     <p class="soft">Lighter and darker shades of the color keep their differences.</p>

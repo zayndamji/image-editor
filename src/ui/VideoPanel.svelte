@@ -25,10 +25,13 @@
   /** Bits a second the sound will take. */
   const heard = $derived((clip.mute || !info.sound) && !editor.view(item).music.length ? 0 : s.soundRate ?? soundRateFor(s.quality, null));
   const setClip = (change: Partial<Clip>) => editor.edit(`clip-${Object.keys(change)}`, (d, i) => (i === item ? { ...d, clip: { ...d.clip, ...change } } : d));
+  let wrong = $state('');
   function edge(name: 'start' | 'end', time: number | null) {
     if (time === null) return;
-    if (name === 'start') setClip({ start: Math.min(Math.max(0, time), info.duration - 0.1), ...(time >= range.end && { end: null }) });
-    else setClip({ end: time >= info.duration ? null : Math.max(0.1, time), ...(time <= range.start && { start: 0 }) });
+    wrong = name === 'start' && time >= range.end ? `The start has to be before the end, ${timeText(range.end)}.` : name === 'end' && time <= range.start ? `The end has to be after the start, ${timeText(range.start)}.` : '';
+    if (wrong) return;
+    if (name === 'start') setClip({ start: Math.max(0, time) });
+    else setClip({ end: time >= info.duration ? null : time });
     player.seek(time);
   }
   const setAll = (change: Partial<Clip>) => editor.edit(`clip-${Object.keys(change)}`, (d) => ({ ...d, clip: { ...d.clip, ...change } }));
@@ -159,6 +162,7 @@
         <button disabled={item.blank} onclick={() => edge(name, item.time)}>{label} here</button></div>
     {/each}
   </div>
+  {#if wrong}<p role="alert">{wrong}</p>{/if}
   {#if item.blank}<p class="soft">Start and end can be set once a video is open.</p>
   {:else}<p>{timeText(range.end - range.start)} will be kept.</p>
   <p class="soft keys">The keys I and O set the start and end here.</p>{/if}

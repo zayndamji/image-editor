@@ -4,6 +4,7 @@
   import { readPicture } from './picture';
   import Slider from './Slider.svelte';
   import { defaultDoc } from '../lib/doc';
+  import { isScreen } from '../lib/effects';
   import { player } from './player.svelte';
   import { editor } from './store.svelte';
 
@@ -13,20 +14,31 @@
   const remove = (change: Partial<Transparency['remove']>) => set({ remove: { ...r, ...change } }, `remove-${Object.keys(change)}`);
   const more = $derived(r.more ?? []);
   const fill = $derived(t.backdrop ? 'picture' : t.fill === null ? 'none' : t.fillTo ? 'gradient' : 'color');
-  let note = $state('');
+  let note = $state(''), noScreen = $state(false);
+  /** Just switched on by hand, so the next click on the image picks the color. */
+  let asking = $state(false);
 
   function fillWith(kind: string) {
     const color = t.fill ?? '#ffffff';
     set({ fill: kind === 'none' ? null : color, fillTo: kind === 'gradient' ? t.fillTo ?? '#4a7fd6' : null, backdrop: null }, 'kind');
   }
-  /** Turned on for a video, it starts with the color in the upper corners, where a screen usually shows. */
-  function turnOn(on: boolean) {
-    const frame = on && video ? player.picture(defaultDoc) : null;
-    if (!frame) return remove({ on });
+  /** The color in the upper corners of the frame shown, where a screen usually is. Null while there is no frame. */
+  function corners(): string | null {
+    const frame = player.picture(defaultDoc);
+    if (!frame) return null;
     const c = new OffscreenCanvas(2, 1).getContext('2d')!, w = frame.width, h = frame.height;
     for (const [i, x] of [0.02, 0.9].entries()) c.drawImage(frame, w * x, h * 0.03, w * 0.08, h * 0.08, i, 0, 1, 1);
-    const d = c.getImageData(0, 0, 2, 1).data, color = `#${[0, 1, 2].map((k) => Math.round((d[k] + d[k + 4]) / 2).toString(16).padStart(2, '0')).join('')}`;
-    set({ remove: { ...r, on, color, tolerance: 18, soft: 15 }, ...(t.fill === null && !t.backdrop && { fill: '#ffffff' }) }, 'remove-on');
+    const d = c.getImageData(0, 0, 2, 1).data;
+    return `#${[0, 1, 2].map((k) => Math.round((d[k] + d[k + 4]) / 2).toString(16).padStart(2, '0')).join('')}`;
+  }
+  function turnOn(on: boolean) {
+    noScreen = false;
+    asking = on && !video && !!editor.selected;
+    if (!on || !video) return remove({ on });
+    // A wall or a sky in the corners would take whatever is that color out of the whole picture, so only green or blue counts.
+    const found = editor.selected && corners(), screen = !!found && isScreen(found);
+    noScreen = !!editor.selected && !screen;
+    set({ remove: { ...r, on, color: screen ? found! : '#00b140', tolerance: 18, soft: 15 }, ...(t.fill === null && !t.backdrop && { fill: '#ffffff' }) }, 'remove-on');
   }
   async function background(file: File | undefined) {
     if (!file) return;
@@ -38,7 +50,8 @@
 <label class="check"><input type="checkbox" checked={r.on} onchange={(e) => turnOn(e.currentTarget.checked)}> {video ? 'Replace the color of the screen' : 'Make one color transparent'}</label>
 {#if video}<p class="soft">For something filmed in front of a green or blue screen, or a plain wall.</p>{/if}
 {#if r.on}
-  <ColorField label="Color to remove" value={r.color} source onchange={(color) => remove({ color })} />
+  {#if noScreen}<p role="status">No green or blue screen was found in the corners. Press Pick and click the color to remove.</p>{/if}
+  <ColorField label="Color to remove" value={r.color} ask={asking} source onchange={(color) => remove({ color })} />
   {#each more as color, i}
     <div class="extra">
       <ColorField label="Also remove {i + 1}" value={color} source onchange={(next) => remove({ more: more.map((c, k) => (k === i ? next : c)) })} />

@@ -2,6 +2,7 @@
   import { isFont } from '../engine/fontfile';
   import { FontFile, type Doc, type TextItem } from '../lib/doc';
   import { fonts, impact } from '../lib/fonts';
+  import { beside } from '../lib/places';
   import ColorField from './ColorField.svelte';
   import Slider from './Slider.svelte';
   import TimeSpan from './TimeSpan.svelte';
@@ -18,9 +19,9 @@
     const next = kind === 'watermark' ? { ...base, text: '© Your name', size: 5, opacity: 35, angle: -30, repeat: true }
       : kind === 'caption' ? { ...base, text: 'TOP TEXT', y: doc.text.some((t) => t.y < 0.3) ? 0.9 : 0.1, font: impact, bold: false, outline: true }
       : kind === 'bubble' ? { ...base, text: 'Hello!', size: 8, color: '#111111', background: '#ffffff', bubble: true, bold: false }
-      : kind === 'sticker' ? { ...base, text: sticker, size: 18, bold: false, x: 0.5 + (doc.text.length % 5) * 0.09 } : base; // not all on one spot
+      : kind === 'sticker' ? { ...base, text: sticker, size: 18, bold: false } : base;
     active = id;
-    editor.edit(`text-${id}`, (d) => ({ ...d, text: [...d.text, next] }));
+    editor.edit(`text-${id}`, (d) => ({ ...d, text: [...d.text, next.repeat ? next : { ...next, ...beside(d.text.filter((t) => !t.repeat), next.x, next.y) }] }));
   }
   let note = $state('');
   async function ownFont(file: File | undefined) {

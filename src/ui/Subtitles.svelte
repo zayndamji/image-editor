@@ -26,7 +26,11 @@
   function add() {
     const from = Math.min(item.time, duration - 0.2), next = cues.find((c) => c.from > from + 0.2), id = Math.max(0, ...cues.map((c) => c.id)) + 1;
     set(`add-${id}`, (s) => ({ cues: inOrder([...s.cues, { id, from, to: Math.min(duration, next?.from ?? Infinity, from + 2), text: '' }]) }));
-    requestAnimationFrame(() => document.getElementById(`subtitle-${id}`)?.focus());
+    requestAnimationFrame(() => {
+      const box = document.getElementById(`subtitle-${id}`);
+      box?.focus({ preventScroll: true });
+      box?.scrollIntoView({ block: 'center' });
+    });
   }
   /** Moves one end. The other end gives way when it would come first. */
   function retime(c: Cue, edge: 'from' | 'to', time: number | null) {

@@ -364,3 +364,9 @@ export function softenEdges(d: Data, w: number, h: number, radius: number): void
   const soft = blur(mask, w, h, radius);
   for (let i = 0; i < d.length; i += 4) d[i + 3] = Math.min(d[i + 3], soft[i]);
 }
+
+/** Whether a color is strong enough a green or blue to be a screen that was filmed in front of. */
+export function isScreen(color: string): boolean {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  return (g >= 80 && g > r * 1.3 && g > b * 1.15) || (b >= 80 && b > r * 1.5 && b > g * 1.3);
+}

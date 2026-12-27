@@ -29,3 +29,12 @@ export function movePlaces(before: Doc, after: Doc, from: Size, to: Size): Doc {
   if (!p || JSON.stringify(p.corners) === JSON.stringify(before.perspective?.corners)) return moved;
   return { ...moved, ...withPerspective({ perspective: before.perspective, shape: before.shape }, p.corners.map(point) as Corners, p.only, to.w, to.h) };
 }
+
+/** Where to put a new thing so it doesn't cover one already there, stepping down and across. Fractions of the picture. */
+export function beside(taken: { x: number; y: number }[], x: number, y: number) {
+  const on = (a: number, b: number) => taken.some((t) => Math.abs(t.x - a) < 0.04 && Math.abs(t.y - b) < 0.04);
+  const down = y > 0.7 ? -0.08 : 0.08;
+  let at = { x, y };
+  for (let i = 1; i <= 10 && on(at.x, at.y); i++) at = { x: x + 0.08 * (((i + 4) % 10) - 4), y: y + down * (((i + 4) % 10) - 4) };
+  return at;
+}
