@@ -442,3 +442,23 @@ test('asks before closing a sound with changes that are not saved', async ({ edi
   await page.getByRole('button', { name: 'Close two.wav' }).click();
   expect(asked).toHaveLength(1);
 });
+
+test('a change is heard while the slider is still moving', async ({ editor: page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { starts: number }, real = AudioBufferSourceNode.prototype.start;
+    w.starts = 0;
+    AudioBufferSourceNode.prototype.start = function (...a) { w.starts++; real.apply(this, a); };
+  });
+  await page.reload();
+  await openSound(page, 8);
+  await tool(page, 'Volume');
+  await page.getByRole('button', { name: 'Play' }).click();
+  const during = await page.getByRole('slider', { name: 'Change volume', exact: true }).evaluate(async (e: HTMLInputElement) => {
+    const w = window as unknown as { starts: number };
+    w.starts = 0;
+    for (let i = 0; i < 20; i++) { e.value = String(-i); e.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 50)); }
+    return w.starts;
+  });
+  expect(during).toBeGreaterThan(2);
+  await expect(page.getByLabel('Change volume value', { exact: true })).toHaveValue('-19');
+});

@@ -105,7 +105,21 @@ export class Sound {
     this.future = [];
     this.set(state);
   }
-  try(op: SoundOp | null) { this.draft = op; void this.draw(120); }
+  try(op: SoundOp | null) {
+    this.draft = op;
+    if (!op) void this.draw();
+    // A long sound takes too long to work out at each step of a slider, so it waits until the slider rests.
+    else if (this.seconds > 60) void this.draw(120);
+    else if (!this.following) void this.follow();
+  }
+  /** Works out one change at a time, then the newest, so that it is heard while a slider is still moving. */
+  private following = false;
+  private async follow() {
+    this.following = true;
+    let done: SoundOp | null;
+    do { done = this.draft; await this.draw(); } while (this.draft && this.draft !== done);
+    this.following = false;
+  }
   /** Makes an edit real: the one given, or the one being tried out. */
   apply(op = this.draft) {
     if (!op) return;
