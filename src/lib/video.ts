@@ -13,7 +13,8 @@ export interface VideoInfo {
 /** Which part of a video is kept, in seconds. `fast` copies the picture as it is, so it can only cut at certain frames. */
 export interface Clip { start: number; end: number | null; mute: boolean; fast: boolean; /** A percentage. */ speed: number; /** Louder or quieter, in dB. */ volume: number; /** Where it is split, and which parts are left out. */ parts: VideoPart[] }
 export interface VideoSettings {
-  format: 'webm' | 'mp4' | 'gif'; mode: 'quality' | 'size'; quality: number; targetMB: number;
+  /** `av1` is a WebM too, with a newer kind of picture. */
+  format: 'webm' | 'av1' | 'mp4' | 'gif'; mode: 'quality' | 'size'; quality: number; targetMB: number;
   /** Make the picture smaller when the bitrate would be too low for it. */
   shrink: boolean;
   /** For GIF only. */
@@ -42,10 +43,41 @@ export function containSize(p: { w: number; h: number }, box: { w: number; h: nu
 }
 
 /**
- * WebM holds VP9, which needs about 40% fewer bits than the H.264 in an MP4 to look the same. Measured in Edge and
- * Chrome on real footage. AV1 was no smaller than VP9 there, and HEVC was larger and missing from Edge.
+ * How coarsely VP9 and AV1 store a picture, from 0 to 255, for a quality from 1 to 100. The same value looks about the
+ * same in every video, and a calm one needs fewer bits. Measured in Chrome on real 1080p clips: 184 gives VMAF 81 to
+ * 84, 163 gives 87 to 91, and 135 gives 93 to 97.
  */
-export const formatShare = { webm: 0.6, mp4: 1 } as const;
+export const quantizerFor = (quality: number) => Math.round(Math.min(235, Math.max(90, 240 - 1.4 * quality)));
+export const coarsest = 250;
+/** The quantizer to try next for a file of `limit` bytes. A file halves about every 40 steps, until two tries tell more. */
+export function nextQuantizer(tries: { q: number; size: number }[], limit: number): number {
+  const last = tries.at(-1)!, before = tries.at(-2);
+  let halves = 40;
+  if (before && before.q !== last.q && before.size !== last.size) halves = Math.min(120, Math.max(20, (last.q - before.q) / Math.log2(before.size / last.size) || 40));
+  return Math.min(coarsest, Math.max(40, Math.round(last.q + halves * Math.log2(last.size / (limit * 0.96)))));
+}
+/** Bits per second for sound: enough for the quality, and not much more than the original had. */
+export function soundRateFor(quality: number, had: number | null) {
+  const wanted = quality <= 45 ? 64_000 : quality <= 65 ? 96_000 : 128_000;
+  return had ? Math.min(wanted, [48_000, 64_000, 96_000].find((r) => r >= had) ?? wanted) : wanted;
+}
+
+/**
+ * WebM holds VP9, which needs about 40% fewer bits than the H.264 in an MP4 to look the same. Measured in Edge and
+ * Chrome on real footage. AV1 needs another 11 to 18% less in Chrome. HEVC was larger and missing from Edge.
+ */
+export const formatShare = { webm: 0.6, av1: 0.5, mp4: 1 } as const;
+
+/** How much of the original's data a quality may use: half for a low one, all of it for the highest. */
+export const shareOfOriginal = (quality: number) => Math.min(1, 0.1 + quality / 100);
+/**
+ * Bits per second that make a video clearly smaller than its original. People press Compress to get a smaller file, so
+ * one that is already small still shrinks, in step with the quality asked for.
+ */
+export function aimBelow(original: number, codec: string, format: keyof typeof formatShare, quality: number) {
+  const had = ({ vp9: 0.6, hevc: 0.6, av1: 0.5 } as Record<string, number>)[codec] ?? 1;
+  return Math.min(original, ((original * formatShare[format]) / had) * shareOfOriginal(quality));
+}
 
 /** Bits per second for H.264. Larger pictures and higher frame rates need fewer bits for each pixel. */
 export function videoBitrate(quality: number, w: number, h: number, fps: number) {

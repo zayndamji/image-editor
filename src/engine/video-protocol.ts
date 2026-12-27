@@ -8,7 +8,7 @@ export const onlySound = 'It has no picture, only sound.';
 export interface VideoOpened { w: number; h: number; info: VideoInfo; poster: ImageBitmap }
 export interface VideoMade {
   width: number; height: number; to: Output | VideoFormat;
-  /** Bits per second that were asked for, or 0 when the picture was copied. */
+  /** Bits per second of the result, or 0 when the picture was copied. */
   value: number;
   /** Which of the tries is the result. */
   attempt: number;

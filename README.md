@@ -11,7 +11,7 @@ An editor for photos, videos, sound and text on one page, with a tab for each. I
 - Write subtitles or open SRT and VTT files, retime them, draw them into the video, and save them.
 - Split a video, leave parts out, or save the parts as separate files.
 - Join video clips, each with its own edits. Open a video's sound in the audio editor.
-- Compress a video with a ready-made setup, to a quality, or to a file size in MB. Save it as WebM (smallest), MP4 or GIF, or save one frame as an image.
+- Compress a video with a ready-made setup, to a quality, or to a file size in MB. Save it as AV1 (smallest), WebM, MP4 or GIF, or save one frame as an image.
 - Compress an image with a ready-made setup (AVIF, WebP or JPG), to a quality, or to a file size in KB. Save as JPG, PNG, WebP, AVIF, GIF, BMP or ICO.
 - Crop, rotate, flip, straighten, resize by one side or to an exact size, and add borders, space or rounded corners.
 - Enlarge a photo 2 or 4 times with the AI upscaler, which adds believable detail.

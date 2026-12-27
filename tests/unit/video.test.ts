@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { detectFormat, outputName } from '../../src/lib/files';
 import { hdrCorrection } from '../../src/lib/hdr';
-import { clipRange, containSize, evenSize, nextBitrate, noClip, readTime, timeText, videoBitrate } from '../../src/lib/video';
+import { aimBelow, clipRange, containSize, evenSize, nextBitrate, nextQuantizer, noClip, quantizerFor, soundRateFor, readTime, timeText, videoBitrate } from '../../src/lib/video';
 
 const bytes = (...parts: (string | number[])[]) =>
   new Uint8Array(parts.flatMap((p) => (typeof p === 'string' ? [...p].map((c) => c.charCodeAt(0)) : p)));
@@ -56,6 +56,29 @@ describe('bitrates', () => {
     expect(nextBitrate(4e6, 12e6, 10e6)).toBeLessThan(4e6 * (10 / 12));
     expect(nextBitrate(4e6, 5e6, 10e6)).toBeGreaterThan(7e6);
     expect(nextBitrate(4e6, 5e6, 10e6)).toBeLessThanOrEqual(8e6);
+  });
+  it('sets a quantizer for each quality: lower is better', () => {
+    expect([40, 55, 75].map(quantizerFor)).toEqual([184, 163, 135]);
+    expect(quantizerFor(1)).toBeLessThanOrEqual(235);
+    expect(quantizerFor(100)).toBeGreaterThanOrEqual(90);
+  });
+  it('finds the quantizer for a file size from the tries so far', () => {
+    expect(nextQuantizer([{ q: 160, size: 2e6 }], 1e6)).toBeGreaterThan(195); // twice too large: about 40 steps
+    expect(nextQuantizer([{ q: 160, size: 2e6 }, { q: 200, size: 1.25e6 }], 1e6)).toBeGreaterThan(215); // this video shrinks more slowly
+    expect(nextQuantizer([{ q: 160, size: 0.5e6 }], 1e6)).toBeLessThan(130);
+    expect(nextQuantizer([{ q: 230, size: 9e6 }], 1e6)).toBe(250);
+  });
+  it('aims below the original, by more for a lower quality, and allows for its kind of picture', () => {
+    expect(aimBelow(4e6, 'avc', 'mp4', 55)).toBeCloseTo(2.6e6, -4);
+    expect(aimBelow(4e6, 'avc', 'mp4', 40)).toBeCloseTo(2e6, -4);
+    expect(aimBelow(4e6, 'avc', 'mp4', 95)).toBe(4e6);
+    expect(aimBelow(4e6, 'avc', 'webm', 55)).toBeCloseTo(1.56e6, -4); // WebM needs fewer bits for the same look
+    expect(aimBelow(4e6, 'vp9', 'mp4', 55)).toBe(4e6); // and MP4 needs more, but never above the original
+  });
+  it('gives sound no more than it needs or had', () => {
+    expect([40, 55, 75].map((q) => soundRateFor(q, null))).toEqual([64_000, 96_000, 128_000]);
+    expect(soundRateFor(75, 60_000)).toBe(64_000);
+    expect(soundRateFor(75, 20_000)).toBe(48_000);
   });
   it('makes even sizes, which H.264 needs', () => {
     expect(evenSize({ w: 1081, h: 607 })).toEqual({ w: 1080, h: 606 });

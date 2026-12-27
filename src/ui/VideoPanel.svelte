@@ -1,6 +1,6 @@
 <script lang="ts">
   import { keptParts, keptSeconds } from '../lib/parts';
-  import { formatShare, rateText, readTime, timeText, videoBitrate, videoSetups, type Clip } from '../lib/video';
+  import { aimBelow, formatShare, rateText, readTime, timeText, videoBitrate, videoSetups, type Clip } from '../lib/video';
   import { layout } from '../lib/layout';
   import { player } from './player.svelte';
   import Slider from './Slider.svelte';
@@ -13,7 +13,7 @@
   const setup = $derived(videoSetups.find((p) => p.quality === s.quality && s.mode === 'quality' && s.format !== 'gif'));
   const done = $derived(!!item.output && !!item.current && JSON.stringify(item.output) === JSON.stringify(editor.settings));
   const verb = $derived(s.format === 'gif' ? 'Make a GIF' : 'Compress'), out = $derived(layout(item.doc, item.w, item.h).out);
-  const rate = $derived(videoBitrate(s.quality, out.w, out.h, info.fps) * (s.format === 'gif' ? 1 : formatShare[s.format])), limited = $derived(editor.settings.neverLarger && rate > info.bitrate);
+  const rate = $derived(videoBitrate(s.quality, out.w, out.h, info.fps) * (s.format === 'gif' ? 1 : formatShare[s.format])), aim = $derived(s.format === 'gif' ? rate : aimBelow(info.bitrate, info.codec, s.format, s.quality)), limited = $derived(editor.settings.neverLarger && rate > aim);
   const setClip = (change: Partial<Clip>) => editor.edit(`clip-${Object.keys(change)}`, (d, i) => (i === item ? { ...d, clip: { ...d.clip, ...change } } : d));
   function edge(name: 'start' | 'end', time: number | null) {
     if (time === null) return;
@@ -65,8 +65,9 @@
   </fieldset>
   <p class="soft">{setup ? setup.note : 'Your own settings.'}</p>
   <label class="field">Format
-    <select value={s.format} onchange={(e) => editor.setVideo({ format: e.currentTarget.value as typeof s.format })}><option value="webm">WebM (smallest)</option><option value="mp4">MP4 (plays everywhere)</option><option value="gif">GIF (short clips, no sound)</option></select>
+    <select value={s.format} onchange={(e) => editor.setVideo({ format: e.currentTarget.value as typeof s.format })}><option value="av1">AV1 (smallest, slower)</option><option value="webm">WebM (small, quicker)</option><option value="mp4">MP4 (plays everywhere)</option><option value="gif">GIF (short clips, no sound)</option></select>
   </label>
+  {#if s.format === 'av1'}<p class="soft">A WebM with a newer kind of picture. Plays in Chrome, Edge and Firefox, but on Apple devices only on recent ones.</p>{/if}
   {#if s.format === 'webm'}<p class="soft">About 40% smaller than MP4 at the same quality. Plays in browsers and most apps, but not in some players and messaging apps, such as QuickTime.</p>
     {#if firefox}<p>Firefox makes WebM slowly, and often larger. Choose MP4 here, or use Edge, Chrome or Safari.</p>{/if}{/if}
   {#if s.format === 'gif'}
@@ -85,8 +86,8 @@
       <p class="soft">It may take a few tries to land under this size.</p>
     {:else}
       <Slider label="Quality" value={s.quality} min={1} max={100} onchange={(quality) => editor.setVideo({ quality })} />
-      <label class="check"><input type="checkbox" checked={editor.settings.neverLarger} onchange={(e) => editor.set({ neverLarger: e.currentTarget.checked })}> Never larger than the original</label>
-      <p class="soft">{limited ? `The original is only ${rateText(info.bitrate)}, so it won't go above that.` : `About ${rateText(rate)}. The original is ${rateText(info.bitrate)}.`}</p>
+      <label class="check"><input type="checkbox" checked={editor.settings.neverLarger} onchange={(e) => editor.set({ neverLarger: e.currentTarget.checked })}> Always smaller than the original</label>
+      <p class="soft">{limited ? `The original is only ${rateText(info.bitrate)}, so this aims for about ${rateText(aim)}.` : `Usually about ${rateText(rate)}, less for calm videos. The original is ${rateText(info.bitrate)}.`}</p>
     {/if}
   {/if}
   {#if info.hdr}<p class="soft">This is an HDR video. The result has standard colors, which look right on every screen.</p>{/if}

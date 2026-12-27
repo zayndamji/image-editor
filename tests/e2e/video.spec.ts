@@ -46,7 +46,21 @@ test('makes a WebM unless asked for something else, upright and with sound', asy
   expect(out.bytes.includes('37.4275')).toBe(false);
 });
 
-for (const format of ['webm', 'mp4']) test(`makes a ${format} of a chosen file size`, async ({ editor: page }) => {
+test('makes an AV1 video, smaller than the WebM', async ({ editor: page }) => {
+  await openVideo(page, 'phone.mov');
+  await page.getByLabel('Format').selectOption('webm');
+  await compress(page);
+  const webm = (await save(page)).bytes;
+  await page.getByLabel('Format').selectOption('av1');
+  await compress(page);
+  const out = await save(page);
+  expect(out.name).toBe('phone.webm');
+  expect(out.bytes.includes('V_AV1')).toBe(true);
+  expect(out.bytes.length).toBeLessThan(webm.length);
+  expect(await watch(page, out.bytes, 0.5, [0.2, 0.5])).toMatchObject({ w: 240, h: 320 });
+});
+
+for (const format of ['webm', 'av1', 'mp4']) test(`makes a ${format} of a chosen file size`, async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
   await page.getByLabel('Format').selectOption(format);
   await page.getByLabel('A file size').check();
@@ -214,7 +228,7 @@ test('saves a frame, or opens it as an image', async ({ editor: page }) => {
 // Browsers without HEVC can still open the second one.
 for (const [codec, file] of [['HEVC', 'hdr-hlg.mov'], ['H.264', 'hdr-hlg-h264.mp4']]) test(`turns ${codec} HDR colours into the right standard ones`, async ({ editor: page }) => {
   await openVideo(page, file);
-  await page.getByLabel('Never larger than the original').uncheck(); // the test file is far smaller than any real video
+  await page.getByLabel('Always smaller than the original').uncheck(); // the test file is far smaller than any real video
   await compress(page);
   const { at } = await watch(page, (await save(page)).bytes, 0.5, [0.125, 0.5], [0.375, 0.5], [0.625, 0.5], [0.875, 0.5]);
   [[200, 50, 50], [50, 160, 80], [128, 128, 128], [224, 176, 144]].forEach((want, i) => want.forEach((v, j) => expect(Math.abs(at[i][j] - v)).toBeLessThan(20)));
