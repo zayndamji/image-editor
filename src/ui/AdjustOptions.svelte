@@ -21,23 +21,34 @@
       set(autoFix(histogram(ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data)), 'auto');
     } finally { working = false; }
   }
-  const sliders: [keyof Adjust, string, number][][] = [
-    [['exposure', 'Exposure', 100], ['brightness', 'Brightness', 100], ['contrast', 'Contrast', 100], ['highlights', 'Highlights', 100], ['shadows', 'Shadows', 100], ['whites', 'Whites', 100], ['blacks', 'Blacks', 100]],
-    [['saturation', 'Saturation', 100], ['vibrance', 'Vibrance', 100], ['warmth', 'Warmth', 100], ['tint', 'Tint', 100], ['hue', 'Hue', 180]],
+  type Row = [keyof Adjust, string, number];
+  const main: [string, Row[]][] = [
+    ['Light', [['exposure', 'Exposure', 100], ['brightness', 'Brightness', 100], ['contrast', 'Contrast', 100], ['highlights', 'Highlights', 100], ['shadows', 'Shadows', 100]]],
+    ['Color', [['saturation', 'Saturation', 100], ['warmth', 'Warmth', 100]]],
   ];
+  const rare: Row[] = [['whites', 'Whites', 100], ['blacks', 'Blacks', 100], ['vibrance', 'Vibrance', 100], ['tint', 'Tint', 100], ['hue', 'Hue', 180]];
+  // Opens by itself when one of them is in use, and never shuts by itself.
+  let more = $state(false);
+  $effect(() => { if (rare.some(([key]) => doc.adjust[key] !== 0)) more = true; });
 </script>
 
 {#if !item.video}
   <button onclick={auto} disabled={working || item.blank}>Fix automatically</button>
   {#if editor.histogram && !item.blank}<Histogram data={editor.histogram} />{/if}
 {/if}
-{#each sliders as group, i}
-  <h3>{i ? 'Color' : 'Light'}</h3>
-  {#each group as [key, name, max]}
-    <Slider label={name} normal={0} value={doc.adjust[key]} min={-max} {max} onchange={(v) => set({ [key]: v })} />
-  {/each}
+{#snippet slider([key, name, max]: Row)}
+  <Slider label={name} value={doc.adjust[key]} min={-max} {max} normal={0} onchange={(v) => set({ [key]: v })} />
+{/snippet}
+{#each main as [heading, rows]}
+  <h3>{heading}</h3>
+  {#each rows as row}{@render slider(row)}{/each}
 {/each}
+<details bind:open={more}>
+  <summary>More</summary>
+  <div class="more">{#each rare as row}{@render slider(row)}{/each}</div>
+</details>
 
 <style>
   h3 { font-size: inherit; font-weight: 600; margin: 4px 0 -6px; }
+  summary { cursor: pointer; } .more { display: grid; gap: 16px; padding-top: 12px; }
 </style>

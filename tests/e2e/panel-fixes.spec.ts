@@ -84,3 +84,17 @@ test('names the button to join sensibly with one image open', async ({ editor: p
   await tool(page, 'Join images');
   await expect(page.getByRole('button', { name: 'Join images', exact: true }).last()).toBeDisabled();
 });
+
+test('keeps the rarer color sliders under More, open once one is in use', async ({ editor: page }) => {
+  await open(page, await small(page));
+  await tool(page, 'Adjust color');
+  const tint = page.getByRole('slider', { name: 'Tint' });
+  await expect(page.getByRole('slider', { name: 'Shadows' })).toBeVisible();
+  await expect(tint).toBeHidden();
+  await page.getByText('More', { exact: true }).click();
+  await tint.fill('20');
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await tool(page, 'Crop');
+  await tool(page, 'Adjust color');
+  await expect(tint).toBeVisible();
+});

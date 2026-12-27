@@ -129,7 +129,6 @@
       <p class="soft">It may take a few tries to land under this size.</p>
     {:else}
       <Slider label="Quality" normal={defaultVideoSettings.quality} value={s.quality} min={1} max={100} onchange={(quality) => editor.setVideo({ quality })} />
-      <label class="check"><input type="checkbox" checked={editor.settings.neverLarger} onchange={(e) => editor.set({ neverLarger: e.currentTarget.checked })}> Always smaller than the original</label>
       {#if !item.blank}<p class="soft">{`Usually about ${fileSize(((Math.min(limited ? aim : rate, rate) + heard) * length) / 8)}, and less for a calm video. The original is ${fileSize(item.size)}.`}</p>{/if}
       {#if length > 6 && !item.working}
         {#if trying}<button onclick={() => stopTry?.abort()}>Stop trying, {Math.round(item.progress * 100)}%</button>
@@ -141,6 +140,7 @@
     {#if s.mode !== 'copy'}
       <details><summary>More</summary><div class="more">
         <label class="field">Frames per second<select value={s.rate ?? 0} onchange={(e) => editor.setVideo({ rate: Number(e.currentTarget.value) || null })}><option value={0}>As the original{item.blank ? '' : ` (${Math.round(info.fps)})`}</option>{#each [60, 50, 30, 25, 24, 15, 10] as n}<option value={n}>At most {n}</option>{/each}</select></label>
+        {#if s.mode === 'quality'}<label class="check"><input type="checkbox" checked={editor.settings.neverLarger} onchange={(e) => editor.set({ neverLarger: e.currentTarget.checked })}> Always smaller than the original</label>{/if}
         <label class="field">Sound<select value={s.soundRate ?? 0} onchange={(e) => editor.setVideo({ soundRate: Number(e.currentTarget.value) || null })}><option value={0}>To suit the quality</option>{#each [48, 64, 96, 128, 192, 256] as k}<option value={k * 1000}>{k} kbps</option>{/each}</select></label>
       </div></details>
     {/if}

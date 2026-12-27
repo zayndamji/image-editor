@@ -228,6 +228,7 @@ test('saves a frame, or opens it as an image', async ({ editor: page }) => {
 // Browsers without HEVC can still open the second one.
 for (const [codec, file] of [['HEVC', 'hdr-hlg.mov'], ['H.264', 'hdr-hlg-h264.mp4']]) test(`turns ${codec} HDR colours into the right standard ones`, async ({ editor: page }) => {
   await openVideo(page, file);
+  await page.getByText('More', { exact: true }).click();
   await page.getByLabel('Always smaller than the original').uncheck(); // the test file is far smaller than any real video
   await compress(page);
   const { at } = await watch(page, (await save(page)).bytes, 0.5, [0.125, 0.5], [0.375, 0.5], [0.625, 0.5], [0.875, 0.5]);

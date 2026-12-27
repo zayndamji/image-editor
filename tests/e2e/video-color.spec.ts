@@ -14,7 +14,7 @@ const compare = (page: Page, a: Buffer, b: Buffer) => page.evaluate(async ([a, b
   for (let i = 0; i < p.data.length; i++) { const d = Math.abs(p.data[i] - q.data[i]); sum += d; if (d > 12) far++; }
   return { same: p.width === q.width && p.height === q.height, mean: sum / p.data.length, far: far / p.data.length };
 }, [a.toString('base64'), b.toString('base64')]);
-const slide = async (page: Page, name: string, value: number) => { const box = page.getByLabel(`${name} value`); await box.fill(String(value)); await box.blur(); };
+const slide = async (page: Page, name: string, value: number) => { const box = page.getByLabel(`${name} value`); if (!(await box.isVisible())) await page.getByText('More', { exact: true }).click(); await box.fill(String(value)); await box.blur(); };
 const press = (name: string) => (page: Page) => page.getByRole('button', { name, exact: true }).click();
 
 const cases: [string, string, (page: Page) => Promise<void>][] = [
