@@ -3,6 +3,7 @@ import jpeg from '@jsquash/jpeg/codec/enc/mozjpeg_enc.wasm?url';
 import png from '@jsquash/oxipng/codec/pkg/squoosh_oxipng_bg.wasm?url';
 import heic from 'libheif-js/libheif-wasm/libheif.wasm?url';
 import webp from '@jsquash/webp/codec/enc/webp_enc_simd.wasm?url';
+import type { Pieces } from '../lib/cuts';
 import { isUntouched, type Doc, type Settings } from '../lib/doc';
 import { mimeType, type Output } from '../lib/files';
 import type { JoinOptions } from '../lib/join';
@@ -185,11 +186,15 @@ export async function readRare(format: 'heic' | 'tiff', bytes: ArrayBuffer): Pro
   if (!('pixels' in r)) throw new Error();
   return r.pixels;
 }
-export async function split(from: Source, doc: Doc, to: Output, settings: Settings, columns: number, rows: number) {
+export async function split(from: Source, doc: Doc, to: Output, settings: Settings, pieces: Pieces) {
   const image = await finished(from, doc);
-  return files(await task(codecFor(to), { type: 'split', id: 0, image, to, doc, settings, columns, rows }, [image.bitmap]));
+  return files(await task(codecFor(to), { type: 'split', id: 0, image, to, doc, settings, pieces }, [image.bitmap]));
 }
 export async function join(list: { from: Source; doc: Doc }[], options: JoinOptions): Promise<Uint8Array<ArrayBuffer>> {
   const images = await Promise.all(list.map(async ({ from, doc }) => ({ image: await finished(from, doc), doc })));
   return files(await task('png', { type: 'join', id: 0, images, options }, images.map((i) => i.image.bitmap)))[0];
+}
+export async function icons(from: Source, doc: Doc, sizes: { size: number; background?: string }[]) {
+  const image = await finished(from, doc);
+  return files(await task('png', { type: 'icons', id: 0, image, doc, sizes }, [image.bitmap]));
 }

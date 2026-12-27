@@ -20,6 +20,7 @@
   import Parts from './Parts.svelte';
   import Details from './Details.svelte';
   import Frames from './Frames.svelte';
+  import IconOptions from './IconOptions.svelte';
   import Upscale from './Upscale.svelte';
   import VideoPanel from './VideoPanel.svelte';
   import Split from './Split.svelte';
@@ -61,7 +62,7 @@
     } catch { pictureNote = `${file.name} could not be opened.`; }
   }
   const before = $derived({ w: crop.w * doc.upscale.scale, h: crop.h * doc.upscale.scale });
-  const resizeStart: Record<Resize['mode'], () => number> = { none: () => 0, percent: () => 50, longest: () => Math.min(2000, Math.max(before.w, before.h)), width: () => before.w, height: () => before.h, exact: () => before.w };
+  const resizeStart: Record<Resize['mode'], () => number> = { none: () => 0, percent: () => 50, longest: () => Math.min(2000, Math.max(before.w, before.h)), width: () => before.w, height: () => before.h, exact: () => before.w, megapixels: () => Math.round(Math.min(2, (before.w * before.h) / 1e6) * 100) / 100 || 0.01 };
   const sized = $derived(layout(doc, item.w, item.h)), result = $derived(sized.picture);
   /** The smallest size of a shape that holds a picture without shrinking it. */
   const around = (p: { w: number; h: number }, shape: number) => { const h = Math.max(p.h, p.w / shape), even = (v: number) => Math.min(16000, Math.round(v / 2) * 2); return { w: even(h * shape), h: even(h) }; };
@@ -103,7 +104,7 @@
     </select>
   </label>
   {#if to === 'bmp'}<p class="soft">BMP files are not compressed, so they are large.</p>
-  {:else if to === 'ico'}<p class="soft">Makes one icon file with 16, 32, 48 and 256 pixel versions. Crop to a square first for the best fit.</p>
+  {:else if to === 'ico'}<IconOptions {item} />
   {:else}
   <fieldset>
     <legend>Aim for</legend>
@@ -177,7 +178,7 @@
 {:else if editor.tool === 'resize'}
   <label class="field">Resize by
     <select value={doc.resize.mode} onchange={(e) => { const mode = e.currentTarget.value as Resize['mode']; part('resize', { mode, value: resizeStart[mode](), ...(mode === 'exact' && { height: before.h, fit: 'cover', fill: item.video ? '#000000' : '#ffffff' }) }); }}>
-      <option value="none">Keep the size</option><option value="percent">Percent</option><option value="longest">Longest side, at most</option><option value="width">Width</option><option value="height">Height</option><option value="exact">Exact width and height</option>
+      <option value="none">Keep the size</option><option value="percent">Percent</option><option value="longest">Longest side, at most</option><option value="width">Width</option><option value="height">Height</option><option value="megapixels">Total size in MP</option><option value="exact">Exact width and height</option>
     </select>
   </label>
   {#if doc.resize.mode === 'percent'}
@@ -201,9 +202,12 @@
       {#if doc.resize.fill === null && to === 'jpeg'}<p class="soft">JPG has no transparency, so the space will be white.</p>{/if}
       {/if}
     {/if}
+  {:else if doc.resize.mode === 'megapixels'}
+    <label class="field">Megapixels<input type="number" min="0.01" max="100" step="any" value={doc.resize.value} onchange={(e) => { const v = e.currentTarget.valueAsNumber; if (v >= 0.01 && v <= 100) part('resize', { value: v }); else e.currentTarget.value = String(doc.resize.value); }}></label>
   {:else if doc.resize.mode !== 'none'}
     <label class="field">Pixels<input type="number" min="1" max="16000" value={doc.resize.value} onchange={(e) => { const v = Math.round(e.currentTarget.valueAsNumber); if (v >= 1 && v <= 16000) part('resize', { value: v }); else e.currentTarget.value = String(doc.resize.value); }}></label>
   {/if}
+  {#if !item.video && doc.resize.mode !== 'none'}<label class="check"><input type="checkbox" checked={doc.resize.sharp ?? false} onchange={(e) => part('resize', { sharp: e.currentTarget.checked })}> Keep hard pixel edges (for pixel art)</label>{/if}
   <p>{before.w} × {before.h} becomes {result.w} × {result.h} px</p>
   {#if sized.inner.w > sized.crop.w * doc.upscale.scale || sized.inner.h > sized.crop.h * doc.upscale.scale}<p class="soft">Enlarging here can't add detail, so the image will look softer.{item.video ? '' : ' The AI upscaler keeps it sharper.'}</p>{/if}
 

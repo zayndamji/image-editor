@@ -3,8 +3,9 @@
   import { preview } from '../engine/pool';
   import { textBlock } from '../engine/render';
   import { still } from '../engine/source';
-  import { defaultDoc, paints, type HideBox, type Mark, type Stamp, type TextItem } from '../lib/doc';
+  import { defaultDoc, isUntouched, paints, type HideBox, type Mark, type Stamp, type TextItem } from '../lib/doc';
   import { fileSize, formatName } from '../lib/files';
+  import { edges } from '../lib/cuts';
   import { histogram } from '../lib/histogram';
   import { apply, invert, type Matrix } from '../lib/geometry';
   import { corners, fullMatrix, layout } from '../lib/layout';
@@ -12,6 +13,7 @@
   import { hasCorners, markPath, moveMark, setCorner } from '../lib/marks';
   import { player, unloads } from './player.svelte';
   import { editor, type Item } from './store.svelte';
+  import Original from './Original.svelte';
   import VideoPicture from './VideoPicture.svelte';
 
   let { item, active = $bindable() }: { item: Item; active: number } = $props();
@@ -27,6 +29,11 @@
   const box = $derived({ w: size.w * scale, h: size.h * scale, x: (width - size.w * scale) / 2 + pan.x, y: (height - size.h * scale) / 2 + pan.y });
   const comparing = $derived(editor.tool === 'compress'), tried = $derived(item.output ? null : item.tried);
   const toImage = $derived(fullMatrix(doc, item.w, item.h));
+  // Before and after: the original in place of the edits while something is held, or left of a line.
+  let held = $state(false), splitView = $state(false);
+  const changed = $derived(!item.video && !isUntouched(doc) && editor.tool !== 'compress');
+  const before = $derived(changed && (held || splitView));
+  $effect(() => { void item.id; void editor.tool; untrack(() => { held = false; splitView = false; }); });
 
   $effect(() => { void item.id; untrack(() => { zoom = null; pan = { x: 0, y: 0 }; }); });
   $effect(() => {
@@ -118,16 +125,16 @@
   let sketch = $state.raw<Mark | null>(null);
   function startMark(e: PointerEvent, kind: Mark['kind']) {
     if (fingers.size) return begin(e, () => {});
-    const a = onSource(e.clientX, e.clientY), round = (v: number) => Math.round(v * 10) / 10, start: [number, number] = [round(a.x), round(a.y)], free = kind === 'pen' || kind === 'highlighter';
-    const mark: Mark = { id: Date.now(), kind, ...editor.ink(kind), points: [start] };
+    const a = onSource(e.clientX, e.clientY), round = (v: number) => Math.round(v * 10) / 10, start: [number, number] = [round(a.x), round(a.y)], free = kind === 'pen' || kind === 'highlighter', step = kind === 'step';
+    const mark: Mark = { id: Date.now(), kind, ...editor.ink(kind), points: [start], ...(step && { n: Math.max(0, ...doc.marks.map((m) => m.n ?? 0)) + 1 }) };
     let last = { x: e.clientX, y: e.clientY };
     begin(e, (x, y) => {
       if (Math.hypot(x - last.x, y - last.y) < (free ? 2 : 0)) return;
       last = { x, y };
       const p = onSource(x, y), next: [number, number] = [round(p.x), round(p.y)];
-      sketch = { ...mark, points: free ? [...(sketch?.points ?? [start]), next] : [start, next] };
+      sketch = { ...mark, points: free ? [...(sketch?.points ?? [start]), next] : step ? [next] : [start, next] };
     });
-    if (free) sketch = mark;
+    if (free || step) sketch = mark;
     finish = () => {
       const made = sketch;
       if (!made) return;
@@ -147,7 +154,13 @@
       editMark(mark.id, () => (corner === null ? moveMark(mark, p.x - a.x, p.y - a.y) : setCorner(mark, corner, p.x, p.y)));
     });
   }
+  /** Holding B shows the original, unless a field is being typed in. */
+  function peek(e: KeyboardEvent) {
+    if (e.key.toLowerCase() === 'b' && !e.ctrlKey && !e.metaKey && !(e.target as HTMLElement).matches('input:not([type=range]):not([type=checkbox]), textarea, select')) held = e.type === 'keydown';
+  }
+  const holds = (e: KeyboardEvent) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); held = e.type === 'keydown'; } };
   function keys(e: KeyboardEvent) {
+    peek(e);
     if (e.key === 'Escape' && editor.picking) { editor.picking = null; return; }
     if ((e.key !== 'Delete' && e.key !== 'Backspace') || editor.tool !== 'draw' || editor.drawing !== 'select' || (e.target as HTMLElement).matches('input, textarea, select')) return;
     if (doc.marks.some((m) => m.id === active)) { e.preventDefault(); editor.removeMark(active); }
@@ -226,7 +239,7 @@
   }
 </script>
 
-<svelte:window onkeydown={keys} />
+<svelte:window onkeydown={keys} onkeyup={peek} onblur={() => (held = false)} />
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class={['stage', { draw: editor.tool === 'hide' || !!editor.picking || (editor.tool === 'draw' && editor.drawing !== 'select') }]} onpointerdowncapture={pickFirst} bind:this={stage} bind:clientWidth={width} bind:clientHeight={height}
   {@attach onwheel} onpointerdown={press} onpointermove={moved} onpointerup={ended} onpointercancel={ended}>
@@ -240,6 +253,13 @@
       <div class="after" style:clip-path="inset(0 0 0 {split}%)">{#if item.video && made.to !== 'gif'}<!-- svelte-ignore a11y_media_has_caption --><video src={made.url} aria-label="Compressed result" muted playsinline preload="auto" {@attach unloads} {@attach (el) => player.showAfter(el as HTMLVideoElement)}></video>
         {:else}<img src={made.url} alt="Compressed result" draggable="false">{/if}</div>
       <div class="split" style:left="{split}%" onpointerdown={moveSplit}><i></i></div>
+    {/if}
+    {#if before}
+      <div class="original" style:clip-path={held ? 'none' : `inset(0 ${Math.max(0, 100 - ((split / 100) * size.w - sizes.inset.x - sizes.space.x) / sizes.inner.w * 100)}% 0 0)`}
+        style:left="{(sizes.inset.x + sizes.space.x) * scale}px" style:top="{(sizes.inset.y + sizes.space.y) * scale}px" style:width="{sizes.inner.w * scale}px" style:height="{sizes.inner.h * scale}px">
+        <Original {item} {doc} />
+      </div>
+      {#if !held}<div class="split" style:left="{split}%" onpointerdown={moveSplit}><i></i></div>{/if}
     {/if}
     {#if editor.tool === 'hide'}
       <svg viewBox="0 0 {size.w} {size.h}">
@@ -268,8 +288,9 @@
         {/if}
       </svg>
     {:else if editor.tool === 'split'}
-      {#each { length: editor.pieces.columns - 1 } as _, i}<i class="cut" style:left="{((i + 1) / editor.pieces.columns) * 100}%"></i>{/each}
-      {#each { length: editor.pieces.rows - 1 } as _, i}<i class="cut across" style:top="{((i + 1) / editor.pieces.rows) * 100}%"></i>{/each}
+      {const at = $derived(edges(editor.pieces, size.w, size.h))}
+      {#each at.x.slice(1, -1) as x}<i class="cut" style:left="{(x / size.w) * 100}%"></i>{/each}
+      {#each at.y.slice(1, -1) as y}<i class="cut across" style:top="{(y / size.h) * 100}%"></i>{/each}
     {:else if editor.tool === 'picture'}
       {#each doc.stamps as s (s.id)}
         {#if !s.repeat}
@@ -301,6 +322,12 @@
 <div class="bar">
   {#if comparing && (tried || (made && item.output))}
     <label>Compare <input type="range" min="0" max="100" bind:value={split} aria-label="Before and after position"></label>
+  {:else if changed}
+    <span class="compare">
+      <button title="Hold to see the original (or hold B)" onpointerdown={() => (held = true)} onpointerup={() => (held = false)} onpointerleave={() => (held = false)} onpointercancel={() => (held = false)} onkeydown={holds} onkeyup={holds} oncontextmenu={(e) => e.preventDefault()}>See original</button>
+      <button aria-pressed={splitView} onclick={() => (splitView = !splitView)}>Split view</button>
+      {#if splitView}<input type="range" min="0" max="100" bind:value={split} aria-label="Before and after position">{/if}
+    </span>
   {:else}<span></span>{/if}
   <span class="zoom">
     <button onclick={() => zoomTo(scale / 1.5)} aria-label="Zoom out">−</button>
@@ -312,6 +339,8 @@
 </div>
 
 <style>
+  .compare { display: flex; align-items: center; gap: 4px; min-width: 0; } .compare button { padding: 4px 8px; white-space: nowrap; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .original { position: absolute; background: var(--checks); }
   .stage { position: relative; overflow: hidden; flex: 1; min-height: 0; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
   .stage:active { cursor: grabbing; }
   .stage.draw { cursor: crosshair; }
@@ -336,7 +365,7 @@
   .cut.across { top: auto; bottom: auto; left: 0; right: 0; width: auto; height: 1px; }
   .text { position: absolute; white-space: pre; overflow: hidden; text-align: center; line-height: 1.2; color: transparent; outline: 1px dashed #fff; box-shadow: 0 0 0 1px #0008; cursor: move; min-width: 1em; }
   .text.active { outline: 2px solid var(--accent); }
-  .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 12px; border-top: 1px solid var(--line); background: var(--panel); min-height: 41px; }
+  .bar { flex-wrap: wrap; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 12px; border-top: 1px solid var(--line); background: var(--panel); min-height: 41px; }
   .bar label { display: flex; align-items: center; gap: 8px; min-width: 0; } .bar input { accent-color: var(--accent); min-width: 0; }
   .zoom { display: flex; align-items: center; gap: 2px; } .zoom button { border-color: transparent; background: none; padding: 4px 8px; white-space: nowrap; }
   output { min-width: 3.2em; text-align: center; font-variant-numeric: tabular-nums; }

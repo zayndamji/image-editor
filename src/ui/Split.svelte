@@ -1,5 +1,6 @@
 <script lang="ts">
   import { split } from '../engine/pool';
+  import { edges, type Pieces } from '../lib/cuts';
   import { layout } from '../lib/layout';
   import Slider from './Slider.svelte';
   import type { Output } from '../lib/files';
@@ -7,22 +8,46 @@
 
   let { item }: { item: Item } = $props();
   let busy = $state(false), note = $state('');
-  const n = $derived(editor.pieces.columns * editor.pieces.rows), size = $derived(layout(item.doc, item.w, item.h).out);
+  const pieces = $derived(editor.pieces), size = $derived(layout(item.doc, item.w, item.h).out);
+  const at = $derived(edges(pieces, size.w, size.h)), columns = $derived(at.x.length - 1), n = $derived(columns * (at.y.length - 1));
+  const set = (change: Partial<Pieces>) => (editor.pieces = { ...editor.pieces, ...change });
+  const pixels = (key: 'width' | 'height', e: Event & { currentTarget: HTMLInputElement }) => {
+    const v = Math.round(e.currentTarget.valueAsNumber);
+    if (v >= 1) set({ [key]: v });
+    e.currentTarget.value = String(editor.pieces[key]);
+  };
   async function run() {
     busy = true;
     note = '';
     try {
-      const to = outputOf(item, editor.settings) as Output, still = to === 'ico' ? 'png' : to, { columns, rows } = editor.pieces;
-      const files = await split(item, item.doc, still, { ...editor.settings, mode: 'quality' }, columns, rows);
+      const to = outputOf(item, editor.settings) as Output, still = to === 'ico' ? 'png' : to, across = columns;
+      const files = await split(item, item.doc, still, { ...editor.settings, mode: 'quality' }, editor.pieces);
       const base = item.name.replace(/\.[^.]+$/, ''), end = still === 'jpeg' ? 'jpg' : still;
-      editor.saveZip(files.map((data, i) => ({ name: `${base}-row${Math.floor(i / columns) + 1}-column${(i % columns) + 1}.${end}`, data })), `${base}-pieces.zip`);
+      editor.saveZip(files.map((data, i) => ({ name: `${base}-row${Math.floor(i / across) + 1}-column${(i % across) + 1}.${end}`, data })), `${base}-pieces.zip`);
     } catch (e) { note = (e as Error).message; } finally { busy = false; }
   }
 </script>
 
-<Slider label="Columns" value={editor.pieces.columns} min={1} max={20} onchange={(columns) => (editor.pieces = { ...editor.pieces, columns })} />
-<Slider label="Rows" value={editor.pieces.rows} min={1} max={20} onchange={(rows) => (editor.pieces = { ...editor.pieces, rows })} />
-<p>Each piece is about {Math.round(size.w / editor.pieces.columns)} × {Math.round(size.h / editor.pieces.rows)} px.</p>
+<label class="field">Cut into
+  <select value={pieces.by} onchange={(e) => set({ by: e.currentTarget.value as Pieces['by'] })}><option value="grid">Columns and rows</option><option value="size">Pieces of a size</option><option value="cuts">Cuts where I say</option></select>
+</label>
+{#if pieces.by === 'grid'}
+  <Slider label="Columns" value={pieces.columns} min={1} max={20} onchange={(columns) => set({ columns })} />
+  <Slider label="Rows" value={pieces.rows} min={1} max={20} onchange={(rows) => set({ rows })} />
+  <p>Each piece is about {Math.round(size.w / pieces.columns)} × {Math.round(size.h / pieces.rows)} px.</p>
+{:else if pieces.by === 'size'}
+  <div class="pair">
+    <label class="field">Piece width<input type="number" min="1" value={pieces.width} onchange={(e) => pixels('width', e)}></label>
+    <label class="field">Piece height<input type="number" min="1" value={pieces.height} onchange={(e) => pixels('height', e)}></label>
+  </div>
+  <p>{columns} across and {at.y.length - 1} down. The last pieces can be smaller.</p>
+{:else}
+  <label class="field">Cut at, from the left<input type="text" inputmode="numeric" placeholder="400, 800" value={pieces.across} oninput={(e) => set({ across: e.currentTarget.value })}></label>
+  <label class="field">Cut at, from the top<input type="text" inputmode="numeric" placeholder="300" value={pieces.down} oninput={(e) => set({ down: e.currentTarget.value })}></label>
+  <p class="soft">Numbers in pixels, with spaces or commas between them. The image is {size.w} × {size.h} px.</p>
+{/if}
 <button class="main" onclick={run} disabled={busy || n < 2}>{busy ? 'Splitting…' : `Save ${n} pieces as a zip`}</button>
-<p class="soft">Pieces use the setup and shown under Compress and convert.</p>
+<p class="soft">Pieces use the setup shown under Compress and convert.</p>
 {#if note}<p role="alert">{note}</p>{/if}
+
+<style>p { margin: 0; } input[type='text'] { border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 6px 10px; }</style>

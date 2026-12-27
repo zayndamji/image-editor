@@ -54,6 +54,8 @@ export interface TextItem extends Timed {
   shadow?: boolean;
   /** From -100 to 100: a smile to an arch. */
   curve?: number;
+  /** Gives the box behind the text a tail, like a speech bubble. */
+  bubble?: boolean;
   /** The person's own font file. */
   face?: FontFile | null;
 }
@@ -62,7 +64,9 @@ export interface TextItem extends Timed {
  * changes. All but pen and highlighter have two: the ends, or opposite corners. `size` is a percentage of the
  * original's shorter side.
  */
-export interface Mark extends Timed { id: number; kind: 'pen' | 'highlighter' | 'arrow' | 'line' | 'box' | 'oval'; points: [number, number][]; color: string; size: number; fill: boolean }
+export interface Mark extends Timed { id: number; kind: 'pen' | 'highlighter' | 'arrow' | 'line' | 'box' | 'oval' | 'step'; points: [number, number][]; color: string; size: number; fill: boolean;
+  /** The number on a step marker. */
+  n?: number }
 /** Pixels of a picture placed on the image. Compared and written out by `id` alone, since the pixels never change. */
 export class Picture {
   constructor(readonly id: string, readonly width: number, readonly height: number, readonly data: Uint8ClampedArray<ArrayBuffer>) {}
@@ -114,6 +118,8 @@ export interface Settings {
   /** Lower the quality when a file would come out larger than the original. */
   neverLarger: boolean;
   video: VideoSettings;
+  /** The pictures inside an .ico file. */
+  icoSizes?: number[];
 }
 
 export const defaultDoc: Doc = {

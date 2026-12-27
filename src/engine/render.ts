@@ -6,7 +6,7 @@ import { arrange, type JoinOptions } from '../lib/join';
 import { markPath } from '../lib/marks';
 import { outline } from '../lib/outline';
 import { presetAdjust } from '../lib/presets';
-import { resample } from '../lib/resample';
+import { nearest, resample } from '../lib/resample';
 import { plainText, wrapText, type Subtitles } from '../lib/subtitles';
 import { layoutText } from '../lib/textlayout';
 import { useFont } from './fontfile';
@@ -36,17 +36,17 @@ export function render({ bitmap: source, place }: Pick<Still, 'bitmap' | 'place'
   const o = matrix(finalShape(doc, W, H), W, H), m: Matrix = [o[0], o[1], o[2], o[3], ...scaled(apply(o, x, y), grow)];
 
   let ctx: Ctx;
-  if (k === 1 && (w !== cw || h !== ch)) {
+  if (k === 1 && (w !== cw || h !== ch)) { // the real file, resized here
     const big = canvas(cw, ch);
     big.setTransform(...m);
     big.drawImage(source, 0, 0);
-    const small = resample(big.getImageData(0, 0, cw, ch).data, cw, ch, w, h);
+    const small = (doc.resize.sharp ? nearest : resample)(big.getImageData(0, 0, cw, ch).data, cw, ch, w, h);
     ctx = canvas(w, h);
     ctx.putImageData(new ImageData(small as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
   } else {
     ctx = canvas(w, h);
     const sx = w / cw, sy = h / ch;
-    ctx.imageSmoothingEnabled = doc.shape.angle !== 0 || sx !== 1 || sy !== 1;
+    ctx.imageSmoothingEnabled = !doc.resize.sharp && (doc.shape.angle !== 0 || sx !== 1 || sy !== 1);
     ctx.setTransform(m[0] * sx, m[1] * sy, m[2] * sx, m[3] * sy, m[4] * sx, m[5] * sy);
     ctx.drawImage(source, 0, 0);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -171,6 +171,14 @@ function draw(ctx: Ctx, mark: Mark, m: Matrix, W: number, H: number) {
   ctx.lineCap = 'round';
   if (line) ctx.stroke(new Path2D(line));
   if (solid) ctx.fill(new Path2D(solid));
+  if (mark.kind === 'step') {
+    const [x, y] = mark.points[0], at = apply(m, x, y), [r, g, b] = fx.hexToRgb(mark.color);
+    ctx.fillStyle = r * 0.3 + g * 0.6 + b * 0.1 > 160 ? '#000' : '#fff';
+    ctx.font = `700 ${width * 3.4}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(mark.n ?? 1), at.x, at.y + width * 0.2);
+  }
   ctx.restore();
 }
 
@@ -323,7 +331,14 @@ function text(ctx: Ctx, t: TextItem) {
     if (t.background) {
       ctx.fillStyle = t.background;
       ctx.beginPath();
-      ctx.roundRect(-w / 2 - size * 0.3, -h / 2 - size * 0.1, w + size * 0.6, h + size * 0.2, size * 0.15);
+      ctx.roundRect(-w / 2 - size * 0.3, -h / 2 - size * 0.1, w + size * 0.6, h + size * 0.2, size * (t.bubble ? 0.5 : 0.15));
+      if (t.bubble) { // a tail to the lower left
+        const under = h / 2 + size * 0.1;
+        ctx.moveTo(-w * 0.2, under - 1);
+        ctx.lineTo(-w * 0.2 - size * 0.45, under + size * 0.8);
+        ctx.lineTo(-w * 0.2 + size * 0.45, under - 1);
+        ctx.closePath();
+      }
       ctx.fill();
     }
     // The shadow falls from whatever is lowest, so it is not drawn twice.

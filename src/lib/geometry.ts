@@ -16,7 +16,9 @@ export interface Edits {
 }
 export type Matrix = [number, number, number, number, number, number];
 export interface Resize {
-  mode: 'none' | 'percent' | 'longest' | 'width' | 'height' | 'exact'; value: number;
+  mode: 'none' | 'percent' | 'longest' | 'width' | 'height' | 'exact' | 'megapixels'; value: number;
+  /** Keep pixels as hard squares, for pixel art, in place of smoothing. */
+  sharp?: boolean;
   /** For an exact size, `value` is its width. A different shape is cut to fit, given space around, or stretched. */
   height?: number; fit?: 'cover' | 'contain' | 'stretch';
   /** The color of the space, or null for none. */
@@ -152,6 +154,7 @@ export function resizedSize(w: number, h: number, r: Resize) {
   if (r.mode === 'none' || !(r.value > 0)) return { w, h };
   if (r.mode === 'exact') return { w: r.value, h: r.height ?? h };
   const k = r.mode === 'percent' ? r.value / 100
+    : r.mode === 'megapixels' ? Math.sqrt((r.value * 1e6) / (w * h))
     : r.mode === 'longest' ? Math.min(1, r.value / Math.max(w, h))
     : r.mode === 'width' ? r.value / w : r.value / h;
   return { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };

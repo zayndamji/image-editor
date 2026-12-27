@@ -22,6 +22,11 @@ export function markPath(mark: Mark, m: Matrix, w: number, h: number): { line: s
   const width = (mark.size / 100) * Math.min(w, h) * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
   const place = ([x, y]: Point): Point => { const p = apply(m, x, y); return [p.x, p.y]; };
   const [a, b = a] = mark.points, points = mark.points.map(place);
+  if (mark.kind === 'step') {
+    const [x, y] = points[0], r = width * 3, k = r * 0.5523;
+    const p = (a: number, b: number) => at([x + a, y + b]);
+    return { line: '', solid: `M${p(r, 0)}C${p(r, k)} ${p(k, r)} ${p(0, r)}C${p(-k, r)} ${p(-r, k)} ${p(-r, 0)}C${p(-r, -k)} ${p(-k, -r)} ${p(0, -r)}C${p(k, -r)} ${p(r, -k)} ${p(r, 0)}Z`, width };
+  }
   if (mark.kind === 'pen' || mark.kind === 'highlighter') return { line: smooth(points), solid: '', width };
   if (mark.kind === 'box' || mark.kind === 'oval') {
     let d: string;
@@ -44,4 +49,4 @@ export function markPath(mark: Mark, m: Matrix, w: number, h: number): { line: s
 export const moveMark = (mark: Mark, x: number, y: number): Mark => ({ ...mark, points: mark.points.map((p): Point => [p[0] + x, p[1] + y]) });
 /** Moves one end of a line, or one corner of a box or oval. */
 export const setCorner = (mark: Mark, corner: number, x: number, y: number): Mark => ({ ...mark, points: mark.points.map((p, i): Point => (i === corner ? [x, y] : p)) });
-export const hasCorners = (mark: Mark) => mark.kind !== 'pen' && mark.kind !== 'highlighter';
+export const hasCorners = (mark: Mark) => mark.kind !== 'pen' && mark.kind !== 'highlighter' && mark.kind !== 'step';

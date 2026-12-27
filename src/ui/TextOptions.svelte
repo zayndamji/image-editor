@@ -12,10 +12,13 @@
   const label = $derived(doc.text.find((t) => t.id === active) ?? doc.text.at(-1));
   const edit = (change: Partial<TextItem>) => { const id = label!.id; editor.edit(`text-${id}-${Object.keys(change)}`, (d) => ({ ...d, text: d.text.map((t) => (t.id === id ? { ...t, ...change } : t)) })); };
 
-  function add(kind: 'plain' | 'watermark' | 'caption') {
+  const stickers = ['😀', '😂', '😍', '😎', '🤔', '👍', '👎', '❤️', '⭐', '🔥', '🎉', '✅', '❌', '➡️', '⬅️', '⚠️'];
+  function add(kind: 'plain' | 'watermark' | 'caption' | 'bubble' | 'sticker', sticker = '') {
     const id = Date.now(), base: TextItem = { id, text: 'Your text', x: 0.5, y: 0.5, size: 10, color: '#ffffff', opacity: 100, angle: 0, font: fonts[0][0], bold: true, outline: false, repeat: false };
     const next = kind === 'watermark' ? { ...base, text: '© Your name', size: 5, opacity: 35, angle: -30, repeat: true }
-      : kind === 'caption' ? { ...base, text: 'TOP TEXT', y: doc.text.some((t) => t.y < 0.3) ? 0.9 : 0.1, font: impact, bold: false, outline: true } : base;
+      : kind === 'caption' ? { ...base, text: 'TOP TEXT', y: doc.text.some((t) => t.y < 0.3) ? 0.9 : 0.1, font: impact, bold: false, outline: true }
+      : kind === 'bubble' ? { ...base, text: 'Hello!', size: 8, color: '#111111', background: '#ffffff', bubble: true, bold: false }
+      : kind === 'sticker' ? { ...base, text: sticker, size: 18, bold: false, x: 0.5 + (doc.text.length % 5) * 0.09 } : base; // not all on one spot
     active = id;
     editor.edit(`text-${id}`, (d) => ({ ...d, text: [...d.text, next] }));
   }
@@ -30,7 +33,11 @@
   const aligns = [['left', 'Left'], ['center', 'Center'], ['right', 'Right']] as const;
 </script>
 
-<div class="add"><button onclick={() => add('plain')}>Add text</button><button onclick={() => add('watermark')}>Add watermark</button><button onclick={() => add('caption')}>Add meme caption</button></div>
+<div class="add"><button onclick={() => add('plain')}>Add text</button><button onclick={() => add('watermark')}>Add watermark</button><button onclick={() => add('caption')}>Add meme caption</button><button onclick={() => add('bubble')}>Add speech bubble</button></div>
+<details>
+  <summary>Stickers</summary>
+  <div class="stickers">{#each stickers as s}<button aria-label="Add {s}" onclick={() => add('sticker', s)}>{s}</button>{/each}</div>
+</details>
 {#if label}
   <label class="field">Text<textarea rows="2" value={label.text} oninput={(e) => edit({ text: e.currentTarget.value })}></textarea></label>
   <label class="field">Font
@@ -59,7 +66,8 @@
   <label class="check"><input type="checkbox" checked={label.repeat} onchange={(e) => edit({ repeat: e.currentTarget.checked })}> Repeat across the {thing}</label>
   <details>
     <summary>Box, shadow, spacing and curve</summary>
-    <label class="check"><input type="checkbox" checked={!!label.background} onchange={(e) => edit({ background: e.currentTarget.checked ? '#000000' : null })}> Box behind the text</label>
+    <label class="check"><input type="checkbox" checked={!!label.background} onchange={(e) => edit({ background: e.currentTarget.checked ? '#000000' : null, bubble: false })}> Box behind the text</label>
+    {#if label.background}<label class="check"><input type="checkbox" checked={label.bubble ?? false} onchange={(e) => edit({ bubble: e.currentTarget.checked })}> Speech bubble tail</label>{/if}
     {#if label.background}<ColorField label="Box color" value={label.background} onchange={(background) => edit({ background })} />{/if}
     <label class="check"><input type="checkbox" checked={label.shadow ?? false} onchange={(e) => edit({ shadow: e.currentTarget.checked })}> Shadow</label>
     <Slider label="Letter spacing" value={label.spacing ?? 0} min={-10} max={100} unit="%" onchange={(spacing) => edit({ spacing })} />
@@ -74,6 +82,7 @@
 <style>
   .add { display: grid; gap: 6px; }
   .row { display: flex; gap: 16px; }
+  .stickers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .stickers button { font-size: 22px; padding: 4px; }
   fieldset { display: flex; flex-wrap: wrap; gap: 6px; }
   details { display: grid; gap: 14px; } details > :global(*) { margin-top: 14px; } details > summary { margin-top: 0; cursor: pointer; }
   p { margin: 0; }

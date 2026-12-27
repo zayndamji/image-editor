@@ -8,6 +8,7 @@ An editor for photos, videos, sound, text and PDF on one page, with a tab for ea
 - Open MP4, MOV, WebM and MKV videos. Play, trim, crop, rotate and resize them, change their speed or volume, or remove the sound.
 - Put text, a logo or drawings on a video, and cover or blur areas, for all of it or only between two times.
 - Take the shaking out of a video.
+- Replace a green or blue screen with a color, a gradient or a picture.
 - Play a video backwards, there and back or several times, freeze a frame, and fade in and out.
 - Record the screen, a webcam or both.
 - Fit a video or photo into another shape over a blurred copy of itself, with borders and rounded corners.
@@ -17,12 +18,14 @@ An editor for photos, videos, sound, text and PDF on one page, with a tab for ea
 - Join video clips, each with its own edits, straight or with fades between them. Open a video's sound in the audio editor.
 - Compress a video with a ready-made setup, to a quality, or to a file size in MB. Save it as AV1 (smallest), WebM, MP4, MOV, MKV or GIF, or change only the kind of file without losing quality, or save frames as images, one, many or on a contact sheet.
 - Compress an image with a ready-made setup (AVIF, WebP or JPG), to a quality, or to a file size in KB. Save as JPG, PNG, WebP, AVIF, GIF, BMP or ICO.
-- Crop, rotate, flip, straighten, resize by one side or to an exact size, and add borders, space or rounded corners.
+- Crop, also to a circle or by trimming empty edges, rotate, flip, straighten, resize by one side, by megapixels or to an exact size, and add borders, frames, shadows, space or rounded corners.
+- Make icons and a full favicon set.
 - Enlarge a photo 2 or 4 times with the AI upscaler, which adds believable detail.
-- Join images into a row, column, grid or animated GIF. Split one into pieces.
-- Adjust color, highlights and shadows, bend tone curves, apply looks such as grayscale or sepia, blur, sharpen, pixelate, on photos and videos.
-- Draw arrows, lines, boxes, ovals, highlights and freehand lines.
-- Make a color transparent, hide private areas, add text, a logo or a watermark. Pick any color from the image.
+- Join images into a row, column, grid or animated GIF. Split one into pieces by number, size or your own cuts.
+- Adjust color, exposure, highlights and shadows, by hand or automatically, bend tone curves, apply filters and looks such as grayscale or sepia, blur, sharpen, pixelate, on photos and videos.
+- Replace a color in a photo. Compare a photo with the original while you edit.
+- Draw arrows, lines, boxes, ovals, highlights and freehand lines, and add numbered steps, speech bubbles and stickers.
+- Make colors transparent, hide private areas of any shape, add styled or curved text in your own font, a logo or a watermark. Pick any color from the image.
 - Turn photos into a video slideshow with fades, a slow zoom and music.
 - Edit an animated GIF and keep it moving, change its speed, or save its frames.
 - See dimensions and main colors, or copy an image as Base64.

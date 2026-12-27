@@ -9,6 +9,7 @@ import type { Codec } from './protocol';
 import type { Settings } from '../lib/doc';
 import { encodeBmp, encodeIco } from '../lib/bmp';
 import type { Output } from '../lib/files';
+import { squarePixels } from '../lib/icon';
 import { encodeGif, type GifFrame } from '../lib/gif';
 import { encodeIndexedPng } from '../lib/png';
 import { quantize } from '../lib/quantize';
@@ -47,22 +48,18 @@ const run = (module: any, p: Pixels, options: object): Uint8Array => {
 
 export const pngExact = async (p: Pixels): Promise<Uint8Array> => { await codec('png'); return optimise_raw(p.data, p.width, p.height, 2, false, true); };
 
-const encoders: Record<Exclude<Output, 'gif'>, Encoder> = {
+async function ico(p: Pixels, sizes: number[]): Promise<Uint8Array> {
+  const icons = [];
+  for (const size of sizes) icons.push({ size, png: await pngExact({ data: squarePixels(p, size), width: size, height: size }) });
+  return encodeIco(icons);
+}
+
+const encoders: Record<Exclude<Output, 'gif' | 'ico'>, Encoder> = {
   jpeg: async (p, quality) => run(await codec('jpeg'), p, { ...jpegDefaults, quality }),
   webp: async (p, quality, lossless) =>
     run(await codec('webp'), p, { ...webpDefaults, quality, lossless: lossless ? 1 : 0, exact: 0, use_sharp_yuv: 1 }),
   avif: async (p, quality) => run(await codec('avif'), p, { ...avifDefaults, quality, speed: p.width * p.height > 4e6 ? 8 : 6 }),
   bmp: async (p) => encodeBmp(p.data, p.width, p.height),
-  ico: async (p) => {
-    const icons = [];
-    for (const size of [16, 32, 48, 256]) {
-      const k = size / Math.max(p.width, p.height), w = Math.max(1, Math.round(p.width * k)), h = Math.max(1, Math.round(p.height * k));
-      const small = resample(p.data, p.width, p.height, w, h), data = new Uint8ClampedArray(size * size * 4);
-      for (let y = 0; y < h; y++) data.set(small.subarray(y * w * 4, (y + 1) * w * 4), ((y + ((size - h) >> 1)) * size + ((size - w) >> 1)) * 4);
-      icons.push({ size, png: await pngExact({ data, width: size, height: size }) });
-    }
-    return encodeIco(icons);
-  },
   png: async (p, colors, lossless) => {
     if (lossless) return pngExact(p);
     await codec('png');
@@ -78,13 +75,17 @@ export interface Encoded { bytes: Uint8Array; size: number; width: number; heigh
 export async function encode(p: Pixels, format: Output, s: Settings, limitTo: number | null = null): Promise<Encoded> {
   if (format === 'gif') return encodeAnimation([{ data: p.data, delay: 0 }], p.width, p.height, s);
   if (format === 'jpeg' || format === 'bmp') flatten(p.data);
+  if (format === 'ico') {
+    const bytes = await ico(p, s.icoSizes?.length ? s.icoSizes : [16, 32, 48, 256]);
+    return { bytes, size: bytes.length, width: p.width, height: p.height, value: s.quality, fits: true };
+  }
   const encoder = encoders[format];
   const lossless = s.lossless && (format === 'png' || format === 'webp');
   const at = async (q: Pixels, value: number, exact = false) => {
     const bytes = await encoder(q, value, exact);
     return { bytes, size: bytes.length };
   };
-  if (s.mode === 'quality' || format === 'bmp' || format === 'ico') {
+  if (s.mode === 'quality' || format === 'bmp') {
     const value = format === 'png' ? s.colors : s.quality;
     const size = { width: p.width, height: p.height }, first = await at(p, value, lossless);
     const lossy = !lossless && (format === 'jpeg' || format === 'webp' || format === 'avif');

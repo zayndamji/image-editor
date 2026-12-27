@@ -1,3 +1,4 @@
+import type { Pieces } from '../lib/cuts';
 import type { Doc, Settings } from '../lib/doc';
 import type { Output } from '../lib/files';
 import type { JoinOptions } from '../lib/join';
@@ -15,7 +16,9 @@ export type Request =
   | { type: 'encode'; id: number; frames: Still[]; original: ArrayBuffer | null; canClean: boolean; limit: number | null; to: Output; doc: Doc; settings: Settings }
   | { type: 'preview'; id: number; image: Still | null; doc: Doc; maxSide: number } // null: same image as last time
   | { type: 'import'; id: number; format: 'heic' | 'tiff'; bytes: ArrayBuffer }
-  | { type: 'split'; id: number; image: Still; to: Output; doc: Doc; settings: Settings; columns: number; rows: number }
+  | { type: 'split'; id: number; image: Still; to: Output; doc: Doc; settings: Settings; pieces: Pieces }
+  /** PNG icons of each size, on `background` where one is given for that size. */
+  | { type: 'icons'; id: number; image: Still; doc: Doc; sizes: { size: number; background?: string }[] }
   | { type: 'join'; id: number; images: { image: Still; doc: Doc }[]; options: JoinOptions };
 
 export interface Made {

@@ -52,3 +52,13 @@ export function resample(src: Uint8ClampedArray, w: number, h: number, W: number
   }
   return out;
 }
+
+/** Takes the nearest pixel, so pixel art stays crisp and no new colors appear. */
+export function nearest(src: Uint8ClampedArray, w: number, h: number, W: number, H: number): Uint8ClampedArray {
+  const from = new Uint32Array(src.buffer, src.byteOffset, w * h), out = new Uint8ClampedArray(W * H * 4), to = new Uint32Array(out.buffer);
+  for (let y = 0; y < H; y++) {
+    const row = Math.min(h - 1, Math.floor(((y + 0.5) * h) / H)) * w;
+    for (let x = 0; x < W; x++) to[y * W + x] = from[row + Math.min(w - 1, Math.floor(((x + 0.5) * w) / W))];
+  }
+  return out;
+}
