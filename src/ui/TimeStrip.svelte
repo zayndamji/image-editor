@@ -62,7 +62,7 @@
   <button class="play" onclick={() => player.toggle()} aria-label={player.playing ? 'Pause' : 'Play'} title="{player.playing ? 'Pause' : 'Play'} (space)">
     <svg viewBox="0 0 16 16" aria-hidden="true">{#if player.playing}<path d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z" />{:else}<path d="M4 2l10 6-10 6z" />{/if}</svg>
   </button>
-  <output>{timeText(item.time)}<span class="soft">{` / ${timeText(info.duration)}`}</span></output>
+  <output aria-live="off">{timeText(item.time)}<span class="soft">{` / ${timeText(info.duration)}`}</span></output>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="strip" bind:this={strip} onpointerdown={press} onpointermove={move} onpointerup={() => (drag = null)} onpointercancel={() => (drag = null)}>
     <canvas bind:this={canvas}></canvas>

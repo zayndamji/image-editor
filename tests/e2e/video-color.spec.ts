@@ -33,7 +33,7 @@ test.describe('looks the same on a video as on a photo', () => {
     await openVideo(page, 'phone.mov');
     await tool(page, 'Save frames');
     await page.getByRole('button', { name: 'Open as an image' }).click();
-    await expect(page.locator('footer')).toContainText('PNG, 240 × 320');
+    await expect(page.locator('.document')).toContainText('PNG, 240 × 320');
     await tool(page, name);
     await change(page);
     await apply(page);

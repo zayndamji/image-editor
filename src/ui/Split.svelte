@@ -50,4 +50,4 @@
 <p class="soft">Pieces use the setup shown under Compress and convert.</p>
 {#if note}<p role="alert">{note}</p>{/if}
 
-<style>p { margin: 0; } input[type='text'] { border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 6px 10px; }</style>
+<style>p { margin: 0; } input[type='text'] { border: 1px solid var(--edge); border-radius: 4px; background: var(--field); padding: 6px 10px; }</style>

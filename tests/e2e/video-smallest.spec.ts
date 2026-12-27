@@ -64,10 +64,10 @@ test('stops the slow encoder at once', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
   await choose(page);
   await page.getByRole('button', { name: 'Compress', exact: true }).click();
-  await expect(page.locator('footer')).toContainText('Working…');
+  await expect(page.locator('.document')).toContainText('Working…');
   await page.waitForTimeout(1500);
   await page.getByRole('button', { name: 'Stop' }).click();
   await expect(page.getByText('Working…')).toHaveCount(0);
-  await expect(page.locator('footer')).toContainText('original');
+  await expect(page.locator('.document')).toContainText('original');
   await expect.poll(() => page.workers().length).toBeLessThan(2);
 });

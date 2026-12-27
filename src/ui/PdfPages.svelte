@@ -42,6 +42,6 @@
 <style>
   .split { display: grid; gap: 8px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 12px 0; }
   .split legend { float: left; width: 100%; }
-  input[type='text'], input[type='number'] { border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; }
+  input[type='text'], input[type='number'] { border: 1px solid var(--edge); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; }
   .wide { grid-column: 1 / -1; }
 </style>

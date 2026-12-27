@@ -89,7 +89,7 @@ test('stops when asked', async ({ editor: page }) => {
   await page.getByRole('button', { name: 'Stop' }).click();
   await upscaled(page);
   await expect(page.getByText(/2400 × 1600 px/)).toBeVisible();
-  await expect(page.getByText('Nothing to save yet.')).toBeVisible();
+  await expect(page.getByTitle('Nothing to save yet.')).toBeVisible();
 });
 
 test('says so when the browser cannot upscale', async ({ page }) => {

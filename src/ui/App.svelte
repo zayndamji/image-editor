@@ -20,6 +20,9 @@
   import { tabNames, tabs, type Tab } from './tabs.svelte';
   import TextTab from './TextTab.svelte';
   import { texts } from './texts.svelte';
+  import FolderOpen from '@lucide/svelte/icons/folder-open';
+  import SettingsIcon from '@lucide/svelte/icons/settings';
+  import { tabIcons } from './icons';
   import ZipWindow from './ZipWindow.svelte';
   import { zips } from './zips.svelte';
 
@@ -103,10 +106,12 @@
     <h1>Media editor</h1>
     <div class="tabs" role="tablist" aria-label="Kind of media" tabindex="-1" onkeydown={tabKeys}>
       {#each names as tab}
-        <button role="tab" id="tab-{tab}" aria-controls="editor" aria-selected={tabs.now === tab} tabindex={tabs.now === tab ? 0 : -1} onclick={() => go(tab)}>{tabNames[tab]}{#if count(tab)}<small>{` ${count(tab)}`}</small>{/if}</button>
+        {const Icon = $derived(tabIcons[tab])}
+        <button role="tab" id="tab-{tab}" aria-controls="editor" aria-selected={tabs.now === tab} tabindex={tabs.now === tab ? 0 : -1} onclick={() => go(tab)}><Icon size={17} strokeWidth={1.75} /><span>{tabNames[tab]}{#if count(tab)}<small>{` ${count(tab)}`}</small>{/if}</span></button>
       {/each}
     </div>
-    <button class="settings" onclick={() => (tabs.panel = 'settings')}>Settings</button>
+    <button class="files" aria-label="Open files" title="Open files ({mac ? '⌘O' : 'Ctrl+O'})" onclick={choose}><FolderOpen size={17} strokeWidth={1.75} />Open</button>
+    <button class="icon" aria-label="Settings" title="Settings and keyboard shortcuts" onclick={() => (tabs.panel = 'settings')}><SettingsIcon size={19} strokeWidth={1.75} /></button>
   </header>
   <Settings bind:open={tabs.panel} {mac} />
   <ZipWindow />
@@ -118,14 +123,15 @@
   .app { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
   main { display: contents; }
   .over::after { content: 'Drop to open'; position: fixed; inset: 0; display: grid; place-items: center; font-size: 24px; background: var(--panel); opacity: 0.92; border: 3px solid var(--accent); }
-  header { display: grid; grid-template-columns: 212px 1fr auto; align-items: stretch; background: var(--panel); border-bottom: 1px solid var(--line); }
-  h1 { font-size: 15px; margin: 0; padding: 0 14px; align-self: center; }
-  .tabs { display: flex; }
-  .tabs button { border: 0; border-radius: 0; background: none; padding: 10px 18px 8px; border-bottom: 3px solid transparent; color: var(--soft); white-space: nowrap; }
+  header { display: flex; align-items: center; gap: 8px; background: var(--panel); border-bottom: 1px solid var(--line); padding-right: 12px; min-width: 0; }
+  h1 { font-size: 15px; margin: 0; padding: 0 16px; white-space: nowrap; }
+  .tabs { display: flex; align-self: stretch; margin-right: auto; min-width: 0; }
+  .tabs button { display: flex; align-items: center; gap: 7px; border: 0; border-radius: 0; background: none; padding: 10px 16px 8px; border-bottom: 3px solid transparent; color: var(--soft); white-space: nowrap; }
   .tabs button:hover { background: var(--hover); color: var(--text); }
   .tabs button[aria-selected='true'] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
   .tabs button:focus-visible { outline-offset: -2px; }
-  .settings { border: 0; background: none; padding: 0 16px; color: var(--soft); } .settings:hover { color: var(--text); }
+  .files { display: flex; align-items: center; gap: 7px; }
   small { color: var(--soft); font-weight: 400; font-variant-numeric: tabular-nums; }
-  @media (max-width: 800px) { header { grid-template-columns: minmax(0, 1fr); } .settings { display: none; } h1 { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); } .tabs button { flex: 1; padding-inline: 6px; } }
+  /* On phones the open files have the button to add more. */
+  @media (max-width: 800px) { header { padding-right: 4px; gap: 0; } h1 { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); } .files, .tabs :global(svg) { display: none; } .tabs { flex: 1; } .tabs button { flex: 1; justify-content: center; padding-inline: 4px; } }
 </style>

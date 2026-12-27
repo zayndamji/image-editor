@@ -21,7 +21,7 @@ test('writes a new text, undoes by keyboard, names and saves it', async ({ edito
   await page.getByLabel('File name').fill('note.md');
   const { name, bytes } = await save(page);
   expect([name, bytes.toString()]).toEqual(['note.md', 'HELLO WORLD']);
-  await expect(page.getByText('Nothing to save yet.')).toBeVisible();
+  await expect(page.getByTitle('Nothing to save yet.')).toBeVisible();
 });
 
 test('opens text in its own tab, and finds and replaces', async ({ editor: page }) => {

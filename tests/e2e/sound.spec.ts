@@ -42,7 +42,7 @@ test('opens a sound in its own tab, and keeps only a selected part', async ({ ed
   await field(page, 'Start', '1');
   await field(page, 'End', '2.5');
   await page.getByRole('button', { name: 'Keep only this part' }).click();
-  await expect(page.locator('footer')).toContainText('0:01.5');
+  await expect(page.locator('.document')).toContainText('0:01.5');
   const { name, bytes } = await save(page), heard = await listen(page, bytes, 0.5, 1.25);
   expect(name).toBe('tone-edited.wav');
   expect(heard.seconds).toBeCloseTo(1.5, 2);
@@ -59,11 +59,11 @@ test('selects by dragging, removes that part, and undoes it', async ({ editor: p
   await page.mouse.up();
   await expect(page.getByText('0:01.0 selected.')).toBeVisible();
   await page.getByRole('button', { name: 'Remove this part' }).click();
-  await expect(page.locator('footer')).toContainText('0:03.0');
+  await expect(page.locator('.document')).toContainText('0:03.0');
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(page.locator('footer')).toContainText('0:04.0');
+  await expect(page.locator('.document')).toContainText('0:04.0');
   await page.getByRole('button', { name: 'Redo' }).click();
-  await expect(page.locator('footer')).toContainText('0:03.0');
+  await expect(page.locator('.document')).toContainText('0:03.0');
 });
 
 for (const [button, format, type] of [['Opus', 'ogg', 'ogg'], ['MP3', 'mp3', 'mp3'], ['M4A', 'm4a', 'm4a']]) {
@@ -72,7 +72,7 @@ for (const [button, format, type] of [['Opus', 'ogg', 'ogg'], ['MP3', 'mp3', 'mp
     await tool(page, 'Compress and convert');
     await page.getByRole('button', { name: button, exact: true }).click();
     await page.getByRole('button', { name: `Make ${button}` }).click();
-    await expect(page.locator('footer')).toContainText('smaller', { timeout: 15_000 });
+    await expect(page.locator('.document')).toContainText('smaller', { timeout: 15_000 });
     const { name, bytes } = await save(page), heard = await listen(page, bytes, 1, 3);
     expect(name).toBe(`tone.${format}`);
     expect(['m4a', 'mp4']).toContain(type === 'm4a' ? detectFormat(bytes) : 'm4a');
@@ -121,7 +121,7 @@ test('opens a video file that has only sound, and explains a damaged sound', asy
   await tool(page, 'Compress and convert');
   await page.getByRole('button', { name: 'M4A', exact: true }).click();
   await page.getByRole('button', { name: 'Make M4A' }).click();
-  await expect(page.locator('footer')).toContainText('smaller', { timeout: 15_000 });
+  await expect(page.locator('.document')).toContainText('smaller', { timeout: 15_000 });
   const { bytes } = await save(page);
   bytes.write('isom', 8); // now it looks like any MP4
   await page.reload();
@@ -200,7 +200,7 @@ test('shifts pitch, shapes tone, adds echo and compresses, each heard before it 
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await tool(page, 'Echo');
   await page.getByRole('button', { name: 'Hall', exact: true }).click();
-  await expect(page.locator('footer')).not.toContainText('0:04.0 edited');
+  await expect(page.locator('.document')).not.toContainText('0:04.0 edited');
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
   const heard = await listen(page, (await save(page)).bytes, 1);
   expect(heard.seconds).toBeGreaterThan(5);
@@ -217,9 +217,9 @@ test('removes pauses and reduces noise from the selected quiet part', async ({ e
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await tool(page, 'Remove silence');
   await page.getByRole('button', { name: 'Find and shorten pauses' }).click();
-  await expect(page.locator('footer')).toContainText('0:02.');
+  await expect(page.locator('.document')).toContainText('0:02.');
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(page.locator('footer')).toContainText('edited');
+  await expect(page.locator('.document')).toContainText('edited');
   const { channels } = samples((await save(page)).bytes);
   expect(channels[0].length / rate).toBeLessThan(2.8);
 });
@@ -296,23 +296,23 @@ test('copies, cuts and pastes, also into another sound, with buttons and keys', 
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': await canvas.convertToBlob() })]);
   });
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+v' : 'Control+v');
-  await expect(page.locator('footer')).toContainText('0:03.0');
+  await expect(page.locator('.document')).toContainText('0:03.0');
   await field(page, 'Start', '0');
   await field(page, 'End', '0.5');
   await page.getByRole('button', { name: 'Cut', exact: true }).click();
-  await expect(page.locator('footer')).toContainText('0:02.5');
+  await expect(page.locator('.document')).toContainText('0:02.5');
   await page.getByRole('button', { name: 'Paste', exact: true }).click();
-  await expect(page.locator('footer')).toContainText('0:03.0');
+  await expect(page.locator('.document')).toContainText('0:03.0');
   await page.getByRole('button', { name: 'Insert silence' }).click();
-  await expect(page.locator('footer')).toContainText('0:04.0');
+  await expect(page.locator('.document')).toContainText('0:04.0');
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
-  await expect(page.locator('footer')).toContainText('0:02.5');
+  await expect(page.locator('.document')).toContainText('0:02.5');
   const heard = await listen(page, (await save(page)).bytes, 0.7);
   expect(heard.seconds).toBeCloseTo(2.5, 1);
   await tool(page, 'Reverse and repeat');
   await page.getByRole('button', { name: 'Repeat the sound' }).click();
-  await expect(page.locator('footer')).toContainText('0:05.0');
+  await expect(page.locator('.document')).toContainText('0:05.0');
 });
 
 test('makes FLAC files that open again', async ({ editor: page }) => {
@@ -320,7 +320,7 @@ test('makes FLAC files that open again', async ({ editor: page }) => {
   await tool(page, 'Compress and convert');
   await page.getByRole('button', { name: 'FLAC', exact: true }).click();
   await page.getByRole('button', { name: 'Make FLAC' }).click();
-  await expect(page.locator('footer')).toContainText('smaller', { timeout: 15_000 });
+  await expect(page.locator('.document')).toContainText('smaller', { timeout: 15_000 });
   const { name, bytes } = await save(page), heard = await listen(page, bytes, 1, 3);
   expect(name).toBe('tone.flac');
   expect(detectFormat(bytes)).toBe('flac');
@@ -343,7 +343,7 @@ test('edits title, artist, album and cover, which are saved with the sound', asy
     await tool(page, 'Compress and convert');
     await page.getByRole('button', { name: format, exact: true }).click();
     await page.getByRole('button', { name: `Make ${format}` }).click();
-    await expect(page.locator('footer')).toContainText(/smaller|larger/, { timeout: 15_000 });
+    await expect(page.locator('.document')).toContainText(/smaller|larger/, { timeout: 15_000 });
     const { name, bytes } = await save(page);
     await open(page, { name: `tagged-${name}`, buffer: bytes });
     await page.getByRole('button', { name: new RegExp(`^tagged-${name}`) }).click();

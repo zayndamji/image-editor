@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { defaultSettings } from '../lib/doc';
   import { defaultSoundSettings } from '../lib/sound';
   import { remember, type Theme } from './remember.svelte';
   import { sounds } from './sounds.svelte';
@@ -16,7 +15,7 @@
     ['Video and sound', [['Space', 'Play or pause'], ['← →', 'One step back or forward, on the position'], ['Shift ← →', 'One second back or forward'], ['Home, End', 'To the start or end'], ['I, O', 'Start and end of a trim, for videos']]],
   ]);
   function reset() {
-    editor.set(defaultSettings);
+    editor.resetSettings();
     sounds.setOutput(defaultSoundSettings);
     note = 'The formats and qualities are back to how they came.';
   }

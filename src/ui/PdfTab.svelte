@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { ComponentProps } from 'svelte';
   import { fileSize } from '../lib/files';
   import { stepTarget } from '../lib/pdf-pages';
   import { margins, type PageSize } from '../lib/pdf-layout';
@@ -20,11 +19,12 @@
   import PdfView from './PdfView.svelte';
   import { pdfs, type PdfFile, type PdfTool } from './pdfs.svelte';
   import { pdfTools } from './catalog';
-  import Starts from './Starts.svelte';
+  import Bar from './Bar.svelte';
+  import Start from './Start.svelte';
   import Shell from './Shell.svelte';
   import { tabs } from './tabs.svelte';
 
-  const jobs: ComponentProps<typeof Starts>['jobs'] = [{ name: 'Join or split PDFs', tab: 'pdf', tool: 'pages' }, { name: 'Make a PDF smaller', tab: 'pdf', tool: 'compress' }, { name: 'Sign, or add text', tab: 'pdf', tool: 'annotate' }, { name: 'Fill in a form', tab: 'pdf', tool: 'forms' }, { name: 'Turn pages into images', tab: 'pdf', tool: 'export' }, { name: 'Remove private parts', tab: 'pdf', tool: 'hide' }];
+  const jobs = [{ name: 'Join or split PDFs', tool: 'pages' }, { name: 'Make a PDF smaller', tool: 'compress' }, { name: 'Sign, or add text', tool: 'annotate' }, { name: 'Fill in a form', tool: 'forms' }, { name: 'Turn pages into images', tool: 'export' }, { name: 'Remove private parts', tool: 'hide' }];
   let { choose }: { choose: () => void } = $props();
   const file = $derived(pdfs.chosen);
   /** Tools that work on all the pages at once show them all. The others show one, large. */
@@ -51,8 +51,8 @@
   }
 </script>
 
-<Shell bare={!file && !pdfs.locked.length && pdfs.tool !== 'images'} label="PDF" tools={pdfTools} bind:tool={pdfs.tool} files={pdfs.items.map((i) => ({ id: i.id, name: i.name, note: `${fileSize(i.size)}, ${i.state.pages.length} ${i.state.pages.length === 1 ? 'page' : 'pages'}` }))} chosen={file?.id ?? null}
-  onselect={(id) => (pdfs.chosen = pdfs.items.find((i) => i.id === id)!)} onclose={(id) => close(pdfs.items.find((i) => i.id === id)!)} more="Add files" onmore={choose} opening={0} footer={file && !pdfs.locked.length ? footer : undefined}>
+<Shell waiting={file || pdfs.locked.length || pdfs.tool === 'images' ? undefined : 'Open a PDF'} label="PDF" tools={pdfTools} bind:tool={pdfs.tool} files={pdfs.items.map((i) => ({ id: i.id, name: i.name, note: `${fileSize(i.size)}, ${i.state.pages.length} ${i.state.pages.length === 1 ? 'page' : 'pages'}` }))} chosen={file?.id ?? null}
+  onselect={(id) => (pdfs.chosen = pdfs.items.find((i) => i.id === id)!)} onclose={(id) => close(pdfs.items.find((i) => i.id === id)!)} more="Add files" onmore={choose} bar={file && !pdfs.locked.length ? bar : undefined}>
   {#snippet work()}
     {#if pdfs.locked.length}
       {#key pdfs.locked[0].id}<PdfUnlock waiting={pdfs.locked[0]} />{/key}
@@ -65,19 +65,19 @@
     {:else if file && pdfs.tool !== 'images'}
       {#key file.id}<PdfGrid items={thumbs} selected={file.selected} onselect={(ids) => file.select(ids)} onmove={(ids, to) => file.move(ids, to)} onstep={(ids, step) => file.move(ids, stepTarget(file.state.pages, ids, step))} onturn={(ids) => file.turn(90, ids)} ondelete={(ids) => file.drop(ids)} onopen={(at) => { file.page = at; pdfs.tool = 'annotate'; }} />{/key}
     {:else}
-      <div class="empty">
-        {#if pdfs.tool === 'images'}
+      {#if pdfs.tool === 'images'}
+        <div class="empty">
           <h2>Make a PDF from pictures</h2>
           <p>Drop pictures anywhere, or choose them. Each becomes a page, and you can reorder them first.</p>
           <p>{@render picker('Choose pictures', 'main')}</p>
-        {:else}
-          <h2>Open a PDF</h2>
-          <p>Drop files anywhere, or choose them.</p>
-          <p class="start"><button class="main" onclick={choose}>Choose files</button> <button onclick={() => (pdfs.tool = 'images')}>Make one from pictures</button></p>
-        {/if}
-        <p class="soft">Everything happens in this browser. Your files are never uploaded.</p>
-        {#if pdfs.tool !== 'images'}<Starts {jobs} {choose} />{/if}
-      </div>
+          <p class="soft">Everything happens in this browser. Your files are never uploaded.</p>
+        </div>
+      {:else}
+        <Start title="Open a PDF" lead="Drop files anywhere, or choose them." kinds="" {choose} {jobs}>
+          <button class="main" onclick={choose}>Choose files</button>
+          <button onclick={() => (pdfs.tool = 'images')}>Make one from pictures</button>
+        </Start>
+      {/if}
     {/if}
   {/snippet}
   {#snippet options()}
@@ -117,19 +117,17 @@
 {#snippet picker(text: string, kind = '')}
   <label class={['file', kind]}>{text}<input type="file" accept="image/*,.heic,.heif,.avif,.jxl,.tif,.tiff" multiple onchange={(e) => addImages(e.currentTarget)}></label>
 {/snippet}
-{#snippet footer()}
-  {#if file}
-    <p class="result"><b>{fileSize(file.size)}</b> {file.changed ? 'not saved ' : ''}<br><span class="soft">{file.name}</span></p>
-    <div class="row">
-      <button onclick={() => file.undo()} disabled={!file.canUndo}>Undo</button>
-      <button onclick={() => file.redo()} disabled={!file.canRedo}>Redo</button>
-      {#if pdfs.busy}<button onclick={() => pdfs.stop()}>Stop</button>{/if}
-      <button class="main" onclick={() => pdfs.save()} disabled={!!pdfs.busy}>{pdfs.busy || 'Save'}</button>
-    </div>
-  {/if}
-{/snippet}
+{#snippet bar()}{#if file}<Bar undo={() => file.undo()} redo={() => file.redo()} canUndo={file.canUndo} canRedo={file.canRedo} {about} {actions} />{/if}{/snippet}
+{#snippet about()}{#if file}
+  <p class="name">{file.name}</p>
+  {#if pdfs.busy}<p class="result soft" role="status">{pdfs.busy}</p>{:else}<p class="result"><b>{fileSize(file.size)}</b> <span class="soft">{file.state.pages.length} {file.state.pages.length === 1 ? 'page' : 'pages'}{file.changed ? ', not saved' : ''}</span></p>{/if}
+{/if}{/snippet}
+{#snippet actions()}{#if file}
+  {#if pdfs.busy}<button onclick={() => pdfs.stop()}>Stop</button>{/if}
+  <button class="main" onclick={() => pdfs.save()} disabled={!!pdfs.busy}>Save</button>
+{/if}{/snippet}
+
 
 <style>
-  .start { display: flex; gap: 8px; flex-wrap: wrap; }
   .file.main { display: inline-block; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 </style>

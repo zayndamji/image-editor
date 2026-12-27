@@ -63,7 +63,7 @@ test('compresses a video with music, to WebM', async ({ editor: page }) => {
   await apply(page);
   await tool(page, 'Compress and convert');
   await page.getByRole('button', { name: 'Compress', exact: true }).click();
-  await expect(page.locator('footer')).toContainText('WebM', { timeout: 25_000 });
+  await expect(page.locator('.document')).toContainText('WebM', { timeout: 25_000 });
   const { bytes } = await save(page);
   expect(Math.abs((await watch(page, bytes)).duration - 4)).toBeLessThan(0.1);
   expect(await pitch(page, bytes, 3000, 1, 3)).toBeGreaterThan(0.3);

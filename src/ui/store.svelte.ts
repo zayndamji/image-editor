@@ -5,6 +5,7 @@ import { releaseFonts } from '../engine/fontfile';
 import type { EncodeResult } from '../engine/protocol';
 import { upscaleImage, type Upscaled } from '../engine/upscale';
 import { drawn, pictureFile } from '../engine/picture-file';
+import { carry } from '../lib/carry';
 import { defaultDoc, defaultSettings, isUntouched, type Doc, type HideBox, type Mark, type Settings } from '../lib/doc';
 import { fileName, fillName } from '../lib/names';
 import { applyRecipe, readRecipes, type Recipe } from '../lib/recipes';
@@ -27,12 +28,18 @@ import type { ToolId } from './tools';
 /** The video part of the engine is large, so it loads with the first video. */
 export const videoEngine = () => import('../engine/video').catch(() => { throw new Error('The video tools could not be loaded. Connect to the internet once, then reload.'); });
 
+let lastUsed: Settings = savedSettings();
+
 export class Item {
   readonly id = crypto.randomUUID();
+  /** Stands in for a file until one is open, so that every tool's options can be seen and set. It has no picture. */
+  blank = false;
   /** The applied edits. */
   doc = $state.raw<Doc>(defaultDoc);
   /** The compression the person asked for, or null for a plain high-quality save. */
   output = $state.raw<Settings | null>(null);
+  /** The format and quality on screen for this file. Each file has its own, and starts with those last used. */
+  settings = $state.raw<Settings>(lastUsed);
   result = $state.raw<Result | null>(null);
   working = $state(false);
   error = $state('');
@@ -45,7 +52,7 @@ export class Item {
   trial = $state.raw<{ url: string; doc: Doc; settings: string; from: number; seconds: number; size: number; whole: number } | null>(null);
   setTrial(trial: Item['trial']) { if (this.trial) URL.revokeObjectURL(this.trial.url); this.trial = trial; }
   /** The trial, while edits and settings are still those it was made with. */
-  get tried() { const t = this.trial; return t && t.doc === this.doc && t.settings === JSON.stringify(editor.settings) ? t : null; }
+  get tried() { const t = this.trial; return t && t.doc === this.doc && t.settings === JSON.stringify(this.settings) ? t : null; }
   /** Where a video is paused or playing, in seconds. */
   time = $state(0);
   /** How many pages, pictures or layers the file holds, when known. */
@@ -164,8 +171,18 @@ function savedSettings(): Settings {
   return { ...defaultSettings, ...saved, video: { ...defaultVideoSettings, ...saved.video } };
 }
 
+function standIn(kind: 'photo' | 'video'): Item {
+  const video = kind === 'video' ? { url: '', info: { duration: 10, fps: 30, bitrate: 8e6, codec: 'avc', sound: 'aac', hdr: null, ramp: null, kind: 'mp4' } satisfies VideoInfo } : null;
+  const item = new Item(video ? 'video.mp4' : 'photo.jpg', 0, video ? 'mp4' : 'jpeg', new Blob(), new Blob(), 1600, video ? 900 : 1200, '', 1, video);
+  item.blank = true;
+  return item;
+}
+
 /** What a tab keeps to itself, so switching between photos and videos loses nothing. */
 class Room {
+  /** Holds what is set while nothing is open. */
+  readonly blank: Item;
+  constructor(kind: 'photo' | 'video') { this.blank = standIn(kind); }
   items = $state.raw<Item[]>([]);
   chosen = $state.raw<Item | null>(null);
   tool = $state<ToolId>('compress');
@@ -184,8 +201,8 @@ class Room {
 
 /** Edits photos and videos. Everything here is about the tab on screen, unless it says otherwise. */
 class Editor {
-  private rooms = $state.raw({ photo: new Room(), video: new Room() });
-  settings = $state.raw<Settings>(savedSettings());
+  private rooms = $state.raw({ photo: new Room('photo'), video: new Room('video') });
+  get settings() { return this.subject.settings; }
   pieces = $state.raw<Pieces>({ by: 'grid', columns: 3, rows: 3, width: 1000, height: 1000, across: '', down: '' });
   /** What a drag selects, in the tools that select a part of the image. */
   selecting = $state<Area['shape']>('rect');
@@ -208,7 +225,6 @@ class Editor {
   removeMark(id: number) { this.edit(`mark-${id}-remove`, (d) => ({ ...d, marks: d.marks.filter((m) => m.id !== id) })); }
   /** The color setting waiting for a click on the image. */
   picking = $state.raw<{ id: string; source: boolean; done: (color: string) => void } | null>(null);
-  opening = $state(0);
   /** Of the preview on screen, while a color tool is open on a photo. */
   histogram = $state.raw<Histogram | null>(null);
 
@@ -237,6 +253,8 @@ class Editor {
   /** Whether this is the file on screen, or the one that returns with its tab. */
   isChosen(item: Item) { return this.rooms[item.video ? 'video' : 'photo'].chosen === item; }
 
+  /** The file whose options are on screen: the chosen one, or the stand-in when nothing is open. */
+  get subject() { return this.chosen ?? this.room.blank; }
   get selected() { return this.chosen; }
   set selected(item: Item | null) { if (item === this.chosen) return; this.leave(); this.chosen?.rest(); this.chosen = item; item?.prepare(); }
   get tool() { return this.room.tool; }
@@ -256,8 +274,8 @@ class Editor {
   async open(files: Iterable<File>, show = false, sounds: File[] = [], older?: File[]): Promise<Item[]> {
     this.message = '';
     const failed: string[] = [], opened: Item[] = [], { rooms } = this;
+    const planned = (['photo', 'video'] as const).filter((k) => !rooms[k].items.length);
     for (const file of files) {
-      this.opening++;
       try {
         const item = await read(file);
         if (item.format === 'raw' && item.w * item.h < 2e6) failed.push(`${file.name} holds only a small preview, ${item.w} × ${item.h} px.`);
@@ -272,10 +290,21 @@ class Editor {
         if (e instanceof Error && e.message.endsWith(onlySound)) sounds.push(file);
         else if (older && e instanceof Error && e.message.endsWith(oldCodec)) older.push(file);
         else failed.push(e instanceof Error ? e.message : String(e));
-      } finally { this.opening--; }
+      }
     }
     this.message = failed.join(' ');
+    // Looked at only now, since options can also be set while the files open.
+    if (rooms === this.rooms) for (const kind of planned) if (rooms[kind].blank.edited) this.usePlan(rooms[kind]);
     return opened;
+  }
+  /** Gives the file on screen what was set before any was open, as one step that can be undone. Others opened with it stay as they are. */
+  private usePlan(room: Room) {
+    const item = room.chosen;
+    if (!item) return;
+    room.past = [...room.past, new Map(room.items.map((i) => [i.id, { doc: i.doc, output: i.output }]))];
+    item.doc = carry(room.blank.doc, room.blank, item);
+    room.blank.doc = defaultDoc;
+    item.prepare();
   }
 
   remove(item: Item) {
@@ -309,7 +338,7 @@ class Editor {
     for (const kind of ['photo', 'video'] as const) {
       const room = this.rooms[kind], items = room.items;
       for (const i of items) discard(i);
-      this.rooms = { ...this.rooms, [kind]: new Room() };
+      this.rooms = { ...this.rooms, [kind]: new Room(kind) };
     }
     releaseEncoders();
     releaseFonts();
@@ -317,7 +346,7 @@ class Editor {
 
   /** Tries out a change. Quick repeats of one label undo as one step. */
   edit(label: string, change: (doc: Doc, item: Item) => Doc) {
-    if (!this.chosen) return;
+    if (!this.chosen) { const { blank } = this.room; blank.doc = change(blank.doc, blank); return; }
     const now = Date.now();
     if (!this.draft || label !== this.lastEdit.label || now - this.lastEdit.at > 800) this.steps = [...this.steps.slice(-99), this.draft];
     this.lastEdit = { label, at: now };
@@ -344,6 +373,7 @@ class Editor {
   }
   /** Changes applied edits or compression, as one step that can be undone. */
   change(run: () => void) {
+    if (!this.chosen) return run(); // the stand-in, which has no undo
     this.past = [...this.past.slice(-99), this.snapshot()];
     this.future = [];
     run();
@@ -394,7 +424,7 @@ class Editor {
     const settings: Settings = { ...this.settings, ...recipe.settings };
     this.discard();
     this.set(recipe.settings);
-    this.change(() => { for (const i of items) { i.doc = applyRecipe(i.doc, recipe, i.w, i.h); i.output = settings; } });
+    this.change(() => { for (const i of items) { i.doc = applyRecipe(i.doc, recipe, i.w, i.h); i.output = i.settings = settings; } });
   }
 
   /**
@@ -414,13 +444,18 @@ class Editor {
   renames(item: Item) { return !!item.saveAs || this.pattern !== usualPattern; }
 
   set(change: Partial<Settings>) {
-    this.settings = { ...this.settings, ...change };
-    remember.write('compress', this.settings);
+    this.subject.settings = lastUsed = { ...this.settings, ...change };
+    remember.write('compress', lastUsed);
+  }
+  /** Every file back to the usual format and quality. */
+  resetSettings() {
+    this.set(defaultSettings);
+    for (const { items, blank } of Object.values(this.rooms)) for (const i of [...items, blank]) i.settings = defaultSettings;
   }
   /** Compresses with the settings on screen. Runs only when asked. */
   compress(all: boolean) {
     const { settings } = this, items = all ? this.items : this.chosen ? [this.chosen] : [];
-    this.change(() => { for (const i of items) { i.output = settings; i.setTrial(null); } });
+    this.change(() => { for (const i of items) { i.output = i.settings = settings; i.setTrial(null); } });
     for (const i of items) void i.make(i === this.chosen);
   }
   setVideo(change: Partial<Settings['video']>) { this.set({ video: { ...this.settings.video, ...change } }); }

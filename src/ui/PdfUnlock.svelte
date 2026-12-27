@@ -24,7 +24,7 @@
 <style>
   .scroll { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
   .start { display: flex; gap: 8px; }
-  input { border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 6px 10px; }
+  input { border: 1px solid var(--edge); border-radius: 4px; background: var(--field); padding: 6px 10px; }
   .field { margin-bottom: 16px; }
   @media (max-width: 800px) { .empty { padding: 12px 16px; } .empty h2 { font-size: 18px; } }
 </style>

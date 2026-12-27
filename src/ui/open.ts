@@ -14,9 +14,13 @@ import { zips } from './zips.svelte';
  * converted first and then opened here again, with `made`.
  */
 export async function openFiles(files: Iterable<File>, show = false, made = false) {
+  tabs.opening++;
+  try { await sort([...files], show, made); } finally { tabs.opening--; }
+}
+async function sort(given: File[], show: boolean, made: boolean) {
   const later = (file: File) => converting.add(file, show, (result, show) => openFiles([result], show, true));
   // A ZIP shows its list. Documents that are ZIPs inside, such as .docx, are told apart by name.
-  const given = [...files], archive = await firstZip(given), zipFailed = archive ? await zips.open(archive) : '';
+  const archive = await firstZip(given), zipFailed = archive ? await zips.open(archive) : '';
   if (archive && given.length === 1) return void (tabs.message = zipFailed);
   const all = await Promise.all(given.filter((f) => f !== archive).map(async (file) => {
     const head = new Uint8Array(await file.slice(0, 1024).arrayBuffer()), format = detectFormat(head);

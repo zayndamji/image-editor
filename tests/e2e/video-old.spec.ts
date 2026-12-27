@@ -60,7 +60,7 @@ test('converts an old format inside an MP4, under another name', async ({ editor
 test('opens a WMA sound in Audio', async ({ editor: page }) => {
   await open(page, await fixture('old-voice.wma'));
   await expect(page.getByRole('tab', { name: 'Audio 1' })).toHaveAttribute('aria-selected', 'true', { timeout: 25_000 });
-  await expect(page.locator('footer')).toContainText(/0:0(2\.0|1\.9)/);
+  await expect(page.locator('.document')).toContainText(/0:0(2\.0|1\.9)/);
 });
 
 test('carries on where a file starts its clock again', async ({ editor: page }) => {

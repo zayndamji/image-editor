@@ -110,7 +110,7 @@ test('puts text, a picture and a drawing on a video, a GIF and a saved frame', a
   await tool(page, 'Compress and convert');
   await page.getByLabel('Format').selectOption('gif');
   await page.getByRole('button', { name: 'Make a GIF', exact: true }).click();
-  await expect(page.locator('footer')).toContainText('GIF', { timeout: 20_000 });
+  await expect(page.locator('.document')).toContainText('GIF', { timeout: 20_000 });
   good((await look(page, (await save(page)).bytes, ...points)).at);
 });
 

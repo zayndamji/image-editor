@@ -58,7 +58,7 @@
 </dl>
 
 <style>
-  input[type='text'] { border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; }
+  input[type='text'] { border: 1px solid var(--edge); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; }
   canvas { max-width: 100%; max-height: 160px; justify-self: start; }
   dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; border-top: 1px solid var(--line); padding-top: 14px; }
   dt { color: var(--soft); } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

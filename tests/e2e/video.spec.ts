@@ -11,7 +11,7 @@ const chooseMp4 = (page: Page) => page.getByLabel('Format').selectOption('mp4');
 
 test('compresses a phone video, keeps it upright with sound, and removes the location', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
-  await expect(page.locator('footer')).toContainText('240 × 320');
+  await expect(page.locator('.document')).toContainText('240 × 320');
   await chooseMp4(page);
   await compress(page);
   const out = await save(page), seen = await watch(page, out.bytes, 0.5, [0.2, 0.5]);
@@ -196,7 +196,7 @@ test("opens a video's sound in the Audio tab, with the same trim", async ({ edit
   await tool(page, 'Sound');
   await page.getByRole('button', { name: 'Open the sound in Audio' }).click();
   await expect(page.getByRole('tab', { name: 'Audio 1' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('footer')).toContainText('0:03.0');
+  await expect(page.locator('.document')).toContainText('0:03.0');
   const out = await save(page);
   expect(out.name).toBe('phone.m4a');
   expect(Math.abs((await hear(page, out.bytes)).seconds - 3)).toBeLessThan(0.1);
@@ -221,8 +221,8 @@ test('saves a frame, or opens it as an image', async ({ editor: page }) => {
   expect(png.name).toMatch(/^phone-0\.00\.00\.png$|^phone-0m00\.0s\.png$/);
   expect(await look(page, png.bytes)).toMatchObject({ w: 240, h: 320 });
   await page.getByRole('button', { name: 'Open as an image' }).click();
-  await expect(page.locator('footer')).toContainText('PNG, 240 × 320');
-  await expect(page.getByRole('navigation').getByRole('button', { name: 'Looks' })).toBeVisible();
+  await expect(page.locator('.document')).toContainText('PNG, 240 × 320');
+  await expect(page.getByRole('tab', { name: 'Photos 1' })).toHaveAttribute('aria-selected', 'true');
 });
 
 // Browsers without HEVC can still open the second one.
@@ -251,17 +251,17 @@ test('keeps videos and images in their own tabs, each with its own tools', async
   await open(page, await fixture('clip.webm'), { name: 'photo.jpg', buffer: await picture(page, 300, 200) });
   const nav = page.getByRole('navigation'), tab = (name: RegExp) => page.getByRole('tab', { name });
   await expect(tab(/Photos/)).toHaveAttribute('aria-selected', 'true');
-  await expect(nav.getByRole('button', { name: 'Trim' })).toHaveCount(0);
+  await expect(nav.getByRole('button', { name: 'Cut & time' })).toHaveCount(0);
   await compress(page, 'Convert to AVIF');
-  await expect(page.locator('footer')).toContainText('AVIF');
+  await expect(page.locator('.document')).toContainText('AVIF');
   await tab(/Video 1/).click();
-  await expect(nav.getByRole('button', { name: 'Trim' })).toBeVisible();
-  await expect(nav.getByRole('button', { name: 'AI upscaler' })).toHaveCount(0);
+  await expect(nav.getByRole('button', { name: 'Cut & time' })).toBeVisible();
+  await expect(nav.getByRole('button', { name: 'Retouch' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled(); // undo belongs to the photo
   await compress(page);
-  await expect(page.locator('footer')).toContainText('WebM');
+  await expect(page.locator('.document')).toContainText('WebM');
   await tab(/Photos/).click();
-  await expect(page.locator('footer')).toContainText('AVIF');
+  await expect(page.locator('.document')).toContainText('AVIF');
 });
 
 test('can stop a video while it is being made', async ({ editor: page }) => {
@@ -269,7 +269,7 @@ test('can stop a video while it is being made', async ({ editor: page }) => {
   await page.getByRole('button', { name: 'Compress', exact: true }).click();
   await page.getByRole('button', { name: 'Stop' }).click();
   await expect(page.getByText('Working…')).toHaveCount(0);
-  await expect(page.locator('footer')).toContainText('original');
+  await expect(page.locator('.document')).toContainText('original');
 });
 
 test('says so when a video is damaged', async ({ editor: page }) => {

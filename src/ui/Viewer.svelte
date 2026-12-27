@@ -354,7 +354,7 @@
   {@attach onwheel} onpointerdown={press} onpointermove={moved} onpointerup={ended} onpointercancel={ended}>
   <div class={['image', { pixels: scale * devicePixelRatio >= 3 }]} style:left="{box.x}px" style:top="{box.y}px" style:width="{box.w}px" style:height="{box.h}px">
     {#if item.video}<div class="moving" style:background={doc.resize.fill ?? '#000'}><VideoPicture {item} {clip} before={!before ? 0 : held ? 100 : split} m={toImage.map((v) => v * scale) as Matrix} onpaint={() => { if (!finish) sketch = null; }} /></div>
-    {:else}<canvas bind:this={canvas} aria-label="Preview of {item.name}"></canvas>{/if}
+    {:else}<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role --><canvas bind:this={canvas} role="img" aria-label="Preview of {item.name}"></canvas>{/if}
     {#if comparing && tried}
       <div class="after" style:clip-path="inset(0 0 0 {split}%)"><!-- svelte-ignore a11y_media_has_caption --><video src={tried.url} aria-label="Trial result" muted playsinline preload="auto" {@attach unloads} {@attach (el) => player.showAfter(el as HTMLVideoElement, tried.from)}></video></div>
       <div class="split" style:left="{split}%" onpointerdown={moveSplit}><i></i></div>
@@ -451,7 +451,7 @@
   {:else}<span></span>{/if}
   <span class="zoom">
     <button onclick={() => zoomTo(scale / 1.5)} aria-label="Zoom out">−</button>
-    <output>{Math.round(scale * devicePixelRatio * 100)}%</output>
+    <output aria-live="off">{Math.round(scale * devicePixelRatio * 100)}%</output>
     <button onclick={() => zoomTo(scale * 1.5)} aria-label="Zoom in">+</button>
     <button onclick={() => zoomTo(null)} aria-pressed={zoom === null}>Fit</button>
     <button onclick={() => zoomTo(1 / devicePixelRatio)}>Actual size</button>
@@ -490,6 +490,6 @@
   .bar label { display: flex; align-items: center; gap: 8px; min-width: 0; } .bar input { accent-color: var(--accent); min-width: 0; }
   .zoom { display: flex; align-items: center; gap: 2px; } .zoom button { border-color: transparent; background: none; padding: 4px 8px; white-space: nowrap; }
   output { min-width: 3.2em; text-align: center; font-variant-numeric: tabular-nums; }
-  @media (max-width: 800px) and (pointer: coarse) { .zoom { display: none; } .bar:not(:has(label)) { display: none; } } /* two fingers do this */
+  @media (max-width: 800px) and (pointer: coarse) { .zoom { display: none; } .bar:not(:has(label, .compare)) { display: none; } } /* two fingers do this */
   @media (max-width: 800px) { output, .bar label { font-size: 12px; } .bar input { width: 90px; } }
 </style>

@@ -66,7 +66,7 @@ test('keeps and edits what is chosen without touching the pixels, and undoes it'
   const scan = (b: Buffer) => b.subarray(b.indexOf(Buffer.from([0xff, 0xda])));
   expect(scan(saved.bytes).equals(scan(original))).toBe(true);
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByText('Nothing to save yet')).toBeVisible();
+  await expect(page.getByTitle('Nothing to save yet.')).toBeVisible();
 });
 
 test('writes the kept details into other formats, turned the right way, and says which can hold none', async ({ editor: page }) => {

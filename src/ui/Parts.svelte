@@ -91,7 +91,7 @@
 
 <style>
   .at { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; }
-  input[type='text'] { border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
+  input[type='text'] { border: 1px solid var(--edge); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
   ol { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
   li { display: grid; grid-template-columns: auto 5.6em 1fr auto; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--line); }
   li input[type='text'] { padding: 4px 8px; } .first { padding-left: 9px; font-variant-numeric: tabular-nums; }

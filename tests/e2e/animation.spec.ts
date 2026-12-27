@@ -79,7 +79,7 @@ for (const [format, name, kind] of [['webp', 'a.webp', 'WEBP'], ['png', 'a-edite
     if (format === 'webp') await page.getByLabel('Keep every pixel exact').check();
     else await page.getByLabel('Keep every pixel exact').check();
     await compress(page);
-    await expect(page.locator('footer')).toContainText('3 frames');
+    await expect(page.locator('.document')).toContainText('3 frames');
     const saved = await save(page);
     const out = read(saved.bytes, name);
     expect(out.format).toBe(kind);

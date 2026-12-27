@@ -48,5 +48,5 @@
   li { border-bottom: 1px solid var(--line); padding: 8px 0; display: grid; gap: 6px; }
   li span { min-width: 0; overflow-wrap: anywhere; } small { display: block; color: var(--soft); font-variant-numeric: tabular-nums; }
   .order { display: flex; gap: 6px; } .order button { padding: 2px 10px; }
-  input[type='number'] { border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 6px 10px; }
+  input[type='number'] { border: 1px solid var(--edge); border-radius: 4px; background: var(--field); padding: 6px 10px; }
 </style>

@@ -29,7 +29,7 @@ test('saves a recipe and uses it on many files, after a reload too, and undoes i
   const [r, g, bl] = b.at[0];
   expect(Math.abs(r - g) + Math.abs(g - bl)).toBeLessThan(6);
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByText('Nothing to save yet')).toBeVisible();
+  await expect(page.getByTitle('Nothing to save yet.')).toBeVisible();
   await page.getByRole('button', { name: 'Delete Small grey' }).click();
   await expect(page.getByRole('list', { name: 'Saved recipes' })).toHaveCount(0);
 });
@@ -45,7 +45,7 @@ test('names saved files from a pattern, or as typed for one file', async ({ edit
   await page.getByLabel('Save as').fill('beach: day/one');
   expect((await save(page)).name).toBe('beach- day-one.jpg');
   const files = unzipSync(new Uint8Array((await save(page, 'Save all 2 as a zip')).bytes));
-  expect(Object.keys(files)).toEqual(['beach- day-one.jpg', `${day()} trip 2 60x40.jpg`]);
+  expect(Object.keys(files)).toEqual(['beach- day-one.jpg', `${day()} trip 2 60x40.png`]);
 });
 
 test('saves an unchanged file under a typed name, with its bytes as they were', async ({ editor: page }) => {

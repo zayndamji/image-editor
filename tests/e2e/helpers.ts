@@ -1,4 +1,8 @@
 import { readFile } from 'node:fs/promises';
+import { pdfTools, soundTools, textTools } from '../../src/ui/catalog';
+import { groupOf } from '../../src/ui/groups';
+import type { Tab } from '../../src/ui/tabs.svelte';
+import { toolsFor } from '../../src/ui/tools';
 import { test as base, expect, type Page } from '@playwright/test';
 
 export const test = base.extend<{ editor: Page }>({
@@ -38,7 +42,7 @@ export async function open(page: Page, ...files: { name: string; buffer: Buffer 
   await done(page);
 }
 export async function done(page: Page) {
-  await expect(page.getByText('Working…')).toHaveCount(0, { timeout: 45_000 });
+  await expect(page.getByText(/^(Working|Opening)…/)).toHaveCount(0, { timeout: 45_000 });
 }
 /** Makes the open tool's changes real, for this image or all of them. */
 export async function apply(page: Page, all = false) {
@@ -46,13 +50,16 @@ export async function apply(page: Page, all = false) {
 }
 export async function compress(page: Page, format?: string) {
   if (format) await page.getByLabel('Format').selectOption(format);
-  await page.getByRole('button', { name: /^(Compress|Convert)( all)? ?(to (JPEG XL|\w+)|\(\d+ images\)|to (JPEG XL|\w+) \(\d+ images\))?$/ }).click();
+  await page.locator('.apply').getByRole('button', { name: /^(Compress|Convert to [\w ]+)$/ }).click(); // only the file on screen
   await done(page);
 }
+/** Goes to a tool the way a person does: its group first, then the tool. */
 export async function tool(page: Page, name: string) {
-  const nav = page.getByRole('navigation'), all = nav.getByRole('button', { name: /All tools$/ }); // on phones, the list opens first
-  if (await all.isVisible()) await all.click();
-  await nav.locator('.tools').getByRole('button', { name }).click();
+  const tab = (await page.getByRole('tab', { selected: true }).getAttribute('id'))!.slice(4) as Tab;
+  const tools = { photo: toolsFor('photo'), video: toolsFor('video'), audio: soundTools, text: textTools, pdf: pdfTools }[tab];
+  const { id } = tools.find((t) => t.name === name) ?? tools.find((t) => t.name.includes(name))!, nav = page.getByRole('navigation', { name: 'Tools' });
+  await nav.locator('.rail').getByRole('button', { name: groupOf(tab, id).name }).click();
+  await nav.locator('.tools').getByRole('button', { name }).first().click();
 }
 
 export async function save(page: Page, button = 'Save') {

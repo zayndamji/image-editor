@@ -259,9 +259,9 @@ test('stops saving pages as pictures, and saves nothing', async ({ editor: page 
   page.on('download', () => saved++);
   await page.getByRole('button', { name: 'Save all as zip' }).click();
   await expect(page.getByText(/^Page \d+ of 150$/).first()).toBeVisible();
-  await page.locator('footer').getByRole('button', { name: 'Stop' }).click();
+  await page.locator('.document').getByRole('button', { name: 'Stop' }).click();
   await expect(page.getByRole('button', { name: 'Save all as zip' })).toBeEnabled();
-  await expect(page.locator('footer').getByRole('button', { name: 'Stop' })).toHaveCount(0);
+  await expect(page.locator('.document').getByRole('button', { name: 'Stop' })).toHaveCount(0);
   await page.waitForTimeout(300);
   expect(saved).toBe(0);
 });

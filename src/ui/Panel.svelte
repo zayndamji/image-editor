@@ -150,13 +150,9 @@
   {:else if takesDetails(to)}<p class="soft">Metadata is removed, apart from what you chose under Metadata{doc.meta.location ? ', which includes the location' : ''}.</p>
   {:else}<p>{formatName[to]} can't hold metadata here, so all of it is removed. To keep some, choose JPG, PNG, WebP or TIFF.</p>{/if}
   <div class="apply">
-  {#if editor.items.length > 1}
-    <button class="main wide" onclick={() => editor.compress(true)}>{verb.replace('Convert', 'Convert all')}{verb === 'Compress' ? ' all' : ''} ({editor.items.length} {editor.words})</button>
-    <button class={{ wide: !item.output }} onclick={() => editor.compress(false)} disabled={item.working || done}>{done ? 'This image is done' : 'Only this image'}</button>
-  {:else}
-    <button class={{ wide: !item.output, main: !done }} onclick={() => editor.compress(false)} disabled={item.working || done}>{item.working ? 'Working…' : done ? 'Done' : verb}</button>
-  {/if}
+  <button class={{ wide: !item.output, main: !done }} onclick={() => editor.compress(false)} disabled={item.working || done}>{item.working ? 'Working…' : done ? 'Done' : verb}</button>
   {#if item.output}<button onclick={() => editor.change(() => { item.output = null; })}>Undo compression</button>{/if}
+  {#if editor.items.length > 1}<button class="wide" onclick={() => editor.compress(true)}>{verb.replace('Convert', 'Convert all')}{verb === 'Compress' ? ' all' : ''} ({editor.items.length} {editor.words})</button>{/if}
   </div>
 
 {:else if editor.tool === 'split'}

@@ -31,7 +31,7 @@
 {/if}
 
 <style>
-  input[type='text'] { border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
+  input[type='text'] { border: 1px solid var(--edge); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
   .pair > .field { gap: 6px; align-content: start; }
   p { margin: 0; }
 </style>

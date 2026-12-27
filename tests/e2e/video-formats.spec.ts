@@ -7,7 +7,7 @@ import { detectFormat } from '../../src/lib/files';
 import { apply, expect, save, test, tool } from './helpers';
 import { fixture, openVideo, red, watch } from './video-helpers';
 
-const press = async (page: Page, name: string) => { await page.getByRole('button', { name, exact: true }).click(); await expect(page.locator('footer')).toContainText(/smaller|larger|size|kept/i, { timeout: 25_000 }); };
+const press = async (page: Page, name: string) => { await page.getByRole('button', { name, exact: true }).click(); await expect(page.locator('.document')).toContainText(/smaller|larger|size|kept/i, { timeout: 25_000 }); };
 
 test('turns a MOV into an MP4 without making the picture again', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');

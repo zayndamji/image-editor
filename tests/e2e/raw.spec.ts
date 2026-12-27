@@ -22,7 +22,7 @@ test('opens the preview of a RAW file, turned as the camera was held, and saves 
   }
   await expect(page.getByText('This is the picture the camera stored inside the RAW file.')).toBeVisible();
   await page.getByLabel('Format').selectOption('jpeg');
-  await page.getByRole('button', { name: /^Only this image/ }).click();
+  await page.getByRole('button', { name: /^Convert to JPG$/ }).click();
   await done(page);
   const saved = await save(page);
   expect(saved.name).toMatch(/held\.jpg/);

@@ -349,16 +349,16 @@ test('fits a phone: no sideways scrolling, and tool names do not overlap', async
 test('runs nothing until asked', async ({ editor: page }) => {
   await open(page, { name: 'photo.jpg', buffer: await picture(page, 600, 400) });
   await page.waitForTimeout(600);
-  await expect(page.locator('footer')).toContainText('original');
+  await expect(page.locator('.document')).toContainText('original');
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
   await tool(page, 'Looks');
   await page.getByRole('button', { name: 'Grayscale' }).click(); // only a preview
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Discard' }).click();
-  await expect(page.getByText('Nothing to save yet')).toBeVisible();
+  await expect(page.getByTitle('Nothing to save yet.')).toBeVisible();
   await page.getByRole('button', { name: 'Grayscale' }).click();
   await apply(page);
-  await expect(page.locator('footer')).toContainText('original'); // applied, but still no file made
+  await expect(page.locator('.document')).toContainText('original'); // applied, but still no file made
   const [r, g] = (await look(page, (await save(page)).bytes, [0.25, 0.5])).at[0];
   expect(Math.abs(r - g)).toBeLessThan(3);
 });
@@ -400,5 +400,5 @@ test('takes back try-outs first, then applied changes', async ({ editor: page })
   await page.getByRole('button', { name: 'Undo', exact: true }).click(); // the flip
   expect(await look(page, (await save(page)).bytes)).toMatchObject({ w: 200, h: 400 });
   await page.getByRole('button', { name: 'Undo', exact: true }).click(); // the turn
-  await expect(page.getByText('Nothing to save yet')).toBeVisible();
+  await expect(page.getByTitle('Nothing to save yet.')).toBeVisible();
 });

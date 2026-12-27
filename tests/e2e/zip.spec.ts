@@ -23,7 +23,7 @@ test('lists a ZIP, and opens and saves single files from it', async ({ editor: p
   await page.getByRole('button', { name: 'Show its files' }).click();
   await window.getByRole('button', { name: 'Open notes.txt' }).click();
   await expect(page.getByRole('tab', { name: /^Text/ })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('textbox').first()).toHaveValue('hello from the zip');
+  await expect(page.getByRole('textbox', { name: /^Text of/ })).toHaveValue('hello from the zip');
 });
 
 test('says what is wrong with a damaged ZIP or file in it', async ({ editor: page }) => {

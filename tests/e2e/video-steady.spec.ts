@@ -36,7 +36,7 @@ test('takes the shaking out of a video', async ({ editor: page }) => {
   await page.getByLabel('Quality value').fill('90');
   await page.getByLabel('Quality value').blur();
   await page.getByRole('button', { name: 'Compress', exact: true }).click();
-  await expect(page.locator('footer')).toContainText(/smaller|larger|size/i, { timeout: 25_000 });
+  await expect(page.locator('.document')).toContainText(/smaller|larger|size/i, { timeout: 25_000 });
   const after = await jumps(page, (await save(page)).bytes);
   expect(before).toBeGreaterThan(0.015);
   expect(after).toBeLessThan(before * 0.15);

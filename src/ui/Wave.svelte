@@ -134,7 +134,7 @@
   <button class="play" onclick={() => soundPlayer.toggle(sound)} aria-label={soundPlayer.playing ? 'Pause' : 'Play'} title="{soundPlayer.playing ? 'Pause' : 'Play'} (space)">
     <svg viewBox="0 0 16 16" aria-hidden="true">{#if soundPlayer.playing}<path d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z" />{:else}<path d="M4 2l10 6-10 6z" />{/if}</svg>
   </button>
-  <output>{timeText(sound.time)}<span class="soft">{` / ${timeText(sound.seconds)}`}</span></output>
+  <output aria-live="off">{timeText(sound.time)}<span class="soft">{` / ${timeText(sound.seconds)}`}</span></output>
   <span class="soft hint">{part ? 'Plays the selected part.' : 'Click to move, drag to select.'}</span>
   <span class="zooms">
     <button aria-label="Zoom out" title="Zoom out (-)" onclick={() => zoomBy(0.5)} disabled={zoom <= 1}>−</button>

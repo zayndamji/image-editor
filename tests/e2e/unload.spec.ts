@@ -30,7 +30,7 @@ const kept = async (page: Page) => {
 const nothing = { links: 0, workers: 0, contexts: 0, files: 0, left: '' };
 const compress = async (page: Page, name: string) => {
   await page.getByRole('button', { name, exact: true }).click();
-  await expect(page.locator('footer')).toContainText(/smaller|larger|kept/, { timeout: 25_000 });
+  await expect(page.locator('.document')).toContainText(/smaller|larger|kept/, { timeout: 25_000 });
 };
 
 test('a closed photo leaves nothing behind', async ({ editor: page }) => {
@@ -95,7 +95,7 @@ test('a closed sound leaves nothing behind', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
   await tool(page, 'Sound');
   await page.getByRole('button', { name: 'Open the sound in Audio' }).click();
-  await expect(page.locator('footer')).toContainText('0:04');
+  await expect(page.locator('.document')).toContainText('0:04');
   await page.getByRole('button', { name: 'Play' }).click();
   await expect.poll(async () => (await kept(page)).contexts).toBe(1);
   await page.getByRole('button', { name: /^Close phone/ }).click();
@@ -156,7 +156,7 @@ test('copied, joined and tagged sounds are gone once closed', async ({ editor: p
   await openVideo(page, 'phone.mov');
   await tool(page, 'Sound');
   await page.getByRole('button', { name: 'Open the sound in Audio' }).click();
-  await expect(page.locator('footer')).toContainText('0:04');
+  await expect(page.locator('.document')).toContainText('0:04');
   await tool(page, 'Trim, cut and paste');
   await page.getByLabel('End', { exact: true }).fill('1');
   await page.keyboard.press('Tab');

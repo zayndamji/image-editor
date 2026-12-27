@@ -30,5 +30,5 @@
 
 <style>
   .ways { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; } .ways legend { grid-column: 1 / -1; } .ways button { padding-inline: 4px; }
-  input { border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 6px 10px; }
+  input { border: 1px solid var(--edge); border-radius: 4px; background: var(--field); padding: 6px 10px; }
 </style>

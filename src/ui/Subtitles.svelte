@@ -85,7 +85,7 @@
 {/if}
 
 <style>
-  input[type='text'] { border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
+  input[type='text'] { border: 1px solid var(--edge); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
   ol { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
   li { display: grid; gap: 6px; padding: 10px 0 10px 8px; border-bottom: 1px solid var(--line); border-left: 3px solid transparent; content-visibility: auto; contain-intrinsic-size: auto 108px; } .now { border-left-color: var(--accent); }
   .times { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 6px; } .times input { padding: 4px 8px; } .times button { padding: 2px 9px; }

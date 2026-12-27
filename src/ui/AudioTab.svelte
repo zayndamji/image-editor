@@ -1,10 +1,10 @@
 <script lang="ts">
-  import type { ComponentProps } from 'svelte';
   import { fileSize, formatName, savedText } from '../lib/files';
   import { mostSamples, soundRates, soundSetups, type SoundOp } from '../lib/sound';
   import { readTime, rateText, timeText } from '../lib/video';
   import { soundTools } from './catalog';
-  import Starts from './Starts.svelte';
+  import Bar from './Bar.svelte';
+  import Start from './Start.svelte';
   import Shell from './Shell.svelte';
   import Slider from './Slider.svelte';
   import SoundCombine from './SoundCombine.svelte';
@@ -18,7 +18,7 @@
   import { sounds, type Sound, type SoundTool } from './sounds.svelte';
   import Wave from './Wave.svelte';
 
-  const jobs: ComponentProps<typeof Starts>['jobs'] = [{ name: 'Turn a sound into MP3', tab: 'audio', tool: 'convert' }, { name: 'Trim or cut', tab: 'audio', tool: 'cut' }, { name: 'Join sounds', tab: 'audio', tool: 'join' }, { name: 'Make it louder or even', tab: 'audio', tool: 'loudness' }, { name: 'Remove background noise', tab: 'audio', tool: 'noise' }, { name: 'Make a ringtone', tab: 'audio', tool: 'ringtone' }];
+  const jobs = [{ name: 'Turn a sound into MP3', tool: 'convert' }, { name: 'Trim or cut', tool: 'cut' }, { name: 'Join sounds', tool: 'join' }, { name: 'Make it louder or even', tool: 'loudness' }, { name: 'Remove background noise', tool: 'noise' }, { name: 'Make a ringtone', tool: 'ringtone' }];
   let { choose }: { choose: () => void } = $props();
   const sound = $derived(sounds.chosen), s = $derived(sounds.settings), setup = $derived(soundSetups.find((p) => p.format === s.format)!);
   const made = $derived(sound?.current ?? null), part = $derived(sound?.selection ?? null);
@@ -59,22 +59,18 @@
 </script>
 
 <svelte:window onkeydown={keys} onpaste={paste} />
-<Shell bare={!sound && !sounds.long.length && sounds.tool !== 'record'} label="Sound" tools={soundTools} bind:tool={sounds.tool} used={(id) => !!sound?.state.ops.some((o) => usedBy[o.type] === id)}
+<Shell waiting={sound || sounds.long.length || sounds.tool === 'record' ? undefined : 'Open a sound'} label="Sound" tools={soundTools} bind:tool={sounds.tool} used={(id) => !!sound?.state.ops.some((o) => usedBy[o.type] === id)}
   files={sounds.items.map((i) => ({ id: i.id, name: i.name, note: note(i) }))} chosen={sound?.id ?? null}
   onselect={(id) => (sounds.chosen = find(id))} onclose={(id) => sounds.remove(find(id))}
-  more="Add sounds" onmore={choose} opening={sounds.opening} footer={sound && !sounds.long.length ? footer : undefined}>
+  more="Add sounds" onmore={choose} bar={sound && !sounds.long.length ? bar : undefined}>
   {#snippet work()}
     {#if sounds.long.length}{#key sounds.long[0]}<SoundLong long={sounds.long[0]} />{/key}
     {:else if sound}{#key sound.id}<Wave {sound} />{/key}
     {:else}
-      <div class="empty">
-        <h2>Open a sound to start</h2>
-        <p>Drop files anywhere or choose them.</p>
-        <p class="start"><button class="main" onclick={choose}>Choose files</button>
-          <button onclick={() => (sounds.tool = 'record')}>Record from the microphone</button></p>
-        <p class="soft">MP3, M4A, WAV, FLAC, Ogg, Opus or AAC. Everything happens in this browser. Your files are never uploaded.</p>
-        <Starts {jobs} {choose} />
-      </div>
+      <Start title="Open a sound to start" lead="Drop files anywhere, paste one, or choose them. You can open many at once." kinds="MP3, M4A, WAV, FLAC, Ogg, Opus or AAC." {choose} {jobs}>
+        <button class="main" onclick={choose}>Choose files</button>
+        <button onclick={() => (sounds.tool = 'record')}>Record from the microphone</button>
+      </Start>
     {/if}
   {/snippet}
   {#snippet options()}
@@ -174,35 +170,32 @@
       </div>
   {/if}
 {/snippet}
-{#snippet footer()}
-  {#if sound}
-    {#if sound.error}<p role="alert">{sound.error}</p>
-    {:else if sound.working}<p class="soft">Working… {Math.round(sound.progress * 100)}%</p><progress value={sound.progress} aria-label="Progress"></progress>
-    {:else if made}<p class="result"><b>{fileSize(made.blob.size)}</b> {sound.built ? '' : `${savedText(sound.size, made.blob.size)} `}<br><span class="soft">{made.name}</span></p>
-    {:else}<p class="result"><b>{timeText(sound.seconds)}</b> {sound.edited ? 'edited ' : sound.built ? 'new ' : 'original '}<br><span class="soft">{formatName[sound.format]}{sound.built ? '' : `, ${fileSize(sound.size)}`}</span></p>{/if}
-    <div class="row">
-      <button onclick={() => sound.undo()} disabled={!sound.canUndo}>Undo</button>
-      <button onclick={() => sound.redo()} disabled={!sound.canRedo}>Redo</button>
-      <button class="main" onclick={() => sound.save()} disabled={!!sound.draft || !sound.changed || sound.working}>Save</button>
-    </div>
-    {#if sound.draft}<p class="soft">Apply or discard your changes before saving.</p>{:else if !sound.changed}<p class="soft">Nothing to save yet.</p>{/if}
-    {#if sounds.items.length > 1 && (sounds.batch || changed)}
-      {#if sounds.batch}<div class="row stop"><p class="soft" role="status">Working on {sounds.batch.at} of {sounds.batch.of}…</p><button onclick={() => sounds.stopAll()}>Stop</button></div>
-      {:else}<button class="all" onclick={() => sounds.saveAll()} disabled={!!sound.draft}>Save all {changed} as zip</button>{/if}
-    {/if}
-  {/if}
-{/snippet}
+{#snippet bar()}{#if sound}<Bar undo={() => sound.undo()} redo={() => sound.redo()} canUndo={sound.canUndo} canRedo={sound.canRedo} {about} {actions} notes={sound.error || sounds.batch ? notes : undefined} />{/if}{/snippet}
+{#snippet about()}{#if sound}
+  <p class="name">{sound.name}</p>
+  {#if sound.working}<div class="busy soft">Working… {Math.round(sound.progress * 100)}%<progress value={sound.progress} aria-label="Progress"></progress></div>
+  {:else if made}<p class="result" role="status"><b>{fileSize(made.blob.size)}</b> {sound.built ? '' : `${savedText(sound.size, made.blob.size)} `}<span class="soft">{made.name}</span></p>
+  {:else}<p class="result"><b>{timeText(sound.seconds)}</b> {sound.edited ? 'edited ' : sound.built ? 'new ' : 'original '}<span class="soft">{formatName[sound.format]}{sound.built ? '' : `, ${fileSize(sound.size)}`}</span></p>{/if}
+{/if}{/snippet}
+{#snippet actions()}{#if sound}
+  {#if sounds.items.length > 1 && changed && !sounds.batch}<button class="all" onclick={() => sounds.saveAll()} disabled={!!sound.draft}>Save all {changed} as zip</button>{/if}
+  <button class="main" title={sound.draft ? 'Apply or discard your changes before saving.' : sound.changed ? '' : 'Nothing to save yet.'} onclick={() => sound.save()} disabled={!!sound.draft || !sound.changed || sound.working}>Save</button>
+{/if}{/snippet}
+{#snippet notes()}{#if sound}
+  {#if sound.error}<p role="alert">{sound.error}</p>{/if}
+  {#if sounds.batch}<div class="busy"><p class="soft" role="status">Working on {sounds.batch.at} of {sounds.batch.of}…</p><button onclick={() => sounds.stopAll()}>Stop</button></div>{/if}
+{/if}{/snippet}
+
 
 <style>
-  .start { display: flex; flex-wrap: wrap; gap: 8px; }
   .clip { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; border-top: 1px solid var(--line); padding-top: 14px; }
   .insert { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: end; }
-  input[type='number'] { border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; }
+  input[type='number'] { border: 1px solid var(--edge); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; }
   .targets { display: grid; } .targets legend + button { border-top-width: 1px; }
   .targets button { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; border-width: 0 0 1px; border-radius: 0; background: none; padding: 6px 8px; }
   .targets button[aria-pressed='true'] { box-shadow: inset 3px 0 0 var(--accent); background: var(--hover); }
   .targets small { display: block; color: var(--soft); } .targets b { font-variant-numeric: tabular-nums; }
   .setups { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; } .setups legend { grid-column: 1 / -1; } .setups button { padding-inline: 4px; }
-  input[type='text'] { border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
+  input[type='text'] { border: 1px solid var(--edge); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
   :global(.pair) > .field { gap: 6px; align-content: start; }
 </style>

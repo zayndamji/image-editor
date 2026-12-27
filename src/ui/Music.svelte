@@ -46,7 +46,7 @@
 {#if list.length}<p class="soft">Play the video to hear them together. A GIF has no sound.</p>{/if}
 
 <style>
-  input[type='text'] { border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
+  input[type='text'] { border: 1px solid var(--edge); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
   fieldset { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); } legend { font-weight: 600; float: left; overflow-wrap: anywhere; margin: 0; } legend + :global(*) { clear: both; }
   small { color: var(--soft); font-weight: 400; margin-left: 8px; font-size: inherit; font-variant-numeric: tabular-nums; }
   p { margin: 0; }

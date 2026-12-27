@@ -6,6 +6,8 @@ class Tabs {
   now = $state<Tab>('photo');
   /** Something the person should know, such as a file that could not be opened. */
   message = $state('');
+  /** How many times files were chosen that are not open yet. */
+  opening = $state(0);
   /** The settings, or the list of keys in them, while open. */
   panel = $state<'settings' | 'keys' | null>(null);
 }

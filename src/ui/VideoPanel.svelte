@@ -146,11 +146,9 @@
   <p class="soft">Location and camera details are removed.</p>
   <div class="apply">
   {#if item.working}<button class="wide" onclick={() => editor.stop(item)}>Stop</button>
-  {:else if editor.items.length > 1}
-    <button class="main wide" onclick={() => editor.compress(true)}>Compress all ({editor.items.length} {editor.words})</button>
-    <button class={{ wide: !item.output }} onclick={() => editor.compress(false)} disabled={done}>{done ? 'This video is done' : 'Only this video'}</button>
   {:else}<button class={{ wide: !item.output, main: !done }} onclick={() => editor.compress(false)} disabled={done}>{done ? 'Done' : verb}</button>{/if}
   {#if item.output && !item.working}<button onclick={() => editor.change(() => { item.output = null; })}>Undo compression</button>{/if}
+  {#if editor.items.length > 1 && !item.working}<button class="wide" onclick={() => editor.compress(true)}>{verb} all ({editor.items.length} {editor.words})</button>{/if}
   </div>
 
 {:else if editor.tool === 'trim'}
@@ -197,7 +195,7 @@
 <style>
   fieldset { display: flex; flex-wrap: wrap; gap: 6px 16px; }
   .setups { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; } .setups legend { grid-column: 1 / -1; }
-  input[type='text'] { border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
+  input[type='text'] { border: 1px solid var(--edge); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
   .pair > .field { gap: 6px; align-content: start; }
   .holds { display: grid; grid-template-columns: 5.5em 1fr; gap: 8px; align-items: end; } .holds legend { grid-column: 1 / -1; } .holds p { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; font-variant-numeric: tabular-nums; } .holds p button { padding: 0 9px; }
   .targets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .targets button { padding-inline: 4px; }

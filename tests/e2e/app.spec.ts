@@ -2,7 +2,7 @@ import { expect, open, picture, test, tool } from './helpers';
 import { fixture } from './video-helpers';
 
 test('chooses light or dark, and remembers it', async ({ editor: page }) => {
-  const back = () => page.evaluate(() => getComputedStyle(document.querySelector('nav')!).backgroundColor);
+  const back = () => page.evaluate(() => getComputedStyle(document.querySelector('.rail')!).backgroundColor);
   await page.emulateMedia({ colorScheme: 'light' });
   const light = await back();
   await page.getByRole('button', { name: 'Settings' }).click();

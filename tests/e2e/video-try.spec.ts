@@ -23,7 +23,7 @@ test('tries three seconds before all of it', async ({ editor: page }) => {
   await expect(page.getByText(/^These 3 seconds are .* so the whole would be about/)).toBeVisible({ timeout: 20_000 });
   await expect(page.getByLabel('Trial result')).toBeAttached();
   await expect(page.getByText('After, the part you tried')).toBeVisible();
-  await expect(page.locator('footer')).toContainText('original'); // the video itself isn't compressed yet
+  await expect(page.locator('.document')).toContainText('original'); // the video itself isn't compressed yet
   await page.getByLabel('Quality value').fill('20');
   await page.getByLabel('Quality value').blur();
   await expect(page.getByLabel('Trial result')).toHaveCount(0); // it no longer shows these settings

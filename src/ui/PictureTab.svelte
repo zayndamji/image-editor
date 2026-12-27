@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { ComponentProps } from 'svelte';
   import { fileSize, savedText } from '../lib/files';
   import Create from './Create.svelte';
   import Clips from './Clips.svelte';
@@ -15,7 +14,7 @@
   import RecordVideo from './RecordVideo.svelte';
   import Several from './Several.svelte';
   import Slideshow from './Slideshow.svelte';
-  import Starts from './Starts.svelte';
+  import Start from './Start.svelte';
   import Shell from './Shell.svelte';
   import { editor, type Item } from './store.svelte';
   import SvgTool from './SvgTool.svelte';
@@ -28,20 +27,22 @@
   /** Tools with buttons of their own, where saving the image on screen would only confuse. */
   const own: ToolId[] = ['code', 'collage', 'zip', 'pages', 'svg'];
 
-  const photoJobs: ComponentProps<typeof Starts>['jobs'] = [{ name: 'Make photos smaller', tab: 'photo', tool: 'compress' }, { name: 'Turn HEIC into JPG', tab: 'photo', tool: 'compress' }, { name: 'Crop or resize', tab: 'photo', tool: 'crop' }, { name: 'Clear a background color', tab: 'photo', tool: 'transparency' }, { name: 'Add text or a watermark', tab: 'photo', tool: 'text' }, { name: 'Turn photos into a video', tab: 'photo', tool: 'slideshow' }];
-  const videoJobs: ComponentProps<typeof Starts>['jobs'] = [{ name: 'Make a video smaller', tab: 'video', tool: 'compress' }, { name: 'Trim or cut out a part', tab: 'video', tool: 'parts' }, { name: 'Turn a video into a GIF', tab: 'video', tool: 'compress' }, { name: 'Add subtitles', tab: 'video', tool: 'subtitles' }, { name: 'Join clips', tab: 'video', tool: 'clips' }, { name: 'Take the shaking out', tab: 'video', tool: 'steady' }];
+  const photoJobs = [{ name: 'Make photos smaller', tool: 'compress' }, { name: 'Turn HEIC into JPG', tool: 'compress' }, { name: 'Crop or resize', tool: 'crop' }, { name: 'Clear a background color', tool: 'transparency' }, { name: 'Add text or a watermark', tool: 'text' }, { name: 'Turn photos into a video', tool: 'slideshow' }];
+  const videoJobs = [{ name: 'Make a video smaller', tool: 'compress' }, { name: 'Trim or cut out a part', tool: 'parts' }, { name: 'Turn a video into a GIF', tool: 'compress' }, { name: 'Add subtitles', tool: 'subtitles' }, { name: 'Join clips', tool: 'clips' }, { name: 'Take the shaking out', tool: 'steady' }];
   let { choose }: { choose: () => void } = $props();
   let active = $state(0), ratio = $state<number | null>(null);
-  const item = $derived(editor.selected), video = $derived(editor.kind === 'video');
+  const item = $derived(editor.selected), subject = $derived(editor.subject), video = $derived(editor.kind === 'video');
+  /** Tools that make something without a file. */
+  const alone: ToolId[] = ['create', 'record', 'code', 'zip'];
   const find = (id: string) => editor.items.find((i) => i.id === id)!;
   const note = (i: Item) => (i.error ? 'Failed' : i.upscaling ? `Upscaling… ${Math.round(i.progress * 100)}%` : i.working ? (i.video ? `Working… ${Math.round(i.progress * 100)}%` : 'Working…')
     : i.current ? `${fileSize(i.current.data.blob.size)}, ${savedText(i.size, i.current.data.blob.size)}` : `${fileSize(i.size)}${i.changed ? ', edited' : ''}`);
 </script>
 
-<Shell bare={!item && !['create', 'record', 'code', 'zip'].includes(editor.tool)} label={video ? 'Video' : 'Image'} tools={toolsFor(editor.kind)} bind:tool={editor.tool} used={(id) => !!item && inUse(id, item.doc)}
+<Shell waiting={item || alone.includes(editor.tool) ? undefined : video ? 'Open a video' : 'Open an image'} label={video ? 'Video' : 'Image'} tools={toolsFor(editor.kind)} bind:tool={editor.tool} used={(id) => inUse(id, subject.doc)}
   files={editor.items.map((i) => ({ id: i.id, name: i.name, note: note(i), thumb: i.thumb }))} chosen={item?.id ?? null}
   onselect={(id) => (editor.selected = find(id))} onclose={(id) => editor.remove(find(id))}
-  more={video ? 'Add videos' : 'Add images'} onmore={choose} opening={editor.opening} footer={item && !own.includes(editor.tool) ? footer : undefined}>
+  more={video ? 'Add videos' : 'Add images'} onmore={choose} bar={item && !own.includes(editor.tool) ? bar : undefined}>
   {#snippet work()}
     {#if editor.tool === 'code' && (codes.mode === 'make' || !item)}<CodeView />
     {:else if item && editor.tool === 'collage'}<CollageView />
@@ -52,13 +53,11 @@
       {/key}
       {#if item.video}{#key item.id}<TimeStrip {item} />{/key}{/if}
     {:else}
-      <div class="empty">
-        <h2>{video ? 'Open a video to start' : 'Open an image to start'}</h2>
-        <p>Drop files anywhere, paste one, or choose them. You can open many at once.</p>
-        <p><button class="main" onclick={choose}>Choose files</button>{#if video}{' '}<button onclick={() => (editor.tool = 'record')}>Record a video</button>{/if}</p>
-        <p class="soft">{video ? 'MP4, MOV, WebM or MKV. Older files such as AVI, WMV, FLV, MPEG and 3GP are converted first.' : 'JPG, PNG, WebP, AVIF, GIF, HEIC, TIFF, JPEG XL, SVG, BMP or ICO.'} Everything happens in this browser. Your files are never uploaded.</p>
-        <Starts jobs={video ? videoJobs : photoJobs} {choose} />
-      </div>
+      <Start title={video ? 'Open a video to start' : 'Open an image to start'} lead="Drop files anywhere, paste one, or choose them. You can open many at once." {choose} jobs={video ? videoJobs : photoJobs}
+        kinds={video ? 'MP4, MOV, WebM or MKV. Older files such as AVI, WMV, FLV, MPEG and 3GP are converted first.' : 'JPG, PNG, WebP, AVIF, GIF, HEIC, TIFF, JPEG XL, SVG, BMP or ICO.'}>
+        <button class="main" onclick={choose}>Choose files</button>
+        {#if video}<button onclick={() => (editor.tool = 'record')}>Record a video</button>{/if}
+      </Start>
     {/if}
   {/snippet}
   {#snippet notice()}
@@ -68,22 +67,22 @@
     {/if}
   {/snippet}
   {#snippet action()}
-    {#if item && inUse(editor.tool, item.doc)}<button onclick={() => { editor.discard(); editor.change(() => { item.doc = resetTool(editor.tool, item.doc); }); }}>Remove</button>{/if}
+    {#if inUse(editor.tool, subject.doc)}<button onclick={() => { editor.discard(); editor.change(() => { subject.doc = resetTool(editor.tool, subject.doc); }); }}>Remove</button>{/if}
   {/snippet}
   {#snippet options()}
       {#if editor.tool === 'create'}<Create />
       {:else if editor.tool === 'code'}<Codes {item} />
       {:else if editor.tool === 'zip'}<ZipTool />
       {:else if editor.tool === 'svg' && item?.format === 'svg'}{#key item.id}<SvgTool {item} />{/key}
-      {:else if editor.tool === 'svg' && item}<p>This tool is for SVG files. {item.name} is not one.</p>
-      {:else if editor.tool === 'pages' && item}{#key item.id}<Several {item} />{/key}
+      {:else if editor.tool === 'svg'}<p>{item ? `This tool is for SVG files. ${item.name} is not one.` : 'Open an SVG file to clean, recolor or resize it.'}</p>
+      {:else if editor.tool === 'pages'}{#if item}{#key item.id}<Several {item} />{/key}{:else}<p>Open a TIFF, HEIC or Photoshop file to choose its pages, pictures or layers.</p>{/if}
       {:else if editor.tool === 'record'}<RecordVideo />
-      {:else if editor.tool === 'slideshow' && item}<Slideshow />
-      {:else if editor.tool === 'join' && item}<Join />
-      {:else if editor.tool === 'collage' && item}<Collage />
-      {:else if editor.tool === 'clips' && item}<Clips />
-      {:else if item}
-        {#key `${item.id}-${editor.tool}`}<Panel {item} bind:active bind:ratio />{/key}
+      {:else if editor.tool === 'slideshow'}<Slideshow />
+      {:else if editor.tool === 'join'}<Join />
+      {:else if editor.tool === 'collage'}<Collage />
+      {:else if editor.tool === 'clips'}<Clips />
+      {:else}
+        {#key `${subject.id}-${editor.tool}`}<Panel item={subject} bind:active bind:ratio />{/key}
         {#if parts[editor.tool]}
           <div class="apply">
             {#if editor.items.length > 1 && !['trim', 'parts', 'subtitles', 'music', 'steady'].includes(editor.tool)}
@@ -93,7 +92,7 @@
             {#if editor.draft}<button class="wide" onclick={() => editor.discard()}>Discard</button>{/if}
           </div>
         {/if}
-      {:else}<p class="soft">Options appear here once a file is open.</p>{/if}
+      {/if}
   {/snippet}
 </Shell>
-{#snippet footer()}{#if item}{#key item.id}<Outcome {item} />{/key}{/if}{/snippet}
+{#snippet bar()}{#if item}{#key item.id}<Outcome {item} />{/key}{/if}{/snippet}

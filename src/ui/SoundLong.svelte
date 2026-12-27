@@ -60,6 +60,6 @@
   .scroll { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
   .empty { display: grid; gap: 14px; } .empty h2, .empty p { margin: 0 !important; overflow-wrap: anywhere; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .start { display: flex; gap: 8px; }
-  input[type='text'] { border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
+  input[type='text'] { border: 1px solid var(--edge); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
   progress { width: 100%; height: 6px; accent-color: var(--accent); }
 </style>

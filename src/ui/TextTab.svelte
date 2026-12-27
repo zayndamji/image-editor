@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { ComponentProps } from 'svelte';
   import { fileSize } from '../lib/files';
   import { addAffixes, changeCase, changeLines, countText, countWords, joinLines, numberLines, removeAccents, type CaseChange, type Eol, type LineChange } from '../lib/text';
   import { placeholder } from '../lib/encode';
@@ -12,14 +11,15 @@
   import TextView from './TextView.svelte';
   import TextMarkdown from './TextMarkdown.svelte';
   import { textTools } from './catalog';
-  import Starts from './Starts.svelte';
+  import Bar from './Bar.svelte';
+  import Start from './Start.svelte';
   import Shell from './Shell.svelte';
   import TextCheck from './TextCheck.svelte';
   import TextEncode from './TextEncode.svelte';
   import TextFind from './TextFind.svelte';
   import { texts, type TextFile, type TextTool } from './texts.svelte';
 
-  const jobs: ComponentProps<typeof Starts>['jobs'] = [{ name: 'Compare two texts', tab: 'text', tool: 'compare' }, { name: 'Check and format JSON', tab: 'text', tool: 'format' }, { name: 'See a CSV as a table', tab: 'text', tool: 'format' }, { name: 'Preview Markdown', tab: 'text', tool: 'markdown' }, { name: 'Clean up lines', tab: 'text', tool: 'lines' }, { name: 'Encode or decode Base64', tab: 'text', tool: 'encode' }];
+  const jobs = [{ name: 'Compare two texts', tool: 'compare' }, { name: 'Check and format JSON', tool: 'format' }, { name: 'See a CSV as a table', tool: 'format' }, { name: 'Preview Markdown', tool: 'markdown' }, { name: 'Clean up lines', tool: 'lines' }, { name: 'Encode or decode Base64', tool: 'encode' }];
   let { choose }: { choose: () => void } = $props();
   let area = $state<HTMLTextAreaElement>(), size = $state(15), wrap = $state(true);
   let paragraphs = $state(3), before = $state(''), after = $state(''), between = $state(' ');
@@ -38,8 +38,8 @@
   function close(f: TextFile) { if (!f.changed || !f.text || confirm(`Close ${f.name} without saving?`)) texts.remove(f); }
 </script>
 
-<Shell bare={!file && texts.tool !== 'draft'} label="Text" tools={textTools} bind:tool={texts.tool} files={texts.items.map((i) => ({ id: i.id, name: i.name || 'untitled.txt', note: `${fileSize(i.size)}${i.changed ? ', edited' : ''}` }))} chosen={file?.id ?? null}
-  onselect={(id) => (texts.chosen = find(id))} onclose={(id) => close(find(id))} more="Add texts" onmore={choose} opening={0} footer={file ? footer : undefined}>
+<Shell waiting={file || texts.tool === 'draft' ? undefined : 'Open a text'} label="Text" tools={textTools} bind:tool={texts.tool} files={texts.items.map((i) => ({ id: i.id, name: i.name || 'untitled.txt', note: `${fileSize(i.size)}${i.changed ? ', edited' : ''}` }))} chosen={file?.id ?? null}
+  onselect={(id) => (texts.chosen = find(id))} onclose={(id) => close(find(id))} more="Add texts" onmore={choose} bar={file ? bar : undefined}>
   {#snippet action()}{#if file}<button onclick={() => texts.create()}>New text</button>{/if}{/snippet}
   {#snippet work()}
     {#if file}
@@ -62,13 +62,10 @@
       </div>
       {/if}
     {:else}
-      <div class="empty">
-        <h2>Write or open a text</h2>
-        <p>Start a new one, drop files anywhere, or choose them.</p>
-        <p class="start"><button class="main" onclick={() => texts.create()}>New text</button> <button onclick={choose}>Choose files</button></p>
-        <p class="soft">Plain text such as TXT, Markdown, CSV, JSON or subtitles. Everything happens in this browser. Your files are never uploaded.</p>
-        <Starts {jobs} {choose} />
-      </div>
+      <Start title="Write or open a text" lead="Start a new one, drop files anywhere, or choose them." kinds="Plain text such as TXT, Markdown, CSV, JSON or subtitles." {choose} {jobs}>
+        <button class="main" onclick={() => texts.create()}>New text</button>
+        <button onclick={choose}>Choose files</button>
+      </Start>
     {/if}
   {/snippet}
   {#snippet options()}
@@ -127,17 +124,15 @@
     {/if}
   {/snippet}
 </Shell>
-{#snippet footer()}
-  {#if file}
-    <p class="result"><b>{fileSize(file.size)}</b> {file.changed ? 'not saved ' : ''}<br><span class="soft">{file.name}</span></p>
-    <div class="row">
-      <button onclick={() => file.undo()} disabled={!file.canUndo}>Undo</button>
-      <button onclick={() => file.redo()} disabled={!file.canRedo}>Redo</button>
-      <button class="main" onclick={() => file.save()} disabled={!file.changed}>Save</button>
-    </div>
-    {#if !file.changed}<p class="soft">Nothing to save yet.</p>{/if}
-  {/if}
-{/snippet}
+{#snippet bar()}{#if file}<Bar undo={() => file.undo()} redo={() => file.redo()} canUndo={file.canUndo} canRedo={file.canRedo} {about} {actions} />{/if}{/snippet}
+{#snippet about()}{#if file}
+  <input class="name" type="text" aria-label="Name of the text" bind:value={file.name} spellcheck="false">
+  <p class="result"><b>{fileSize(file.size)}</b> <span class="soft">{file.changed ? 'not saved' : 'saved'}</span></p>
+{/if}{/snippet}
+{#snippet actions()}{#if file}
+  <button class="main" title={file.changed ? '' : 'Nothing to save yet.'} onclick={() => file.save()} disabled={!file.changed}>Save</button>
+{/if}{/snippet}
+
 
 <style>
   .views { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
@@ -147,8 +142,7 @@
   @media (max-width: 800px) { .views.both { grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr); } .views.both :global(.editor) { border-right: 0; border-bottom: 1px solid var(--line); } }
   .bar { display: flex; align-items: center; gap: 20px; padding: 4px 12px; border-top: 1px solid var(--line); background: var(--panel); min-height: 41px; }
   .zoom { margin-left: auto; display: flex; align-items: center; } .zoom button { border-color: transparent; background: none; padding: 4px 10px; } .size { min-width: 3em; text-align: center; font-variant-numeric: tabular-nums; }
-  .start { display: flex; gap: 8px; }
-  :global(.options input[type='text']) { border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; }
+  :global(.options input[type='text']) { border: 1px solid var(--edge); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; }
   dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; }
   dt { color: var(--soft); } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 </style>
