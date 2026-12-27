@@ -148,3 +148,28 @@ test('zooms the picture with the keys of other editors, and pans with Space', as
   expect((await box(page)).x - before.x).toBeCloseTo(60, 0);
   await expect(page.getByRole('button', { name: /^Covered area/ })).toHaveCount(0);
 });
+
+test('applies a crop with Enter or a double click, cancels with Escape and keeps the shape with Shift', async ({ editor: page }) => {
+  await open(page, { name: 'a.png', buffer: await picture(page, 800, 600, 'image/png') });
+  await tool(page, 'Crop');
+  const area = page.getByRole('application', { name: /^Crop area/ }), width = page.getByLabel('Width'), height = page.getByLabel('Height');
+  const pull = async () => {
+    const b = (await area.boundingBox())!;
+    await drag(page, [b.x + b.width, b.y + b.height], [b.x + b.width / 2, b.y + b.height - 10]);
+  };
+  await page.keyboard.down('Shift');
+  await pull();
+  await page.keyboard.up('Shift');
+  expect(Number(await width.inputValue()) / Number(await height.inputValue())).toBeCloseTo(4 / 3, 1);
+  await page.keyboard.press('Escape');
+  await expect(width).toHaveValue('800');
+  await pull();
+  await area.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
+  expect(Number(await width.inputValue())).toBeLessThan(500);
+  await pull();
+  await area.dblclick();
+  await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
+  expect(Number(await width.inputValue())).toBeLessThan(300);
+});

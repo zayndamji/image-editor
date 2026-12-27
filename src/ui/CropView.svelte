@@ -6,6 +6,7 @@
   import { editor, type Item } from './store.svelte';
   import { cropAll } from './crop';
   import VideoPicture from './VideoPicture.svelte';
+  import { elsewhere } from './keys';
 
   let { item, ratio }: { item: Item; ratio: number | null } = $props();
   let width = $state(0), height = $state(0), canvas = $state<HTMLCanvasElement>(), bitmap = $state.raw<ImageBitmap | null>(null);
@@ -53,13 +54,14 @@
   }
   function move(e: PointerEvent) {
     if (!start) return;
-    put(change(start.crop, start.handle, (e.clientX - start.x) / scale, (e.clientY - start.y) / scale), start.crop, start.handle !== 'move' && ratio !== null);
+    const keep = ratio ?? (e.shiftKey ? start.crop.w / start.crop.h : null); // Shift keeps the shape it had
+    put(change(start.crop, start.handle, (e.clientX - start.x) / scale, (e.clientY - start.y) / scale, keep), start.crop, start.handle !== 'move' && keep !== null);
   }
   function put(next: Rect, from: Rect, together: boolean) {
     const limited = limitCrop(from, next, full.w, full.h, shape.angle, !together);
     cropAll(item, limited, ratio);
   }
-  function change(r: Rect, handle: string, dx: number, dy: number): Rect {
+  function change(r: Rect, handle: string, dx: number, dy: number, ratio: number | null): Rect {
     if (handle === 'move') return { ...r, x: r.x + dx, y: r.y + dy };
     const least = Math.min(r.w, r.h, Math.max(1, 12 / scale));
     let { x, y, w, h } = r;
@@ -81,10 +83,23 @@
     put({ ...crop, x: crop.x + d[0] * n, y: crop.y + d[1] * n }, crop, false);
   }
   const shown = $derived(roundCrop(crop, shape.angle !== 0));
+  /** Enter applies and Escape cancels, as in other editors. A button or link keeps its own Enter. */
+  function finish(e: KeyboardEvent) {
+    if (!editor.draft || e.defaultPrevented || elsewhere(e)) return;
+    if (e.key === 'Enter' && !(e.target as Element).closest('button, a, summary, input')) editor.apply();
+    else if (e.key === 'Escape') editor.discard();
+    else return;
+    e.preventDefault();
+  }
+  function twice(e: MouseEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect(), x = e.clientX - r.left - left, y = e.clientY - r.top - top;
+    if (x >= crop.x * scale && x <= (crop.x + crop.w) * scale && y >= crop.y * scale && y <= (crop.y + crop.h) * scale) editor.apply();
+  }
 </script>
 
+<svelte:window onkeydown={finish} />
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="stage" bind:clientWidth={width} bind:clientHeight={height} onpointerdown={press} onpointermove={move}
+<div class="stage" bind:clientWidth={width} bind:clientHeight={height} onpointerdown={press} onpointermove={move} ondblclick={twice}
   onpointerup={() => (start = null)} onpointercancel={() => (start = null)}>
   {#if item.video}<VideoPicture {item} m={toScreen} />{:else}<canvas bind:this={canvas}></canvas>{/if}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -111,5 +126,6 @@
   .nw, .se { cursor: nwse-resize; } .ne, .sw { cursor: nesw-resize; }
   .nw, .n, .ne { top: 0; } .sw, .s, .se { top: 100%; } .nw, .w, .sw { left: 0; } .ne, .e, .se { left: 100%; }
   .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 12px; border-top: 1px solid var(--line); background: var(--panel); min-height: 41px; font-variant-numeric: tabular-nums; }
+  @media (pointer: coarse) { b { width: 44px; height: 44px; margin: -22px; } b::after { inset: 16px; } .n::after, .s::after { inset: 19px 12px; } .e::after, .w::after { inset: 12px 19px; } }
   @media (max-width: 800px) { .bar .soft { display: none; } }
 </style>

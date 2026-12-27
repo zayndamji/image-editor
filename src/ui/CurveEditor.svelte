@@ -19,7 +19,7 @@
     if (e.button) return;
     e.preventDefault();
     box.setPointerCapture(e.pointerId);
-    const [x, y] = place(e), close = points.findIndex((p) => Math.hypot(p[0] - x, p[1] - y) < 16);
+    const [x, y] = place(e), reach = e.pointerType === 'touch' ? 26 : 16, close = points.findIndex((p) => Math.hypot(p[0] - x, p[1] - y) < reach);
     if (close >= 0) drag = close;
     else {
       const at = points.findIndex((p) => p[0] > x), i = at < 0 ? points.length : at;
