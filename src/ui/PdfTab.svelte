@@ -115,7 +115,7 @@
 </Shell>
 
 {#snippet picker(text: string, kind = '')}
-  <label class={['file', kind]}>{text}<input type="file" accept="image/*,.heic,.heif,.avif,.tif,.tiff" multiple onchange={(e) => addImages(e.currentTarget)}></label>
+  <label class={['file', kind]}>{text}<input type="file" accept="image/*,.heic,.heif,.avif,.jxl,.tif,.tiff" multiple onchange={(e) => addImages(e.currentTarget)}></label>
 {/snippet}
 {#snippet footer()}
   {#if file}

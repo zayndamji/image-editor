@@ -90,7 +90,7 @@ self.onmessage = async ({ data: r }: MessageEvent<Request>) => {
       return send({ id: r.id, ok: true, encoded }, [encoded.bytes.buffer]);
     }
     if (r.type === 'import') {
-      const pixels = await read(r.format, r.bytes, getWasm('heic'));
+      const pixels = await read(r.format, r.bytes, getWasm(r.format === 'jxl' ? 'jxlread' : 'heic'));
       return send({ id: r.id, ok: true, pixels }, [pixels.data.buffer]);
     }
     if (r.type === 'split') return send({ id: r.id, ok: true, files: await runSplit(r) });

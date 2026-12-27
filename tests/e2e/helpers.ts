@@ -46,7 +46,7 @@ export async function apply(page: Page, all = false) {
 }
 export async function compress(page: Page, format?: string) {
   if (format) await page.getByLabel('Format').selectOption(format);
-  await page.getByRole('button', { name: /^(Compress|Convert)( all)? ?(to \w+|\(\d+ images\)|to \w+ \(\d+ images\))?$/ }).click();
+  await page.getByRole('button', { name: /^(Compress|Convert)( all)? ?(to (JPEG XL|\w+)|\(\d+ images\)|to (JPEG XL|\w+) \(\d+ images\))?$/ }).click();
   await done(page);
 }
 export async function tool(page: Page, name: string) {

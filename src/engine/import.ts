@@ -1,9 +1,16 @@
 import heif from 'libheif-js/libheif-wasm/libheif.js';
+import jxlFactory from '@jsquash/jxl/codec/dec/jxl_dec.js';
 import { openTiff } from '../lib/tiff';
-import type { RawPixels } from './protocol';
+import type { Rare, RawPixels } from './protocol';
 
 /** Reads formats that most browsers can't. */
-export async function read(format: 'heic' | 'tiff', bytes: ArrayBuffer, wasm: ArrayBuffer | undefined): Promise<RawPixels> {
+export async function read(format: Rare, bytes: ArrayBuffer, wasm: ArrayBuffer | undefined): Promise<RawPixels> {
+  if (format === 'jxl') {
+    // The first picture only, if there are more.
+    const image = (await jxlFactory({ wasmBinary: wasm! })).decode(bytes);
+    if (!image) throw new Error('This JPEG XL file is damaged or of a kind that can’t be read.');
+    return { data: image.data as Uint8ClampedArray<ArrayBuffer>, width: image.width, height: image.height, wide: false };
+  }
   if (format === 'tiff') {
     // The largest page, since cameras also store small previews.
     const file = openTiff(bytes), largest = file.parts.reduce((best, p, i) => (p.w * p.h > file.parts[best].w * file.parts[best].h ? i : best), 0);

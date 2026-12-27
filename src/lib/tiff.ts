@@ -1,3 +1,4 @@
+import './pako-global';
 import UTIF from 'utif2';
 
 /** The pictures inside one file, decoded only when asked for. */

@@ -23,6 +23,8 @@
 
   let { item, active = $bindable() }: { item: Item; active: number } = $props();
   let width = $state(0), height = $state(0), canvas = $state<HTMLCanvasElement>();
+  /** A result this browser can't show, such as a TIFF, so there is nothing to compare with. */
+  let unseen = $state('');
   let zoom = $state<number | null>(null), pan = $state({ x: 0, y: 0 }), split = $state(50), error = $state('');
 
   /** While corners are dragged, the picture shows as it was, whole. */
@@ -356,9 +358,9 @@
     {#if comparing && tried}
       <div class="after" style:clip-path="inset(0 0 0 {split}%)"><!-- svelte-ignore a11y_media_has_caption --><video src={tried.url} aria-label="Trial result" muted playsinline preload="auto" {@attach unloads} {@attach (el) => player.showAfter(el as HTMLVideoElement, tried.from)}></video></div>
       <div class="split" style:left="{split}%" onpointerdown={moveSplit}><i></i></div>
-    {:else if comparing && made && item.output}
+    {:else if comparing && made && item.output && unseen !== made.url}
       <div class="after" style:clip-path="inset(0 0 0 {split}%)">{#if item.video && made.to !== 'gif' && made.to !== 'webp'}<!-- svelte-ignore a11y_media_has_caption --><video src={made.url} aria-label="Compressed result" muted playsinline preload="auto" {@attach unloads} {@attach (el) => player.showAfter(el as HTMLVideoElement)}></video>
-        {:else}<img src={made.url} alt="Compressed result" draggable="false">{/if}</div>
+        {:else}<img src={made.url} alt="Compressed result" draggable="false" onerror={() => (unseen = made.url)}>{/if}</div>
       <div class="split" style:left="{split}%" onpointerdown={moveSplit}><i></i></div>
     {/if}
     {#if before}
@@ -433,12 +435,12 @@
   {/if}
   {#if comparing && made && item.output}
     <p class="tag left">Before{#if item.size}, {formatName[item.format]} {fileSize(item.size)}{/if}</p>
-    <p class="tag right">After, {formatName[made.to]} {fileSize(made.data.blob.size)}</p>
+    <p class="tag right">After, {formatName[made.to]} {fileSize(made.data.blob.size)}{unseen === made.url ? '. This browser can’t show it' : ''}</p>
   {/if}
   {#if error}<p class="tag left" role="alert">{error}</p>{/if}
 </div>
 <div class="bar">
-  {#if comparing && (tried || (made && item.output))}
+  {#if comparing && (tried || (made && item.output && unseen !== made.url))}
     <label>Compare <input type="range" min="0" max="100" bind:value={split} aria-label="Before and after position"></label>
   {:else if changed}
     <span class="compare">

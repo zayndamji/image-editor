@@ -2,6 +2,8 @@ import avif from '@jsquash/avif/codec/enc/avif_enc.wasm?url';
 import jpeg from '@jsquash/jpeg/codec/enc/mozjpeg_enc.wasm?url';
 import png from '@jsquash/oxipng/codec/pkg/squoosh_oxipng_bg.wasm?url';
 import heic from 'libheif-js/libheif-wasm/libheif.wasm?url';
+import jxlread from '@jsquash/jxl/codec/dec/jxl_dec.wasm?url';
+import jxl from '@jsquash/jxl/codec/enc/jxl_enc.wasm?url';
 import webp from '@jsquash/webp/codec/enc/webp_enc_simd.wasm?url';
 import type { Area } from '../lib/area';
 import type { Pieces } from '../lib/cuts';
@@ -11,13 +13,13 @@ import { mimeType, type Output } from '../lib/files';
 import type { JoinOptions } from '../lib/join';
 import { canStrip } from '../lib/metadata';
 import type { Upscaled } from './upscale';
-import type { Codec, EncodeResult, RawPixels, Reply, Request, Still } from './protocol';
+import type { Codec, EncodeResult, Rare, RawPixels, Reply, Request, Still } from './protocol';
 import { loadPart } from './load';
 import { finished, playCount, shownFrame, still, stills, type Source } from './source';
 import EngineWorker from './worker?worker&inline';
 
-const urls: Record<Codec, string> = { jpeg, png, webp, avif, heic };
-const codecFor = (to: Output): Codec | null => (to === 'ico' ? 'png' : to === 'gif' || to === 'bmp' ? null : to);
+const urls: Record<Codec, string> = { jpeg, png, webp, avif, jxl, jxlread, heic };
+const codecFor = (to: Output): Codec | null => (to === 'ico' ? 'png' : to === 'gif' || to === 'bmp' || to === 'tiff' ? null : to);
 const loading = new Map<Codec, Promise<ArrayBuffer>>();
 function wasm(codec: Codec | null): Promise<ArrayBuffer | null> {
   if (!codec) return Promise.resolve(null);
@@ -184,8 +186,8 @@ async function task(codec: Codec | null, request: Request, transfer: Transferabl
 }
 const files = (r: Extract<Reply, { ok: true }>) => ('files' in r ? r.files : []);
 
-export async function readRare(format: 'heic' | 'tiff', bytes: ArrayBuffer): Promise<RawPixels> {
-  const r = await task(format === 'heic' ? 'heic' : null, { type: 'import', id: 0, format, bytes }, [bytes]);
+export async function readRare(format: Rare, bytes: ArrayBuffer): Promise<RawPixels> {
+  const r = await task(format === 'heic' ? 'heic' : format === 'jxl' ? 'jxlread' : null, { type: 'import', id: 0, format, bytes }, [bytes]);
   if (!('pixels' in r)) throw new Error();
   return r.pixels;
 }

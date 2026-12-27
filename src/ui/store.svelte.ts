@@ -397,8 +397,12 @@ class Editor {
   }
   /** The picture as it would be saved, as a PNG, which every app can paste. */
   private async picture(item: Item): Promise<Blob> {
-    const blob = item.changed ? (await item.make(true))?.data.blob : item.source;
+    const made = item.changed ? await item.make(true) : null, blob = item.changed ? made?.data.blob : item.source;
     if (!blob) throw new Error(item.error || 'The picture could not be made.');
+    // Most browsers can't read TIFF or JPEG XL back, so the picture is made again as a PNG.
+    if (made && (made.to === 'tiff' || made.to === 'jxl')) {
+      return (await encode(`copy-${item.id}`, { limit: null, from: item, to: 'png', doc: item.doc, settings: { ...plain(item), lossless: true, still: true } }, true)).blob;
+    }
     if (blob.type === 'image/png') return blob;
     return pictureFile(drawn(await createImageBitmap(blob)), 'The picture is too large to copy.');
   }
@@ -476,7 +480,7 @@ async function read(file: File): Promise<Item> {
   if (format === 'svg') source = await drawSvg(file);
   let bitmap: ImageBitmap;
   try { bitmap = await createImageBitmap(source); } catch {
-    if (format === 'heic' || format === 'tiff') {
+    if (format === 'heic' || format === 'tiff' || format === 'jxl') {
       let count: number;
       try { ({ source, count } = await convertRare(file, format)); } catch (e) { throw new Error(`${file.name}: ${(e as Error).message}`); }
       const item = await finish(file, format, source, await createImageBitmap(source));
@@ -484,7 +488,6 @@ async function read(file: File): Promise<Item> {
       return item;
     }
     throw new Error(format === 'other' ? `${file.name} is not an image or video this editor can open.`
-      : format === 'jxl' ? `This browser can't open ${formatName[format]} files (${file.name}). Safari can.`
       : `${file.name} is damaged or too large to open.`);
   }
   return finish(file, format, source, bitmap);
@@ -536,7 +539,7 @@ async function finish(file: File, format: Format, source: Blob, bitmap: ImageBit
 }
 
 /** Turns a file most browsers can't show into a PNG they can. */
-async function convertRare(file: File, format: 'heic' | 'tiff'): Promise<{ source: Blob; count: number }> {
+async function convertRare(file: File, format: 'heic' | 'tiff' | 'jxl'): Promise<{ source: Blob; count: number }> {
   const { data, width, height, wide, count = 1 } = await readRare(format, await file.arrayBuffer()), c = new OffscreenCanvas(width, height);
   c.getContext('2d')!.putImageData(new ImageData(data, width, height, { colorSpace: wide ? 'display-p3' : 'srgb' }), 0, 0);
   return { source: await pictureFile(c, 'The image is too large to open.'), count };

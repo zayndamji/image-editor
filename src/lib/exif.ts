@@ -1,6 +1,7 @@
 // Reading photo details (EXIF) in plain words, and writing back only what the person chose.
 // The block is written new from those values, so nothing else can ride along: no maker notes, no small copy of the picture.
 import { concat, pngChunk, pngChunks } from './png';
+import { tiffWith } from './tiff-write';
 
 export interface Entry { type: number; count: number; values: number[]; text: string }
 type Ifd = Map<number, Entry>;
@@ -267,5 +268,6 @@ export function addDetails(file: Uint8Array, format: string, from: Details, choi
   if (format === 'jpeg') return jpegWith(file, block, choice.dpi);
   if (format === 'png') return pngWith(file, block, choice.dpi);
   if (format === 'webp') return webpWith(file, block);
+  if (format === 'tiff') return tiffWith(file, chosen(from, choice, orientation));
   return file as Uint8Array<ArrayBuffer>;
 }

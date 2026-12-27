@@ -26,9 +26,9 @@
   const now = $derived(tabs.now === 'audio' ? sounds : tabs.now === 'text' ? texts : tabs.now === 'pdf' ? pdfs : editor);
   const count = (tab: Tab) => (tab === 'audio' ? sounds.items.length : tab === 'text' ? texts.items.length : tab === 'pdf' ? pdfs.items.length : editor.count(tab));
   const accept: Record<Tab, string> = {
-    photo: 'image/*,.heic,.heif,.avif,.svg,.tif,.tiff,.cr2,.cr3,.nef,.arw,.dng,.psd', video: 'video/*,.mov,.mkv,.m4v', audio: 'audio/*,.mp3,.m4a,.aac,.ogg,.opus,.flac,.wav',
+    photo: 'image/*,.heic,.heif,.avif,.jxl,.svg,.tif,.tiff,.cr2,.cr3,.nef,.arw,.dng,.psd', video: 'video/*,.mov,.mkv,.m4v', audio: 'audio/*,.mp3,.m4a,.aac,.ogg,.opus,.flac,.wav',
     text: 'text/*,.txt,.md,.csv,.json,.srt,.vtt,.log,.xml,.yml,.yaml,.ini',
-    pdf: 'application/pdf,.pdf,image/*,.heic,.heif,.avif,.tif,.tiff',
+    pdf: 'application/pdf,.pdf,image/*,.heic,.heif,.avif,.jxl,.tif,.tiff',
   };
   const choose = () => picker.click();
   draft.start();

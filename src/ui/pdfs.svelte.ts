@@ -132,7 +132,7 @@ export interface PdfImage { id: string; name: string; bytes: Uint8Array; width: 
 async function prepare(file: File, format: Format): Promise<PdfImage> {
   let bytes = new Uint8Array(await file.arrayBuffer()), bitmap: ImageBitmap;
   try { bitmap = await createImageBitmap(new Blob([bytes])); } catch (e) {
-    if (format !== 'heic' && format !== 'tiff') throw e;
+    if (format !== 'heic' && format !== 'tiff' && format !== 'jxl') throw e;
     const raw = await readRare(format, bytes.slice().buffer);
     bitmap = await createImageBitmap(new ImageData(raw.data, raw.width, raw.height, raw.wide ? { colorSpace: 'display-p3' } : undefined));
   }

@@ -3,6 +3,8 @@ import { defaultOptions as avifDefaults } from '@jsquash/avif/meta.js';
 import jpegFactory from '@jsquash/jpeg/codec/enc/mozjpeg_enc.js';
 import { defaultOptions as jpegDefaults } from '@jsquash/jpeg/meta.js';
 import initOxipng, { optimise, optimise_raw } from '@jsquash/oxipng/codec/pkg/squoosh_oxipng.js';
+import jxlFactory from '@jsquash/jxl/codec/enc/jxl_enc.js';
+import { defaultOptions as jxlDefaults } from '@jsquash/jxl/meta.js';
 import webpFactory from '@jsquash/webp/codec/enc/webp_enc_simd.js';
 import { defaultOptions as webpDefaults } from '@jsquash/webp/meta.js';
 import type { Codec } from './protocol';
@@ -14,6 +16,7 @@ import { encodeGif, type GifFrame } from '../lib/gif';
 import { encodeApng } from '../lib/apng';
 import { webpWriter } from '../lib/webp-anim';
 import { encodeIndexedPng } from '../lib/png';
+import { encodeTiff } from '../lib/tiff-write';
 import { quantize } from '../lib/quantize';
 import { resample } from '../lib/resample';
 import { largestThatFits } from '../lib/target';
@@ -28,13 +31,13 @@ const ready = new Map<Codec, Promise<any>>();
 export const getWasm = (codec: Codec) => wasm.get(codec);
 export const addWasm = (format: Codec, bytes: ArrayBuffer) => wasm.set(format, bytes);
 
-function codec(format: Exclude<Codec, 'heic'>): Promise<any> {
+function codec(format: Exclude<Codec, 'heic' | 'jxlread'>): Promise<any> {
   let p = ready.get(format);
   if (!p) {
     const bytes = wasm.get(format)!;
     if (format === 'png') p = initOxipng(bytes);
     else {
-      const factory = { jpeg: jpegFactory, webp: webpFactory, avif: avifFactory }[format] as (o: object) => Promise<any>;
+      const factory = { jpeg: jpegFactory, webp: webpFactory, avif: avifFactory, jxl: jxlFactory }[format as 'jpeg' | 'webp' | 'avif' | 'jxl'] as (o: object) => Promise<any>;
       p = factory({ noInitialRun: true, wasmBinary: bytes });
     }
     ready.set(format, p);
@@ -61,6 +64,9 @@ const encoders: Record<Exclude<Output, 'gif' | 'ico'>, Encoder> = {
   webp: async (p, quality, lossless) =>
     run(await codec('webp'), p, { ...webpDefaults, quality, lossless: lossless ? 1 : 0, exact: 0, use_sharp_yuv: 1 }),
   avif: async (p, quality) => run(await codec('avif'), p, { ...avifDefaults, quality, speed: p.width * p.height > 4e6 ? 8 : 6 }),
+  // Effort 7 is the library's usual. Very large pictures take a step less, which is much quicker.
+  jxl: async (p, quality, lossless) => run(await codec('jxl'), p, { ...jxlDefaults, quality: lossless ? 100 : quality, lossless, effort: p.width * p.height > 4e6 ? 5 : 7 }),
+  tiff: async (p) => encodeTiff(p.data, p.width, p.height),
   bmp: async (p) => encodeBmp(p.data, p.width, p.height),
   png: async (p, colors, lossless) => {
     if (lossless) return pngExact(p);
@@ -82,15 +88,15 @@ export async function encode(p: Pixels, format: Output, s: Settings, limitTo: nu
     return { bytes, size: bytes.length, width: p.width, height: p.height, value: s.quality, fits: true };
   }
   const encoder = encoders[format];
-  const lossless = s.lossless && (format === 'png' || format === 'webp');
+  const lossless = format === 'tiff' || (s.lossless && (format === 'png' || format === 'webp' || format === 'jxl'));
   const at = async (q: Pixels, value: number, exact = false) => {
     const bytes = await encoder(q, value, exact);
     return { bytes, size: bytes.length };
   };
-  if (s.mode === 'quality' || format === 'bmp') {
+  if (s.mode === 'quality' || format === 'bmp' || format === 'tiff') {
     const value = format === 'png' ? s.colors : s.quality;
     const size = { width: p.width, height: p.height }, first = await at(p, value, lossless);
-    const lossy = !lossless && (format === 'jpeg' || format === 'webp' || format === 'avif');
+    const lossy = !lossless && (format === 'jpeg' || format === 'webp' || format === 'avif' || format === 'jxl');
     if (limitTo && lossy && first.size > limitTo && value > lowest) {
       const best = await largestThatFits((v) => at(p, v), limitTo * 0.9, lowest, value - 1);
       if (best.result.size < first.size) return { ...best.result, ...size, value: best.value, fits: true, lowered: true };

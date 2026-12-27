@@ -112,10 +112,11 @@
   <label class="field">Format
     <select value={s.format} onchange={(e) => format(e.currentTarget.value)}>
       <option value="same">Same as original ({formatName[sameFormat(item.format)]})</option>
-      <option value="jpeg">JPG</option><option value="png">{moving ? 'PNG (animated, APNG)' : 'PNG'}</option><option value="webp">{moving ? 'WebP (animated)' : 'WebP'}</option><option value="avif">AVIF (smallest, slowest)</option><option value="gif">GIF</option><option value="bmp">BMP</option><option value="ico">ICO (website icon)</option>
+      <option value="jpeg">JPG</option><option value="png">{moving ? 'PNG (animated, APNG)' : 'PNG'}</option><option value="webp">{moving ? 'WebP (animated)' : 'WebP'}</option><option value="avif">AVIF (smallest, slowest)</option><option value="jxl">JPEG XL (few apps open it)</option><option value="tiff">TIFF (exact, large)</option><option value="gif">GIF</option><option value="bmp">BMP</option><option value="ico">ICO (website icon)</option>
     </select>
   </label>
   {#if to === 'bmp'}<p class="soft">BMP files are not compressed, so they are large.</p>
+  {:else if to === 'tiff'}<p class="soft">TIFF keeps every pixel exactly, packed without loss. Good for printing and editing again, but large.</p>
   {:else if to === 'ico'}<IconOptions {item} />
   {:else}
   <fieldset>
@@ -127,13 +128,13 @@
     <label class="field">Largest size in KB<input type="number" min="1" value={s.targetKB} onchange={(e) => { const v = e.currentTarget.valueAsNumber; if (v >= 1) editor.set({ targetKB: v }); else e.currentTarget.value = String(s.targetKB); }}></label>
     <label class="check"><input type="checkbox" checked={s.shrink} onchange={(e) => editor.set({ shrink: e.currentTarget.checked })}> Make the image smaller if quality would get poor</label>
   {:else}
-    {#if to === 'png' || to === 'webp'}
+    {#if to === 'png' || to === 'webp' || to === 'jxl'}
       <label class="check"><input type="checkbox" checked={s.lossless} onchange={(e) => editor.set({ lossless: e.currentTarget.checked })}> Keep every pixel exact (larger file)</label>
     {/if}
     {#if to === 'gif' || (to === 'png' && !s.lossless)}
       <Slider label="Colors" value={s.colors} min={2} max={256} onchange={(colors) => editor.set({ colors })} />
       <p class="soft">Fewer colors make a smaller file. For photos, JPG or WebP is much smaller.</p>
-    {:else if !(to === 'webp' && s.lossless) && to !== 'png'}
+    {:else if !((to === 'webp' || to === 'jxl') && s.lossless) && to !== 'png'}
       <Slider label="Quality" value={s.quality} min={1} max={100} onchange={(quality) => editor.set({ quality })} />
       <label class="check"><input type="checkbox" checked={s.neverLarger} onchange={(e) => editor.set({ neverLarger: e.currentTarget.checked })}> Never larger than the original</label>
     {/if}
@@ -141,6 +142,7 @@
   {/if}
   {#if moving && !keepsAnimation(to as Output)}<p>Only GIF, WebP and PNG keep the animation. This saves one frame.</p>
   {:else if moving}<label class="check"><input type="checkbox" checked={s.still ?? false} onchange={(e) => editor.set({ still: e.currentTarget.checked })}> Save only the chosen frame</label>{/if}
+  {#if to === 'jxl'}<p class="soft">JPEG XL files are small and sharp, but many apps and some browsers can’t show them yet. This editor opens them anywhere.</p>{/if}
   {#if to === 'jpeg' && item.format !== 'jpeg'}<p class="soft">JPG has no transparency, so clear areas turn white.</p>{/if}
   {#if item.format === 'raw'}<p class="soft">This is the picture the camera stored inside the RAW file. The sensor data is not developed.</p>{/if}
   {#if !writes(doc.meta)}<p class="soft">Location and camera details are removed.</p>

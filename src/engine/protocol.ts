@@ -5,10 +5,13 @@ import type { Output } from '../lib/files';
 import type { JoinOptions } from '../lib/join';
 
 /** Codecs that come as a separate .wasm file. */
-export type Codec = 'jpeg' | 'png' | 'webp' | 'avif' | 'heic';
+export type Codec = 'jpeg' | 'png' | 'webp' | 'avif' | 'jxl' | 'jxlread' | 'heic';
 /** Where a bitmap sits in the original, when it is an upscaled part of it. `w` and `h` are the original's size. */
 export interface Place { x: number; y: number; scale: number; w: number; h: number }
 export interface Still { bitmap: ImageBitmap; delay: number; place?: Place }
+
+/** Formats that browsers can't all open. */
+export type Rare = 'heic' | 'tiff' | 'jxl';
 
 // The page decodes images and makes files, so only bitmaps and bytes cross.
 export type Request =
@@ -18,7 +21,7 @@ export type Request =
       /** The opened file, when its details are to be read, and whether nothing but those changes. */
       details?: ArrayBuffer; plain?: boolean }
   | { type: 'preview'; id: number; image: Still | null; doc: Doc; maxSide: number; mark?: Area | null } // null: same image as last time
-  | { type: 'import'; id: number; format: 'heic' | 'tiff'; bytes: ArrayBuffer }
+  | { type: 'import'; id: number; format: Rare; bytes: ArrayBuffer }
   | { type: 'split'; id: number; image: Still; to: Output; doc: Doc; settings: Settings; pieces: Pieces }
   /** PNG icons of each size, on `background` where one is given for that size. */
   | { type: 'icons'; id: number; image: Still; doc: Doc; sizes: { size: number; background?: string }[] }
