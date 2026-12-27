@@ -51,7 +51,7 @@
 {/snippet}
 {#snippet notes()}
   {#if item.error}<p role="alert">{item.error}</p>{/if}
-  {#if old && made && !item.working}<p role="status">The format or quality has changed since this was made. Saving makes it again.</p>{/if}
+  {#if old && made && !item.working}<p role="status">Options changed since this was made. Save makes it again.</p>{/if}
   {#if made && r && !item.working}
     {#if r.soundLost}<p role="alert">This browser can't read the sound, so the result is silent.</p>{/if}
     {#if r.kept && item.video}<p class="soft">Compressing would have made it larger, so the original picture was kept.</p>
