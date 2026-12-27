@@ -1,3 +1,4 @@
+import webpWasm from '@jsquash/webp/codec/enc/webp_enc_simd.wasm?url';
 import { drawn, pictureFile } from './picture-file';
 import type { Span } from '../lib/audio/silence';
 import type { Doc, Settings } from '../lib/doc';
@@ -69,7 +70,7 @@ export async function videoFrames(file: Blob, times: number[], doc: Doc, info: V
 export const videoThumbs = (file: Blob, count: number, height: number, thumb: (index: number, bitmap: ImageBitmap) => void, signal: AbortSignal) =>
   run<null>(file, { type: 'thumbs', count, height }, { thumb, signal });
 
-export const videoType = (to: Output | VideoFormat) => (to === 'gif' ? mimeType('gif') : to === 'webm' || to === 'mkv' ? 'video/webm' : 'video/mp4');
+export const videoType = (to: Output | VideoFormat) => (to === 'gif' || to === 'webp' ? mimeType(to) : to === 'webm' || to === 'mkv' ? 'video/webm' : 'video/mp4');
 
 // One at a time: a computer has only a few video encoders, and each uses a lot of memory.
 let last: Promise<unknown> = Promise.resolve();
@@ -100,7 +101,8 @@ const av1Encoder = () => (encoder ??= loadPart(av1).then((bytes) => WebAssembly.
 }));
 export async function convertVideo(file: Blob, doc: Doc, info: VideoInfo, settings: Settings | null, progress: (share: number) => void, signal: AbortSignal) {
   const wasm = settings?.video.format === 'smallest' ? await av1Encoder() : undefined;
-  return make(file, { type: 'convert', doc, info, settings, av1: wasm }, progress, signal);
+  const webp = settings?.video.format === 'webp' ? await loadPart(webpWasm).catch(() => { throw new Error('Part of the editor could not be loaded. Connect to the internet once, then reload.'); }) : undefined;
+  return make(file, { type: 'convert', doc, info, settings, av1: wasm, webp }, progress, signal);
 }
 /** Puts clips after each other in one video, in high quality. */
 export const joinVideos = (clips: ({ file: Blob } & JoinPart)[], { turn, seconds }: { turn: Turn; seconds: number }, progress: (share: number) => void, signal: AbortSignal) =>

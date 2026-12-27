@@ -6,6 +6,8 @@ import { read } from './import';
 import type { Made, Reply, Request, Still } from './protocol';
 import { join, render } from './render';
 import { edges } from '../lib/cuts';
+import { mergeRepeats } from '../lib/animation';
+import { addDetails, chosen, readDetails, takesDetails, writeExif, type Details } from '../lib/exif';
 import { squarePixels } from '../lib/icon';
 
 type Of<T extends Request['type']> = Extract<Request, { type: T }>;
@@ -18,22 +20,40 @@ const pixels = (ctx: OffscreenCanvasRenderingContext2D) => {
 };
 const own = (bytes: Uint8Array) => bytes as Uint8Array<ArrayBuffer>;
 
+/** The original file without its details, then with the chosen ones. */
+function keptOriginal(r: Of<'encode'>, details: Details | null) {
+  const stripped = stripMetadata(new Uint8Array(r.original!), r.to);
+  return details && takesDetails(r.to) ? addDetails(stripped, r.to, details, r.doc.meta, details.orientation) : stripped;
+}
+
 async function runEncode(r: Of<'encode'>): Promise<Made> {
+  const details = r.details ? readDetails(new Uint8Array(r.details)) : null;
+  // Only the details change: the pixels of the original are kept as they are.
+  if (details && r.original && r.plain && takesDetails(r.to)) {
+    const bytes = own(keptOriginal(r, details)), { width, height } = r.frames[0].bitmap;
+    for (const f of r.frames) f.bitmap.close();
+    return { bytes, width, height, kept: true, value: 0, fits: true, lowered: false, clean: true, ...(r.frames.length > 1 && { frames: r.frames.length }) };
+  }
+  // Pictures are written without details, so room is left for them under a size limit.
+  const extra = details && takesDetails(r.to) ? writeExif(chosen(details, r.doc.meta))?.length ?? 0 : 0;
+  const settings = extra ? { ...r.settings, targetKB: Math.max(1, r.settings.targetKB - (extra + 40) / 1000) } : r.settings;
   const drawn = r.frames.map((f) => {
     const p = pixels(render(f, r.doc));
     f.bitmap.close();
     return { ...p, delay: f.delay };
   });
   const { width, height } = drawn[0];
-  const out = drawn.length > 1 ? await encodeAnimation(drawn, width, height, r.settings) : await encode(drawn[0], r.to, r.settings, r.limit);
+  const moving = drawn.length > 1 && r.doc.animation.unique ? mergeRepeats(drawn) : drawn;
+  const out = drawn.length > 1 ? await encodeAnimation(moving, width, height, settings, r.to, r.loops, r.limit) : await encode(drawn[0], r.to, settings, r.limit);
+  if (details && takesDetails(r.to)) { out.bytes = addDetails(out.bytes, r.to, details, r.doc.meta); out.size = out.bytes.length; }
   if (r.original) {
-    const original = stripMetadata(new Uint8Array(r.original), r.to);
+    const original = keptOriginal(r, details);
     const good = r.settings.mode === 'quality' || original.length <= r.settings.targetKB * 1000;
     if (good && (original.length <= out.size || r.settings.mode === 'size')) {
       return { bytes: own(original), width, height, kept: true, value: out.value, fits: true, lowered: false, clean: r.canClean };
     }
   }
-  return { bytes: own(out.bytes), width: out.width, height: out.height, kept: false, value: out.value, fits: out.fits, lowered: !!out.lowered, clean: true };
+  return { bytes: own(out.bytes), width: out.width, height: out.height, kept: false, value: out.value, fits: out.fits, lowered: !!out.lowered, clean: true, ...(moving.length > 1 && { frames: moving.length }) };
 }
 
 async function runSplit(r: Of<'split'>) {

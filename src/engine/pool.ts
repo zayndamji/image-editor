@@ -4,14 +4,15 @@ import png from '@jsquash/oxipng/codec/pkg/squoosh_oxipng_bg.wasm?url';
 import heic from 'libheif-js/libheif-wasm/libheif.wasm?url';
 import webp from '@jsquash/webp/codec/enc/webp_enc_simd.wasm?url';
 import type { Pieces } from '../lib/cuts';
-import { isUntouched, type Doc, type Settings } from '../lib/doc';
+import { writes } from '../lib/exif';
+import { samePixels, type Doc, type FrameRef, type Settings } from '../lib/doc';
 import { mimeType, type Output } from '../lib/files';
 import type { JoinOptions } from '../lib/join';
 import { canStrip } from '../lib/metadata';
 import type { Upscaled } from './upscale';
 import type { Codec, EncodeResult, RawPixels, Reply, Request, Still } from './protocol';
 import { loadPart } from './load';
-import { finished, still, stills, type Source } from './source';
+import { finished, playCount, shownFrame, still, stills, type Source } from './source';
 import EngineWorker from './worker?worker&inline';
 
 const urls: Record<Codec, string> = { jpeg, png, webp, avif, heic };
@@ -31,7 +32,7 @@ function wasm(codec: Codec | null): Promise<ArrayBuffer | null> {
 }
 
 export class Cancelled extends Error {}
-interface EncodeJob { limit: number | null; from: Source; to: Output; doc: Doc; settings: Settings }
+interface EncodeJob { limit: number | null; from: Source; to: Output; doc: Doc; settings: Settings; /** No compression was asked for. */ plain?: boolean }
 interface Job { key: string; job: EncodeJob; done: (r: EncodeResult) => void; fail: (e: Error) => void }
 interface Slot { worker: Worker; busy: Job | null; has: Set<Codec> }
 
@@ -40,7 +41,7 @@ const slots: Slot[] = [];
 const queue: Job[] = [];
 const size = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
 
-function start(slot: Slot, job: Job, bytes: ArrayBuffer | null, frames: Still[], original: ArrayBuffer | null) {
+function start(slot: Slot, job: Job, bytes: ArrayBuffer | null, frames: Still[], original: ArrayBuffer | null, loops: number, details: ArrayBuffer | undefined) {
   const id = nextId++, { worker } = slot, { from, to, doc, settings, limit } = job.job, codec = codecFor(to);
   const finish = (error: Error | null, result?: EncodeResult) => {
     if (slot.busy !== job) return;
@@ -66,8 +67,8 @@ function start(slot: Slot, job: Job, bytes: ArrayBuffer | null, frames: Still[],
     slot.has.add(codec);
     worker.postMessage({ type: 'wasm', codec, bytes } satisfies Request);
   }
-  worker.postMessage({ type: 'encode', id, frames, original, canClean: canStrip(from.format), limit, to, doc, settings } satisfies Request,
-    [...frames.map((f) => f.bitmap), ...(original ? [original] : [])]);
+  worker.postMessage({ type: 'encode', id, frames, original, canClean: canStrip(from.format), limit, to, doc, settings, loops, details, plain: job.job.plain } satisfies Request,
+    [...frames.map((f) => f.bitmap), ...(original ? [original] : []), ...(details ? [details] : [])]);
 }
 
 /** Encoders never give memory back while their worker lives, so workers with nothing to do are stopped. */
@@ -90,8 +91,9 @@ function pump() {
     at.busy = job;
     const { from, to, doc } = job.job;
     // The original's bytes go along only when it could be kept as it is.
-    Promise.all([wasm(codecFor(to)), stills(from, to, doc), from.format === to && isUntouched(doc) ? from.source.arrayBuffer() : null]).then(
-      ([bytes, frames, original]) => { if (at.busy === job) start(at, job, bytes, frames, original); else for (const f of frames) f.bitmap.close(); },
+    const only = !!job.job.settings.still && from.frames > 1;
+    Promise.all([wasm(codecFor(to)), stills(from, to, doc, job.job.settings.still), from.format === to && !only && samePixels(doc) ? from.source.arrayBuffer() : null, doc.animation.loops ?? playCount(from), writes(doc.meta) ? (from.original ?? from.source).arrayBuffer() : undefined]).then(
+      ([bytes, frames, original, loops, details]) => { if (at.busy === job) start(at, job, bytes, frames, original, loops, details); else for (const f of frames) f.bitmap.close(); },
       (e) => { if (at.busy === job) { at.busy = null; job.fail(e); pump(); } });
   }
 }
@@ -122,7 +124,7 @@ export function encode(key: string, job: EncodeJob, urgent: boolean): Promise<En
 // Previews use their own worker and skip ahead to the newest request.
 interface PreviewJob { from: Source; doc: Doc; maxSide: number; show: (b: ImageBitmap) => void; fail: (message: string) => void }
 let painter: Worker | null = null, painting: PreviewJob | null = null, latest: PreviewJob | null = null;
-let shown = { source: null as Blob | null, frame: 0, up: null as Upscaled | null }; // the image the painter already has
+let shown = { source: null as Blob | null, frame: 0 as FrameRef['at'], up: null as Upscaled | null }; // the image the painter already has
 
 /** Forgets the image on screen, here and in the worker that draws it. */
 export function releasePreview() {
@@ -138,11 +140,11 @@ async function paint() {
   painting = latest;
   latest = null;
   if (!painting) return;
-  const { from, doc, maxSide } = painting, { frame } = doc.animation, up = from.upscaled?.(doc) ?? null;
+  const { from, doc, maxSide } = painting, frame = shownFrame(from, doc).at, up = from.upscaled?.(doc) ?? null;
   let image: Still | null = null;
-  if (from.source !== shown.source || up !== shown.up || (from.frames > 1 && frame !== shown.frame)) {
+  if (from.source !== shown.source || up !== shown.up || frame !== shown.frame) {
     const mine = painting;
-    try { image = await still(from, frame, up); } catch {
+    try { image = await still(from, doc, up); } catch {
       if (painting !== mine) return;
       mine.fail('The image could not be shown.');
       return void paint();

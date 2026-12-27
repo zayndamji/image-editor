@@ -14,12 +14,14 @@
 
   let { item }: { item: Item } = $props();
   const s = $derived(editor.settings.video), info = $derived(item.video!.info), clip = $derived(editor.view(item).clip), range = $derived(player.range(item));
-  const setup = $derived(videoSetups.find((p) => p.quality === s.quality && s.mode === 'quality' && s.format !== 'gif'));
+  /** GIF and WebP are a row of pictures without sound. */
+  const moving = $derived(s.format === 'gif' || s.format === 'webp');
+  const setup = $derived(videoSetups.find((p) => p.quality === s.quality && s.mode === 'quality' && !moving));
   const done = $derived(!!item.output && !!item.current && JSON.stringify(item.output) === JSON.stringify(editor.settings));
   /** Nothing that would need the picture to be made again. */
   const plain = $derived.by(() => { const { doc } = item, c = doc.clip; return !repaints(doc) && !doc.music.length && c.speed === 100 && c.direction === 'forwards' && c.times === 1 && !c.holds.length && !c.fadeIn && !c.fadeOut && keptParts(c, info.duration).length === 1 && (c.fast || (c.start === 0 && c.end === null)); });
-  const verb = $derived(s.format === 'gif' ? 'Make a GIF' : s.mode === 'copy' ? 'Convert' : 'Compress'), out = $derived(layout(item.doc, item.w, item.h).out);
-  const rate = $derived(videoBitrate(s.quality, out.w, out.h, info.fps) * (s.format === 'gif' ? 1 : formatShare[s.format])), aim = $derived(s.format === 'gif' ? rate : aimBelow(info.bitrate, info.codec, s.format, s.quality)), limited = $derived(editor.settings.neverLarger && rate > aim);
+  const verb = $derived(s.format === 'gif' ? 'Make a GIF' : s.format === 'webp' ? 'Make a WebP' : s.mode === 'copy' ? 'Convert' : 'Compress'), out = $derived(layout(item.doc, item.w, item.h).out);
+  const rate = $derived(videoBitrate(s.quality, out.w, out.h, info.fps) * (s.format === 'gif' || s.format === 'webp' ? 1 : formatShare[s.format])), aim = $derived(s.format === 'gif' || s.format === 'webp' ? rate : aimBelow(info.bitrate, info.codec, s.format, s.quality)), limited = $derived(editor.settings.neverLarger && rate > aim);
   /** Bits a second the sound will take. */
   const heard = $derived((clip.mute || !info.sound) && !editor.view(item).music.length ? 0 : s.soundRate ?? soundRateFor(s.quality, null));
   const setClip = (change: Partial<Clip>) => editor.edit(`clip-${Object.keys(change)}`, (d, i) => (i === item ? { ...d, clip: { ...d.clip, ...change } } : d));
@@ -69,7 +71,7 @@
     } catch (e) { if (!signal.aborted) tryNote = (e as Error).message; } finally { trying = false; }
   }
   $effect(() => () => stopTry?.abort());
-  const formats: [typeof s.format, string][] = [['av1', 'AV1 (smaller, slower)'], ['smallest', 'Smallest (AV1, very slow)'], ['webm', 'WebM (small, quicker)'], ['mp4', 'MP4 (plays everywhere)'], ['mov', 'MOV (for Apple apps)'], ['mkv', 'MKV'], ['gif', 'GIF (short clips, no sound)']];
+  const formats: [typeof s.format, string][] = [['av1', 'AV1 (smaller, slower)'], ['smallest', 'Smallest (AV1, very slow)'], ['webm', 'WebM (small, quicker)'], ['mp4', 'MP4 (plays everywhere)'], ['mov', 'MOV (for Apple apps)'], ['mkv', 'MKV'], ['gif', 'GIF (short clips, no sound)'], ['webp', 'Animated WebP (no sound)']];
   let missing = $state.raw<Set<string>>(new Set());
   $effect(() => { const { w, h } = out; let live = true; void cannotMake(w, h).then((m) => { if (live) missing = m; }); return () => { live = false; }; });
   /** Without an encoder, a video can still get another kind of file with its picture copied. */
@@ -80,7 +82,7 @@
 
 {#if editor.tool === 'compress'}
   <fieldset class="setups"><legend>Setup</legend>
-    {#each videoSetups as p}<button aria-pressed={setup === p} onclick={() => editor.setVideo({ mode: 'quality', quality: p.quality, ...(s.format === 'gif' && { format: 'webm' }) })}>{p.name}</button>{/each}
+    {#each videoSetups as p}<button aria-pressed={setup === p} onclick={() => editor.setVideo({ mode: 'quality', quality: p.quality, ...(moving && { format: 'webm' }) })}>{p.name}</button>{/each}
   </fieldset>
   <p class="soft">{setup ? setup.note : 'Your own settings.'}</p>
   <label class="field">Format
@@ -91,16 +93,22 @@
   {#if s.format === 'smallest'}<p class="soft">The same kind of video as AV1, smaller still or clearer. Very slow: a minute of video can take many minutes, and it uses most of the computer and a lot of memory. Keep this tab open.</p>{/if}
   {#if s.format === 'webm'}<p class="soft">About 40% smaller than MP4. Doesn't play in QuickTime and some messaging apps.</p>
     {#if firefox}<p>Firefox makes WebM slowly, and often larger. Choose MP4 here, or use Edge, Chrome or Safari.</p>{/if}{/if}
-  {#if s.format === 'gif'}
+  {#if moving}
     <label class="field">Width in pixels, at most<input type="number" min="16" max="2000" value={s.width} onchange={(e) => { const v = Math.round(e.currentTarget.valueAsNumber); if (v >= 16 && v <= 2000) editor.setVideo({ width: v }); else e.currentTarget.value = String(s.width); }}></label>
     <Slider label="Frames per second" value={s.fps} min={2} max={30} onchange={(fps) => editor.setVideo({ fps })} />
+    {#if s.format === 'webp'}
+      <Slider label="Quality" value={s.quality} min={1} max={100} onchange={(quality) => editor.setVideo({ quality })} />
+      <p class="soft">Much smaller than a GIF, with all colors. It opens in browsers and most chat apps.</p>
+    {/if}
     <details><summary>More</summary><div class="more">
+      {#if s.format === 'gif'}
       <Slider label="Colors" value={s.colors} min={2} max={256} onchange={(colors) => editor.setVideo({ colors })} />
       <label class="check"><input type="checkbox" checked={s.dither} onchange={(e) => editor.setVideo({ dither: e.currentTarget.checked })}> Mix dots for smoother colors</label>
+      {/if}
       <label class="field">Plays<select value={s.loops} onchange={(e) => editor.setVideo({ loops: Number(e.currentTarget.value) })}><option value={0}>Without end</option><option value={1}>Once</option><option value={2}>Twice</option><option value={3}>3 times</option><option value={5}>5 times</option><option value={10}>10 times</option></select></label>
-      <p class="soft">Fewer colors and no dots make a smaller file.</p>
+      {#if s.format === 'gif'}<p class="soft">Fewer colors and no dots make a smaller file.</p>{/if}
     </div></details>
-    {#if length > 15}<p>This is {timeText(length)} long, so the GIF will be very large. Trim it first.</p>{/if}
+    {#if length > 15}<p>This is {timeText(length)} long, so the {s.format === 'gif' ? 'GIF' : 'WebP'} will be very large. Trim it first.</p>{/if}
   {:else}
     <fieldset>
       <legend>Aim for</legend>

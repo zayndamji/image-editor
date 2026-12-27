@@ -32,7 +32,7 @@
 {:else if item.working}<div class="row stop"><p class="soft">Working…</p>{#if waiting.length < 2}<button onclick={() => editor.stop(item)}>Stop</button>{/if}</div>
 {:else if made && r}
   <p class="result" role="status"><b>{fileSize(r.blob.size)}</b> {item.size ? `${savedText(item.size, r.blob.size)} ` : ''}<br>
-    <span class="soft">{#if item.size}{`was ${fileSize(item.size)} ${formatName[item.format]}, now `}{/if}{formatName[made.to]}, {r.width} × {r.height} px{#if item.video}{#if r.value}, {rateText(r.value)}{/if}{:else if made.output?.mode === 'size' && !r.kept}, {['png', 'gif'].includes(made.to) ? `${r.value} colors` : `quality ${r.value}`}{/if}</span></p>
+    <span class="soft">{#if item.size}{`was ${fileSize(item.size)} ${formatName[item.format]}, now `}{/if}{formatName[made.to]}, {r.width} × {r.height} px{#if r.frames}, {r.frames} frames{/if}{#if item.video}{#if r.value}, {rateText(r.value)}{/if}{:else if made.output?.mode === 'size' && !r.kept}, {['png', 'gif'].includes(made.to) ? `${r.value} colors` : `quality ${r.value}`}{/if}</span></p>
   {#if r.soundLost}<p role="alert">This browser can't read the sound, so the result is silent.</p>{/if}
   {#if r.kept && item.video}<p class="soft">Compressing would have made it larger, so the original picture was kept.</p>
   {:else if r.kept}<p class="soft">The original was already smaller, so its pixels were kept.{#if !r.clean} Any location or camera details in it are still inside.{/if}</p>{/if}

@@ -64,7 +64,7 @@ export class Item {
     this.error = '';
     if (this.video) return this.makeVideo(doc, output, this.video.info);
     const settings = output ?? plain(this), to = outputOf(this, settings) as Output;
-    return this.track(doc, output, () => cancel(this.id), encode(this.id, { from: this, to, doc, settings, limit: settings.neverLarger && output && to !== this.format && isUntouched(doc) ? this.size : null }, urgent).then((data) => ({ data, to })));
+    return this.track(doc, output, () => cancel(this.id), encode(this.id, { from: this, to, doc, settings, plain: !output, limit: settings.neverLarger && output && to !== this.format && isUntouched(doc) ? this.size : null }, urgent).then((data) => ({ data, to })));
   }
   private makeVideo(doc: Doc, output: Settings | null, info: VideoInfo) {
     const stop = new AbortController();

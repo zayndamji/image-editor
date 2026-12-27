@@ -90,14 +90,20 @@ export function quantize(src: Uint8ClampedArray, w: number, h: number, max: numb
   const total = size + (clear ? 1 : 0), palette = new Uint8Array(total * 4);
   for (let i = 0; i < size * 4; i++) palette[i] = pal[i] = Math.round(pal[i]);
 
+  return { palette, indices: mapColors(src, w, h, palette, strength) };
+}
+
+/** Each pixel as the number of the nearest color of an RGBA palette. A clear entry, if any, has to be last. */
+export function mapColors(src: Uint8ClampedArray, w: number, h: number, palette: Uint8Array, strength = 0): Uint8Array {
+  const clear = palette.length > 0 && palette[palette.length - 1] === 0, size = palette.length / 4 - (clear ? 1 : 0), pal = Float32Array.from(palette.subarray(0, size * 4));
   // Floyd-Steinberg dithering (none at a strength of 0), with nearest colours remembered per small cube of colour space.
-  const indices = new Uint8Array(n), cache = new Int16Array(1 << 21).fill(-1);
+  const indices = new Uint8Array(w * h), cache = new Int16Array(1 << 21).fill(-1);
   let row = new Float32Array((w + 2) * 3), next = new Float32Array((w + 2) * 3);
   const clamp = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x, p = i * 4, e = (x + 1) * 3, a = src[p + 3];
-      if (a === 0) { indices[i] = size; continue; }
+      if (a === 0 && clear) { indices[i] = size; continue; }
       const r = clamp(src[p] + row[e]), g = clamp(src[p + 1] + row[e + 1]), b = clamp(src[p + 2] + row[e + 2]);
       const key = ((r >> 2) << 15) | ((g >> 2) << 9) | ((b >> 2) << 3) | (a >> 5);
       let at = cache[key];
@@ -112,5 +118,5 @@ export function quantize(src: Uint8ClampedArray, w: number, h: number, max: numb
     [row, next] = [next, row];
     next.fill(0);
   }
-  return { palette, indices };
+  return indices;
 }

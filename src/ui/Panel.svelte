@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { keepsAnimation } from '../engine/source';
+  import { listOf } from '../lib/animation';
   import { goodQuality, setups, type Stamp, type Doc, type Effects, type HideBox, type Settings, } from '../lib/doc';
-  import { formatName, sameFormat } from '../lib/files';
+  import { formatName, sameFormat, type Output } from '../lib/files';
+  import { takesDetails, writes } from '../lib/exif';
   import { effectiveCrop, flip, roundCrop, setAngle, turnLeft, turnRight, type Edits, type Resize } from '../lib/geometry';
   import { layout } from '../lib/layout';
   import AdjustOptions from './AdjustOptions.svelte';
@@ -19,6 +22,7 @@
   import Subtitles from './Subtitles.svelte';
   import Parts from './Parts.svelte';
   import Details from './Details.svelte';
+  import Metadata from './Metadata.svelte';
   import Frames from './Frames.svelte';
   import IconOptions from './IconOptions.svelte';
   import Upscale from './Upscale.svelte';
@@ -71,6 +75,7 @@
   const format = (v: string) => editor.set({ format: v as Settings['format'], quality: goodQuality(v as Settings['format']) });
   const setup = $derived(setups.find((p) => p.format === s.format && p.quality === s.quality && s.mode === 'quality' && !s.lossless));
   const done = $derived(!!item.output && !!item.current && JSON.stringify(item.output) === JSON.stringify(s));
+  const moving = $derived(!item.video && listOf(doc.animation.frames, item.frames).length > 1);
   const verb = $derived(to === item.format ? 'Compress' : `Convert to ${formatName[to]}`);
 </script>
 
@@ -100,7 +105,7 @@
   <label class="field">Format
     <select value={s.format} onchange={(e) => format(e.currentTarget.value)}>
       <option value="same">Same as original ({formatName[sameFormat(item.format)]})</option>
-      <option value="jpeg">JPG</option><option value="png">PNG</option><option value="webp">WebP</option><option value="avif">AVIF (smallest, slowest)</option><option value="gif">GIF</option><option value="bmp">BMP</option><option value="ico">ICO (website icon)</option>
+      <option value="jpeg">JPG</option><option value="png">{moving ? 'PNG (animated, APNG)' : 'PNG'}</option><option value="webp">{moving ? 'WebP (animated)' : 'WebP'}</option><option value="avif">AVIF (smallest, slowest)</option><option value="gif">GIF</option><option value="bmp">BMP</option><option value="ico">ICO (website icon)</option>
     </select>
   </label>
   {#if to === 'bmp'}<p class="soft">BMP files are not compressed, so they are large.</p>
@@ -127,10 +132,13 @@
     {/if}
   {/if}
   {/if}
-  {#if item.frames > 1 && to !== 'gif'}<p>Only GIF keeps the animation. This saves one frame.</p>{/if}
+  {#if moving && !keepsAnimation(to as Output)}<p>Only GIF, WebP and PNG keep the animation. This saves one frame.</p>
+  {:else if moving}<label class="check"><input type="checkbox" checked={s.still ?? false} onchange={(e) => editor.set({ still: e.currentTarget.checked })}> Save only the chosen frame</label>{/if}
   {#if to === 'jpeg' && item.format !== 'jpeg'}<p class="soft">JPG has no transparency, so clear areas turn white.</p>{/if}
   {#if item.format === 'raw'}<p class="soft">This is the picture the camera stored inside the RAW file. The sensor data is not developed.</p>{/if}
-  <p class="soft">Location and camera details are removed.</p>
+  {#if !writes(doc.meta)}<p class="soft">Location and camera details are removed.</p>
+  {:else if takesDetails(to)}<p class="soft">Metadata is removed, apart from what you chose under Metadata{doc.meta.location ? ', which includes the location' : ''}.</p>
+  {:else}<p>{formatName[to]} can't hold metadata here, so all of it is removed. To keep some, choose JPG, PNG, WebP or TIFF.</p>{/if}
   <div class="apply">
   {#if editor.items.length > 1}
     <button class="main wide" onclick={() => editor.compress(true)}>{verb.replace('Convert', 'Convert all')}{verb === 'Compress' ? ' all' : ''} ({editor.items.length} {editor.words})</button>
@@ -163,6 +171,9 @@
 
 {:else if editor.tool === 'details'}
   <Details {item} />
+
+{:else if editor.tool === 'meta'}
+  <Metadata {item} />
 
 {:else if editor.tool === 'crop'}
   <CropOptions {item} {doc} bind:ratio />

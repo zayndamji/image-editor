@@ -1,4 +1,5 @@
-import type { Doc } from '../lib/doc';
+import { listOf } from '../lib/animation';
+import type { Doc, FrameRef, Picture } from '../lib/doc';
 import { mimeType, type Format, type Output } from '../lib/files';
 import type { Still } from './protocol';
 import type { Upscaled } from './upscale';
@@ -6,6 +7,8 @@ import type { Upscaled } from './upscale';
 /** An opened image. `source` is a file the browser can decode, and `frames` is above 1 for an animation. */
 export interface Source {
   source: Blob; format: Format; w: number; h: number; frames: number;
+  /** The file as it was opened, when `source` was made from it. */
+  original?: Blob;
   /** The upscaled picture these edits ask for, if it is made. */
   upscaled?(doc: Doc): Upscaled | null;
   /** The same, making it first if needed. Null when these edits don't ask for one. */
@@ -13,6 +16,8 @@ export interface Source {
 }
 
 const canAnimate = (f: Format) => f === 'gif' || f === 'webp' || f === 'png' || f === 'avif';
+/** Output formats that hold an animation. PNG becomes APNG. */
+export const keepsAnimation = (to: Output) => to === 'gif' || to === 'webp' || to === 'png';
 
 async function decoder(source: Blob, format: Format) {
   const d = new ImageDecoder({ data: await source.arrayBuffer(), type: mimeType(format as Output) });
@@ -30,30 +35,86 @@ export async function countFrames(source: Blob, format: Format): Promise<number>
   } catch { return 1; }
 }
 
-async function decodeFrames(s: Source, list: number[]): Promise<Still[]> {
-  const d = await decoder(s.source, s.format), out: Still[] = [];
+const tooLong = 'This animation is too long or too large to edit here. Save a single frame in another format instead.';
+const delayOf = (image: VideoFrame) => (image.duration ?? 100_000) / 1000;
+
+/** The time of each frame in ms, how many times it plays (0 without end), and a small copy of each. */
+export async function timing(source: Blob, format: Format, count: number, side = 96) {
+  if (count < 2) return { delays: [100], loops: 0, small: [await createImageBitmap(source)] };
+  const d = await decoder(source, format), delays: number[] = [], small: ImageBitmap[] = [];
   try {
-    for (const frameIndex of list) {
-      const { image } = await d.decode({ frameIndex });
-      out.push({ bitmap: await createImageBitmap(image), delay: (image.duration ?? 100_000) / 1000 });
+    const times = d.tracks.selectedTrack!.repetitionCount;
+    for (let frameIndex = 0; frameIndex < count; frameIndex++) {
+      const { image } = await d.decode({ frameIndex }), k = Math.min(1, side / Math.max(image.displayWidth, image.displayHeight));
+      delays.push(delayOf(image));
+      small.push(await createImageBitmap(image, { resizeWidth: Math.max(1, Math.round(image.displayWidth * k)), resizeHeight: Math.max(1, Math.round(image.displayHeight * k)) }));
       image.close();
     }
+    return { delays, small, loops: times === Infinity ? 0 : times + 1 };
+  } catch (e) {
+    for (const b of small) b.close();
+    throw new Error('Not every frame of this animation can be read. The file may be damaged.', { cause: e });
   } finally { d.close(); }
+}
+
+export async function playCount(s: Source): Promise<number> {
+  if (s.frames < 2) return 0;
+  const d = await decoder(s.source, s.format), times = d.tracks.selectedTrack!.repetitionCount;
+  d.close();
+  return times === Infinity ? 0 : times + 1;
+}
+
+/** An added picture as a frame: fitted inside the size of the image, with nothing around it. */
+async function added(picture: Picture, w: number, h: number): Promise<ImageBitmap> {
+  const own = await createImageBitmap(new ImageData(picture.data, picture.width, picture.height));
+  if (picture.width === w && picture.height === h) return own;
+  const c = new OffscreenCanvas(w, h), ctx = c.getContext('2d')!, k = Math.min(w / picture.width, h / picture.height);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(own, (w - picture.width * k) / 2, (h - picture.height * k) / 2, picture.width * k, picture.height * k);
+  own.close();
+  return c.transferToImageBitmap();
+}
+
+async function decodeFrames(s: Source, list: FrameRef[]): Promise<Still[]> {
+  const needsFile = s.frames > 1 && list.some((f) => typeof f.at === 'number');
+  const d = needsFile ? await decoder(s.source, s.format) : null, out: Still[] = [];
+  try {
+    for (const { at, delay } of list) {
+      if (typeof at !== 'number') out.push({ bitmap: await added(at, s.w, s.h), delay: delay ?? 100 });
+      else if (!d) out.push({ bitmap: await createImageBitmap(s.source), delay: delay ?? 100 });
+      else {
+        const { image } = await d.decode({ frameIndex: at });
+        out.push({ bitmap: await createImageBitmap(image), delay: delay ?? delayOf(image) });
+        image.close();
+      }
+    }
+  } catch (e) {
+    for (const f of out) f.bitmap.close();
+    throw new Error('Not every frame of this animation can be read. The file may be damaged.', { cause: e });
+  } finally { d?.close(); }
   return out;
 }
 
+/** The frame these edits show: the file's number or the added picture behind it. */
+export function shownFrame(s: Source, doc: Doc): FrameRef {
+  const list = listOf(doc.animation.frames, s.frames);
+  return list[Math.min(doc.animation.frame, list.length - 1)];
+}
+
 /** The picture being edited: the chosen frame, the upscaled part if given, or the whole image. */
-export async function still(s: Source, frame: number, up: Upscaled | null = null): Promise<Still> {
+export async function still(s: Source, doc: Doc, up: Upscaled | null = null): Promise<Still> {
   if (up) return { bitmap: await createImageBitmap(up.pixels), delay: 0, place: { x: up.rect.x, y: up.rect.y, scale: up.scale, w: s.w, h: s.h } };
-  return s.frames > 1 && frame > 0 ? { ...(await decodeFrames(s, [Math.min(frame, s.frames - 1)]))[0], delay: 0 } : { bitmap: await createImageBitmap(s.source), delay: 0 };
+  const ref = shownFrame(s, doc);
+  return ref.at === 0 ? { bitmap: await createImageBitmap(s.source), delay: 0 } : { ...(await decodeFrames(s, [ref]))[0], delay: 0 };
 }
 /** The picture for a file, upscaled first when the edits ask for it. */
-export const finished = async (s: Source, doc: Doc) => still(s, doc.animation.frame, await s.upscale?.(doc));
+export const finished = async (s: Source, doc: Doc) => still(s, doc, await s.upscale?.(doc));
 
-/** What goes into the output: every frame for a GIF, otherwise one. */
-export async function stills(s: Source, to: Output, doc: Doc): Promise<Still[]> {
-  if (to !== 'gif' || s.frames < 2) return [await finished(s, doc)];
-  if (s.w * s.h * s.frames > 4e8) throw new Error('This animation is too long or too large to edit here. Save a single frame in another format instead.');
-  const list = Array.from({ length: s.frames }, (_, i) => i), made = await decodeFrames(s, doc.animation.reverse ? list.reverse() : list);
+/** What goes into the output: every frame when the format keeps the animation, otherwise one. */
+export async function stills(s: Source, to: Output, doc: Doc, only = false): Promise<Still[]> {
+  const list = listOf(doc.animation.frames, s.frames);
+  if (only || !keepsAnimation(to) || list.length < 2) return [await finished(s, doc)];
+  if (s.w * s.h * list.length > 4e8) throw new Error(tooLong);
+  const made = await decodeFrames(s, doc.animation.reverse ? list.toReversed() : list);
   return made.map((f) => ({ ...f, delay: Math.max(20, (f.delay * 100) / doc.animation.speed) }));
 }

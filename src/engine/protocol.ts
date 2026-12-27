@@ -12,8 +12,10 @@ export interface Still { bitmap: ImageBitmap; delay: number; place?: Place }
 // The page decodes images and makes files, so only bitmaps and bytes cross.
 export type Request =
   | { type: 'wasm'; codec: Codec; bytes: ArrayBuffer }
-  /** More than one frame makes an animated GIF. */
-  | { type: 'encode'; id: number; frames: Still[]; original: ArrayBuffer | null; canClean: boolean; limit: number | null; to: Output; doc: Doc; settings: Settings }
+  /** More than one frame makes an animation. `loops` is how many times it plays, or 0 for without end. */
+  | { type: 'encode'; id: number; frames: Still[]; original: ArrayBuffer | null; canClean: boolean; limit: number | null; to: Output; doc: Doc; settings: Settings; loops?: number;
+      /** The opened file, when its details are to be read, and whether nothing but those changes. */
+      details?: ArrayBuffer; plain?: boolean }
   | { type: 'preview'; id: number; image: Still | null; doc: Doc; maxSide: number } // null: same image as last time
   | { type: 'import'; id: number; format: 'heic' | 'tiff'; bytes: ArrayBuffer }
   | { type: 'split'; id: number; image: Still; to: Output; doc: Doc; settings: Settings; pieces: Pieces }
@@ -30,6 +32,8 @@ export interface Made {
   fits: boolean;
   /** The quality was lowered to stay below the original's size. */
   lowered: boolean;
+  /** The frames of an animation that was written. */
+  frames?: number;
   /** Private details were removed. False only when an original was kept in a format we can't clean. */
   clean: boolean;
 }

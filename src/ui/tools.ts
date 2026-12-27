@@ -1,12 +1,13 @@
 import { defaultDoc, type Doc, type Effects } from '../lib/doc';
 
-export type ToolId = 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'green' | 'steady' | 'slideshow' | 'fade' | 'record' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips' | 'recolor' | 'code' | 'collage' | 'zip';
+export type ToolId = 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'green' | 'steady' | 'slideshow' | 'fade' | 'record' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips' | 'recolor' | 'code' | 'collage' | 'zip' | 'meta';
 export interface Tool { id: ToolId; name: string; group: string; words: string[]; for?: 'video' | 'both' }
 
 /** `words` are the things people look for. Search shows the matching one next to the tool. */
 export const tools: Tool[] = [
-  { id: 'compress', name: 'Compress and convert', for: 'both', group: 'File', words: ['MP4', 'video to GIF', 'MOV to MP4', 'MP4 to WebM', 'WebM to MP4', 'target size in MB', 'optimize', 'reduce file size', 'quality', 'target size in KB', 'PNG to JPG', 'JPG to PNG', 'WebP to JPG', 'WebP to PNG', 'JPG to WebP', 'PNG to WebP', 'AVIF to JPG', 'AVIF to PNG', 'JPG to AVIF', 'PNG to AVIF', 'SVG to PNG', 'BMP to PNG', 'GIF to PNG', 'PNG to GIF', 'JPG to GIF', 'WebP to GIF', 'HEIC to JPG', 'TIFF to JPG', 'PNG to BMP', 'JPG to BMP', 'PNG to ICO', 'favicon', 'icon', 'web manifest', 'apple touch icon', 'remove metadata', 'remove EXIF', 'remove location', 'number of colors'] },
+  { id: 'compress', name: 'Compress and convert', for: 'both', group: 'File', words: ['MP4', 'video to GIF', 'video to animated WebP', 'MOV to MP4', 'MP4 to WebM', 'WebM to MP4', 'target size in MB', 'optimize', 'reduce file size', 'quality', 'target size in KB', 'PNG to JPG', 'JPG to PNG', 'WebP to JPG', 'WebP to PNG', 'JPG to WebP', 'PNG to WebP', 'AVIF to JPG', 'AVIF to PNG', 'JPG to AVIF', 'PNG to AVIF', 'SVG to PNG', 'BMP to PNG', 'GIF to PNG', 'PNG to GIF', 'JPG to GIF', 'WebP to GIF', 'HEIC to JPG', 'TIFF to JPG', 'PNG to BMP', 'JPG to BMP', 'PNG to ICO', 'favicon', 'icon', 'web manifest', 'apple touch icon', 'remove metadata', 'remove EXIF', 'remove location', 'number of colors'] },
   { id: 'details', name: 'Details', for: 'both', group: 'File', words: ['dimensions', 'file size', 'color palette', 'top colors', 'Base64', 'data URI', 'file type', 'aspect ratio', 'info'] },
+  { id: 'meta', name: 'Metadata', group: 'File', words: ['EXIF', 'camera', 'date taken', 'GPS', 'location', 'author', 'copyright', 'DPI', 'PPI', 'print resolution', 'privacy', 'edit date', 'keep EXIF', 'photo information', 'software'] },
   { id: 'zip', name: 'ZIP files', for: 'both', group: 'File', words: ['unzip', 'open a ZIP', 'extract from ZIP', 'archive', 'compressed folder', 'CBZ'] },
   { id: 'trim', name: 'Trim', for: 'video', group: 'Video', words: ['cut', 'shorten', 'start', 'end', 'length', 'clip'] },
   { id: 'parts', name: 'Cut and split', for: 'video', group: 'Video', words: ['remove the middle', 'cut out a part', 'delete a section', 'split into parts', 'separate files', 'keep parts', 'divide', 'segments', 'scissors', 'cut silence', 'remove silent parts', 'jump cuts', 'scene detection', 'split at scenes'] },
@@ -37,7 +38,7 @@ export const tools: Tool[] = [
   { id: 'picture', name: 'Picture on top', for: 'both', group: 'Add and cover', words: ['logo', 'image watermark', 'sticker', 'overlay', 'stamp', 'signature'] },
   { id: 'draw', name: 'Draw and annotate', for: 'both', group: 'Add and cover', words: ['arrow', 'pen', 'highlighter', 'marker', 'line', 'rectangle', 'box', 'square', 'circle', 'oval', 'shapes', 'paint', 'doodle', 'underline', 'freehand', 'numbered steps', 'step markers'] },
   { id: 'hide', name: 'Hide an area', for: 'both', group: 'Add and cover', words: ['censor', 'redact', 'blur a face', 'pixelate a face', 'license plate', 'black box', 'cover', 'oval', 'round', 'freehand', 'lasso'] },
-  { id: 'frames', name: 'Animation', group: 'Make', words: ['GIF frames', 'GIF speed', 'reverse GIF', 'extract frames', 'slow down', 'speed up'] },
+  { id: 'frames', name: 'Animation', group: 'Make', words: ['GIF frames', 'GIF speed', 'reverse GIF', 'extract frames', 'slow down', 'speed up', 'delete frames', 'reorder frames', 'add frames', 'frame time', 'delay', 'loop count', 'duplicate frames', 'animated WebP', 'APNG', 'animated PNG', 'make a GIF'] },
   { id: 'slideshow', name: 'Slideshow', group: 'Make', words: ['photos to video', 'images to video', 'video from pictures', 'photo video', 'JPG to MP4', 'music'] },
   { id: 'record', name: 'Record', for: 'video', group: 'Make', words: ['record screen', 'screen recorder', 'webcam', 'camera', 'screencast', 'capture'] },
   { id: 'code', name: 'QR code and barcode', group: 'Make', words: ['QR code maker', 'QR generator', 'QR reader', 'scan a code', 'barcode', 'Code 128', 'EAN-13', 'Wi-Fi code', 'vCard', 'contact code', 'link to QR'] },
@@ -68,6 +69,7 @@ export const parts: Partial<Record<ToolId, (d: Doc) => Partial<Doc>>> = {
   text: (d) => ({ text: d.text }),
   picture: (d) => ({ stamps: d.stamps }),
   frames: (d) => ({ animation: d.animation }),
+  meta: (d) => ({ meta: d.meta }),
   trim: (d) => ({ clip: { ...defaultDoc.clip, start: d.clip.start, end: d.clip.end, fast: d.clip.fast } }),
   steady: (d) => ({ steady: d.steady }),
   music: (d) => ({ music: d.music }),

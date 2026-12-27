@@ -15,7 +15,7 @@
   async function auto() {
     working = true;
     try {
-      const picture = await still(item, doc.animation.frame);
+      const picture = await still(item, doc);
       const ctx = render(picture, { ...defaultDoc, shape: doc.shape }, 512);
       picture.bitmap.close();
       set(autoFix(histogram(ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height).data)), 'auto');

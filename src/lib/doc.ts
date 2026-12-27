@@ -1,3 +1,4 @@
+import { noChoice, type Choice } from './exif';
 import type { Output } from './files';
 import type { Layer } from './mix';
 import { defaultVideoSettings, noClip, type Clip, type VideoSettings } from './video';
@@ -89,7 +90,17 @@ export interface Music extends Layer { id: number; sound: SoundFile }
 /** x, y (centre) and size (width) are fractions of the finished image. */
 export interface Stamp extends Timed { id: number; name: string; picture: Picture; x: number; y: number; size: number; opacity: number; angle: number; repeat: boolean }
 /** `frame` is the one shown and saved as a still. Speed is a percentage. */
-export interface Animation { frame: number; speed: number; reverse: boolean }
+export interface Animation {
+  frame: number; speed: number; reverse: boolean;
+  /** The frames to play in place of the file's own, or null for those. */
+  frames?: FrameRef[] | null;
+  /** How many times it plays, or 0 for without end. Missing keeps what the file says. */
+  loops?: number;
+  /** Frames that look like the one before are joined to it. */
+  unique?: boolean;
+}
+/** One frame: a frame of the file by its number, or an added picture. `delay` in ms replaces its own time. */
+export interface FrameRef { at: number | Picture; delay?: number }
 export interface Frame {
   padding: number; paddingColor: string | null; border: number; borderColor: string; radius: number;
   /** Border widths from the top, clockwise, in place of `border`. */
@@ -106,6 +117,8 @@ export interface Doc {
   hide: HideBox[]; marks: Mark[]; text: TextItem[]; stamps: Stamp[]; frame: Frame; animation: Animation;
   /** For videos only. */
   clip: Clip; subtitles: Subtitles; music: Music[]; steady: Steady | null;
+  /** For photos only: the details kept or written into the saved file. By default all are removed. */
+  meta: Choice;
 }
 export interface Settings {
   format: 'same' | Output;
@@ -120,6 +133,8 @@ export interface Settings {
   video: VideoSettings;
   /** The pictures inside an .ico file. */
   icoSizes?: number[];
+  /** Save only the chosen frame of an animation, in formats that could hold all of them. */
+  still?: boolean;
 }
 
 export const defaultDoc: Doc = {
@@ -141,6 +156,7 @@ export const defaultDoc: Doc = {
   subtitles: noSubtitles,
   music: [],
   steady: null,
+  meta: noChoice,
 };
 /**
  * Ready-made setups. Each quality is the lowest that kept all 20 test photos at about 70 (never under 68) on
@@ -163,3 +179,5 @@ export const paints = (d: Doc) => d.steady !== null || (d.resize.mode === 'exact
 /** Whether the edits change the picture of a video in any way, so that it can't be copied as it is. */
 export const repaints = (d: Doc) => paints(d) || differs(d, 'shape', 'resize');
 export const isUntouched = (d: Doc) => JSON.stringify(d) === JSON.stringify(defaultDoc);
+/** Whether the picture stays as it is, though the details written with it may not. */
+export const samePixels = (d: Doc) => isUntouched({ ...d, meta: noChoice });

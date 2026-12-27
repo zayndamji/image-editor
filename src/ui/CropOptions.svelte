@@ -36,7 +36,7 @@
   async function trim() {
     note = '';
     // Looks inside the crop there is now, so trimming again finds nothing more.
-    const picture = await still(item, doc.animation.frame), shape = { ...doc.shape, circle: false, angle: 0 };
+    const picture = await still(item, doc), shape = { ...doc.shape, circle: false, angle: 0 };
     const ctx = render(picture, { ...defaultDoc, shape });
     picture.bitmap.close();
     const { width, height } = ctx.canvas, found = contentBounds(ctx.getImageData(0, 0, width, height).data, width, height);

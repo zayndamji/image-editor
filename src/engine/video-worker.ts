@@ -6,6 +6,8 @@ import {
 import { defaultDoc, repaints, type Doc, type Music, type Settings } from '../lib/doc';
 import { formatName, type VideoFormat } from '../lib/files';
 import { encodeGif } from '../lib/gif';
+import { webpWriter } from '../lib/webp-anim';
+import { webpEncoder } from './webp';
 import { layout } from '../lib/layout';
 import { layerEnd, layerGain, mixInto } from '../lib/mix';
 import { placeAt, playlist, resultSeconds, shade, stepSeconds, type Step } from '../lib/playlist';
@@ -504,7 +506,7 @@ async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade>
   const full = layout(doc, w, h).out, shaped = repaints(doc), silent = (doc.clip.mute || !info.sound) && !doc.music.length, laid = doc.music, spans: Span[] = [{ doc, from: 0, length: seconds }];
   const trim = !cut && (range.start > 0 || range.end < info.duration) ? range : undefined, share = (n: number) => send({ type: 'progress', share: n });
   const base = { fits: true, kept: false, lowered: false };
-  if (s?.format === 'gif') return gif(track, job, w, h, full, steps, seconds);
+  if (s?.format === 'gif' || s?.format === 'webp') return pictures(s.format, track, job, w, h, full, steps, seconds);
 
   const copy = async (attempt: number, to: VideoFormat): Promise<VideoMade> => {
     try {
@@ -621,10 +623,13 @@ async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade>
   return best;
 }
 
-async function gif(track: InputVideoTrack, job: Of<'convert'>, w: number, h: number, full: { w: number; h: number }, steps: Step[], seconds: number): Promise<VideoMade> {
+/** A GIF or animated WebP: each frame as a picture, without sound. */
+async function pictures(to: 'gif' | 'webp', track: InputVideoTrack, job: Of<'convert'>, w: number, h: number, full: { w: number; h: number }, steps: Step[], seconds: number): Promise<VideoMade> {
   const s = (job.settings as Settings).video, k = Math.min(1, s.width / full.w), size = { w: Math.max(1, Math.round(full.w * k)), h: Math.max(1, Math.round(full.h * k)) };
   const { clip } = job.doc, fps = Math.min(s.fps, job.info.fps), count = Math.max(1, Math.round(seconds * fps)), times = Array.from({ length: count }, (_, i) => placeAt(steps, clip.speed, i / fps).time);
-  if (count * size.w * size.h * 4 > 1.2e9) throw new Error('This GIF would be too long or too large. Trim the video, or choose a smaller width or fewer frames.');
+  // A GIF is made from all its frames at once. A WebP takes them one at a time, so it can be longer.
+  if (count * size.w * size.h * 4 > (to === 'gif' ? 1.2e9 : 6e9)) throw new Error(`This ${formatName[to]} would be too long or too large. Trim the video, or choose a smaller width or fewer frames.`);
+  const webp = to === 'webp' ? webpWriter(size.w, size.h, await webpEncoder(job.webp!, s.quality)) : null;
   const draw = framePainter(job.doc, w, h, size, job.info), copy = new OffscreenCanvas(size.w, size.h).getContext('2d', { willReadFrequently: true })!, frames: { data: Uint8ClampedArray; delay: number }[] = [];
   const first = await track.getFirstTimestamp();
   let next = 0;
@@ -635,13 +640,16 @@ async function gif(track: InputVideoTrack, job: Of<'convert'>, w: number, h: num
     const black = shade(clip, (next - 1) / fps, seconds);
     if (black) { copy.globalAlpha = black; copy.fillRect(0, 0, size.w, size.h); copy.globalAlpha = 1; }
     sample.close();
-    frames.push({ data: copy.getImageData(0, 0, size.w, size.h).data, delay: 1000 / fps });
-    send({ type: 'progress', share: (frames.length / count) * 0.6 });
+    const frame = { data: copy.getImageData(0, 0, size.w, size.h).data, delay: 1000 / fps };
+    // WebP counts whole milliseconds, so each frame ends where it should and the errors don't add up.
+    if (webp) await webp.add(frame.data, Math.round((1000 * (webp.count + 1)) / fps) - Math.round((1000 * webp.count) / fps));
+    else frames.push(frame);
+    send({ type: 'progress', share: ((webp?.count ?? frames.length) / count) * (webp ? 1 : 0.6) });
   }
-  if (!frames.length) throw new Error('No frames could be read from this video.');
-  const bytes = encodeGif(frames, size.w, size.h, { colors: s.colors, dither: s.dither, loops: s.loops }, (done) => send({ type: 'progress', share: 0.6 + done * 0.4 }));
+  if (!frames.length && !webp?.count) throw new Error('No frames could be read from this video.');
+  const bytes = webp ? webp.finish(s.loops) : encodeGif(frames, size.w, size.h, { colors: s.colors, dither: s.dither, loops: s.loops }, (done) => send({ type: 'progress', share: 0.6 + done * 0.4 }));
   send({ type: 'chunk', attempt: 0, position: 0, bytes });
-  return { width: size.w, height: size.h, to: 'gif', value: 0, attempt: 0, fits: true, kept: false, lowered: false, soundLost: false };
+  return { width: size.w, height: size.h, to, value: 0, attempt: 0, fits: true, kept: false, lowered: false, soundLost: false };
 }
 
 self.onmessage = async ({ data }: MessageEvent<ToVideoWorker>) => {

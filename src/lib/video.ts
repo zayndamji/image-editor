@@ -20,14 +20,14 @@ export interface Clip { start: number; end: number | null; mute: boolean; fast: 
 }
 export interface VideoSettings {
   /** `av1` and `smallest` are a WebM too, with a newer kind of picture. `smallest` is made by our own slow encoder. */
-  format: 'webm' | 'av1' | 'smallest' | 'mp4' | 'mov' | 'mkv' | 'gif';
+  format: 'webm' | 'av1' | 'smallest' | 'mp4' | 'mov' | 'mkv' | 'gif' | 'webp';
   /** `copy` only changes the kind of file, and keeps picture and sound as they are. */
   mode: 'quality' | 'size' | 'copy'; quality: number; targetMB: number;
   /** Make the picture smaller when the bitrate would be too low for it. */
   shrink: boolean;
   /** Frames a second at most, and bits a second for sound. Null leaves both to the quality. */
   rate: number | null; soundRate: number | null;
-  /** For GIF only. */
+  /** For GIF and animated WebP. The last three are for GIF only, apart from `loops`. */
   fps: number; width: number; colors: number; dither: boolean; loops: number;
 }
 

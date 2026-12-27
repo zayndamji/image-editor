@@ -1,7 +1,11 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { detectFormat } from '../../src/lib/files';
 import { apply, expect, save, test, tool } from './helpers';
-import { fixture, openVideo, watch } from './video-helpers';
+import { fixture, openVideo, red, watch } from './video-helpers';
 
 const press = async (page: Page, name: string) => { await page.getByRole('button', { name, exact: true }).click(); await expect(page.locator('footer')).toContainText(/smaller|larger|size|kept/i, { timeout: 25_000 }); };
 
@@ -81,4 +85,31 @@ test('says which formats this browser has no encoder for, before anything is mad
   // Copying needs no encoder.
   await page.getByLabel(/No loss/).check();
   await expect(format.locator('option[value=mp4]')).toBeEnabled();
+});
+
+test('makes an animated WebP from a video', async ({ editor: page }) => {
+  await openVideo(page, 'phone.mov');
+  await page.getByLabel('Format').selectOption('webp');
+  await press(page, 'Make a WebP');
+  const out = await save(page);
+  expect(out.name).toBe('phone.webp');
+  const path = join(mkdtempSync(join(tmpdir(), 'webp-')), 'v.webp');
+  writeFileSync(path, out.bytes);
+  const script = `
+import sys, json
+from PIL import Image
+im = Image.open(sys.argv[1])
+ms = []
+for i in range(im.n_frames):
+    im.seek(i)
+    im.load()
+    ms.append(im.info['duration'])
+im.seek(0)
+print(json.dumps([im.format, im.size, len(ms), sum(ms), im.info.get('loop'), im.convert('RGB').getpixel((20, 160))]))
+`;
+  const [format, size, frames, ms, loop, left] = JSON.parse(execFileSync('python3', ['-I', '-c', script, path]).toString());
+  expect([format, size, loop]).toEqual(['WEBP', [240, 320], 0]);
+  expect(frames).toBeGreaterThan(40); // four seconds at 12 a second
+  expect(Math.abs(ms - 4000)).toBeLessThan(150);
+  expect(red(left), `${left}`).toBe(true);
 });

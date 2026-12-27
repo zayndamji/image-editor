@@ -9,7 +9,7 @@ function crc(data: Uint8Array) {
   for (const b of data) c = crcTable[(c ^ b) & 255] ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;
 }
-function chunk(type: string, body: Uint8Array) {
+export function pngChunk(type: string, body: Uint8Array) {
   const out = new Uint8Array(body.length + 12), view = new DataView(out.buffer);
   view.setUint32(0, body.length);
   for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
@@ -33,9 +33,9 @@ export function encodeIndexedPng(w: number, h: number, palette: Uint8Array, indi
   const raw = new Uint8Array((w + 1) * h);
   for (let y = 0; y < h; y++) raw.set(indices.subarray(y * w, (y + 1) * w), y * (w + 1) + 1);
   return concat([
-    new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('PLTE', rgb),
-    ...(alpha.some((a) => a < 255) ? [chunk('tRNS', alpha)] : []),
-    chunk('IDAT', zlibSync(raw, { level: 1 })), chunk('IEND', new Uint8Array()),
+    new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), pngChunk('IHDR', head), pngChunk('PLTE', rgb),
+    ...(alpha.some((a) => a < 255) ? [pngChunk('tRNS', alpha)] : []),
+    pngChunk('IDAT', zlibSync(raw, { level: 1 })), pngChunk('IEND', new Uint8Array()),
   ]);
 }
 

@@ -19,12 +19,14 @@ export function encodeGif(frames: GifFrame[], w: number, h: number, { colors, di
     const now = new Uint32Array(data.slice().buffer);
     // When nothing is transparent, pixels that didn't change are left out, so the last frame shows through.
     if (before && !clear) for (let i = 0; i < now.length; i++) if (now[i] === before[i]) data[i * 4 + 3] = 0;
-    const { palette, indices } = quantize(data, w, h, Math.max(2, colors), dither ? undefined : 0), list: number[][] = [];
+    const { palette, indices } = quantize(data, w, h, Math.max(2, clear ? colors - 1 : colors), dither ? undefined : 0), list: number[][] = [];
     let hole = -1;
     for (let i = 0; i < palette.length; i += 4) {
       if (palette[i + 3] === 0) hole = i / 4;
       list.push([palette[i], palette[i + 1], palette[i + 2]]);
     }
+    // Some readers clear to a solid color unless every frame names a clear one, so a solid frame names a spare one.
+    if (clear && hole < 0 && list.length < 256) { hole = list.length; list.push([0, 0, 0]); }
     while (list.length < 2) list.push([0, 0, 0]);
     gif.writeFrame(indices, w, h, {
       palette: list, delay, transparent: hole >= 0, transparentIndex: Math.max(0, hole),

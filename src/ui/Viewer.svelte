@@ -3,7 +3,7 @@
   import { preview } from '../engine/pool';
   import { textBlock } from '../engine/render';
   import { still } from '../engine/source';
-  import { defaultDoc, isUntouched, paints, type HideBox, type Mark, type Stamp, type TextItem } from '../lib/doc';
+  import { defaultDoc, paints, samePixels, type HideBox, type Mark, type Stamp, type TextItem } from '../lib/doc';
   import { fileSize, formatName } from '../lib/files';
   import { edges } from '../lib/cuts';
   import { histogram } from '../lib/histogram';
@@ -31,7 +31,7 @@
   const toImage = $derived(fullMatrix(doc, item.w, item.h));
   // Before and after: the original in place of the edits while something is held, or left of a line.
   let held = $state(false), splitView = $state(false);
-  const changed = $derived((item.video ? paints(doc) : !isUntouched(doc)) && editor.tool !== 'compress');
+  const changed = $derived((item.video ? paints(doc) : !samePixels(doc)) && editor.tool !== 'compress');
   const before = $derived(changed && (held || splitView));
   $effect(() => { void item.id; void editor.tool; untrack(() => { held = false; splitView = false; }); });
 
@@ -170,7 +170,7 @@
   async function pickColor(e: PointerEvent) {
     const wait = editor.picking!, p = wait.source ? onSource(e.clientX, e.clientY) : onImage(e.clientX, e.clientY);
     begin(e, () => {});
-    const from = item.video ? player.picture(wait.source ? defaultDoc : doc) : wait.source ? (await still(item, doc.animation.frame)).bitmap : canvas!;
+    const from = item.video ? player.picture(wait.source ? defaultDoc : doc) : wait.source ? (await still(item, doc)).bitmap : canvas!;
     if (!from) return;
     const x = Math.floor(wait.source ? p.x : (p.x / size.w) * from.width), y = Math.floor(wait.source ? p.y : (p.y / size.h) * from.height);
     const c = new OffscreenCanvas(3, 3).getContext('2d')!;
@@ -250,7 +250,7 @@
       <div class="after" style:clip-path="inset(0 0 0 {split}%)"><!-- svelte-ignore a11y_media_has_caption --><video src={tried.url} aria-label="Trial result" muted playsinline preload="auto" {@attach unloads} {@attach (el) => player.showAfter(el as HTMLVideoElement, tried.from)}></video></div>
       <div class="split" style:left="{split}%" onpointerdown={moveSplit}><i></i></div>
     {:else if comparing && made && item.output}
-      <div class="after" style:clip-path="inset(0 0 0 {split}%)">{#if item.video && made.to !== 'gif'}<!-- svelte-ignore a11y_media_has_caption --><video src={made.url} aria-label="Compressed result" muted playsinline preload="auto" {@attach unloads} {@attach (el) => player.showAfter(el as HTMLVideoElement)}></video>
+      <div class="after" style:clip-path="inset(0 0 0 {split}%)">{#if item.video && made.to !== 'gif' && made.to !== 'webp'}<!-- svelte-ignore a11y_media_has_caption --><video src={made.url} aria-label="Compressed result" muted playsinline preload="auto" {@attach unloads} {@attach (el) => player.showAfter(el as HTMLVideoElement)}></video>
         {:else}<img src={made.url} alt="Compressed result" draggable="false">{/if}</div>
       <div class="split" style:left="{split}%" onpointerdown={moveSplit}><i></i></div>
     {/if}

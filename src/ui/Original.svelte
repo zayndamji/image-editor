@@ -11,7 +11,7 @@
   $effect(() => {
     const only = { ...defaultDoc, shape: JSON.parse(shape) as Doc['shape'] }, to = canvas;
     let live = true;
-    void still(item, 0).then((picture) => {
+    void still(item, defaultDoc).then((picture) => {
       if (live && to) {
         const made = render(picture, only, 1600).canvas;
         to.width = made.width;

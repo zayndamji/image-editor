@@ -11,6 +11,8 @@ import { encodeBmp, encodeIco } from '../lib/bmp';
 import type { Output } from '../lib/files';
 import { squarePixels } from '../lib/icon';
 import { encodeGif, type GifFrame } from '../lib/gif';
+import { encodeApng } from '../lib/apng';
+import { webpWriter } from '../lib/webp-anim';
 import { encodeIndexedPng } from '../lib/png';
 import { quantize } from '../lib/quantize';
 import { resample } from '../lib/resample';
@@ -109,14 +111,32 @@ export async function encode(p: Pixels, format: Output, s: Settings, limitTo: nu
   }
 }
 
-/** A GIF of one or more frames. For a file size, only the number of colours is lowered. */
-export async function encodeAnimation(frames: GifFrame[], width: number, height: number, s: Settings): Promise<Encoded> {
-  const at = async (colors: number) => {
-    const bytes = encodeGif(frames.map((f) => ({ data: f.data.slice(), delay: f.delay })), width, height, { colors });
+/**
+ * An animation: GIF, APNG (`png`) or WebP. For a file size, GIF and APNG lower the number of colours and
+ * WebP the quality. `limit` is the original's size, when a lossy result should not be larger than that.
+ */
+export async function encodeAnimation(frames: GifFrame[], width: number, height: number, s: Settings, format: Output = 'gif', loops = 0, limitTo: number | null = null): Promise<Encoded> {
+  const colored = format !== 'webp';
+  const at = async (value: number, exact = false) => {
+    let bytes: Uint8Array;
+    if (format === 'png') bytes = encodeApng(frames, width, height, { loops, colors: exact ? undefined : value });
+    else if (format === 'webp') {
+      const module = await codec('webp');
+      const writer = webpWriter(width, height, async (data, w, h) => run(module, { data, width: w, height: h }, { ...webpDefaults, quality: value, lossless: exact ? 1 : 0, exact: 0, use_sharp_yuv: 1 }));
+      for (const f of frames) await writer.add(f.data, f.delay);
+      bytes = writer.finish(loops);
+    } else bytes = encodeGif(frames.map((f) => ({ data: f.data.slice(), delay: f.delay })), width, height, { colors: value, loops });
     return { bytes, size: bytes.length };
   };
-  if (s.mode === 'quality') return { ...(await at(s.colors)), width, height, value: s.colors, fits: true };
-  const best = await largestThatFits(at, s.targetKB * 1000, 2, 256);
+  if (s.mode === 'quality') {
+    const lossless = s.lossless && format !== 'gif', value = colored ? s.colors : s.quality, first = await at(value, lossless);
+    if (limitTo && !colored && !lossless && first.size > limitTo && value > lowest) {
+      const best = await largestThatFits(at, limitTo * 0.9, lowest, value - 1);
+      if (best.result.size < first.size) return { ...best.result, width, height, value: best.value, fits: true, lowered: true };
+    }
+    return { ...first, width, height, value, fits: true };
+  }
+  const best = await largestThatFits(at, s.targetKB * 1000, colored ? 2 : 5, colored ? 256 : 95);
   return { ...best.result, width, height, value: best.value, fits: best.fits };
 }
 
