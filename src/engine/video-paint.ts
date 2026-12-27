@@ -2,6 +2,7 @@ import type { Doc } from '../lib/doc';
 import { colorsAndEffects } from './effects-gl';
 import type { Matrix } from '../lib/geometry';
 import { fullMatrix, layout } from '../lib/layout';
+import { moveAt } from '../lib/steady';
 import type { VideoInfo } from '../lib/video';
 import { hdrFilter } from './hdr-gl';
 import { drawBackdrop, drawHidden, drawOnTop } from './render';
@@ -30,6 +31,13 @@ export function painter(doc: Doc, w: number, h: number, size: { w: number; h: nu
   const base = context(at.w, at.h), top = spaced || framed || ((fix || effects) && more) ? context(size.w, size.h) : base;
   return (put: (ctx: Ctx) => void, time: number): OffscreenCanvas => {
     base.setTransform(m[0], m[1], m[2], m[3], m[4] - at.x, m[5] - at.y);
+    if (doc.steady) {
+      const { path, strength, most } = doc.steady, { move, zoom } = moveAt(path, strength, most, h / w, time), k = zoom / move.scale;
+      base.translate(w / 2, h / 2);
+      base.scale(k, k);
+      base.rotate(-move.angle);
+      base.translate(-w / 2 - move.x * w, -h / 2 - move.y * w);
+    }
     put(base);
     base.resetTransform();
     let picture = fix ? fix(base.canvas) : base.canvas;

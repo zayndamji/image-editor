@@ -1,6 +1,6 @@
 import { defaultDoc, type Doc } from '../lib/doc';
 
-export type ToolId = 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'fade' | 'record' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips';
+export type ToolId = 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'steady' | 'slideshow' | 'fade' | 'record' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips';
 export interface Tool { id: ToolId; name: string; group: string; words: string[]; for?: 'video' | 'both' }
 
 /** `words` are the things people look for. Search shows the matching one next to the tool. */
@@ -8,11 +8,13 @@ export const tools: Tool[] = [
   { id: 'compress', name: 'Compress and convert', for: 'both', group: 'File', words: ['MP4', 'video to GIF', 'MOV to MP4', 'MP4 to WebM', 'WebM to MP4', 'target size in MB', 'optimize', 'reduce file size', 'quality', 'target size in KB', 'PNG to JPG', 'JPG to PNG', 'WebP to JPG', 'WebP to PNG', 'JPG to WebP', 'PNG to WebP', 'AVIF to JPG', 'AVIF to PNG', 'JPG to AVIF', 'PNG to AVIF', 'SVG to PNG', 'BMP to PNG', 'GIF to PNG', 'PNG to GIF', 'JPG to GIF', 'WebP to GIF', 'HEIC to JPG', 'TIFF to JPG', 'PNG to BMP', 'JPG to BMP', 'PNG to ICO', 'favicon', 'icon', 'remove metadata', 'remove EXIF', 'remove location', 'number of colors'] },
   { id: 'details', name: 'Details', for: 'both', group: 'File', words: ['dimensions', 'file size', 'color palette', 'top colors', 'Base64', 'data URI', 'file type', 'aspect ratio', 'info'] },
   { id: 'frames', name: 'Animation', group: 'File', words: ['GIF frames', 'GIF speed', 'reverse GIF', 'extract frames', 'slow down', 'speed up'] },
+  { id: 'slideshow', name: 'Slideshow', group: 'File', words: ['photos to video', 'images to video', 'video from pictures', 'photo video', 'JPG to MP4', 'music'] },
   { id: 'create', name: 'New image', group: 'File', words: ['blank image', 'empty image', 'gradient', 'solid color', 'Base64 to image', 'data URI to image', 'decode Base64'] },
   { id: 'record', name: 'Record', for: 'video', group: 'File', words: ['record screen', 'screen recorder', 'webcam', 'camera', 'screencast', 'capture'] },
   { id: 'trim', name: 'Trim', for: 'video', group: 'Video', words: ['cut', 'shorten', 'start', 'end', 'length', 'clip'] },
   { id: 'parts', name: 'Cut and split', for: 'video', group: 'Video', words: ['remove the middle', 'cut out a part', 'delete a section', 'split into parts', 'separate files', 'keep parts', 'divide', 'segments', 'scissors'] },
   { id: 'sound', name: 'Sound', for: 'video', group: 'Video', words: ['mute', 'remove audio', 'silent', 'volume', 'louder', 'quieter', 'extract audio', 'MP4 to MP3', 'video to MP3'] },
+  { id: 'steady', name: 'Steady the picture', for: 'video', group: 'Video', words: ['stabilize', 'stabilizer', 'shaky video', 'camera shake', 'smooth', 'anti-shake'] },
   { id: 'fade', name: 'Fade in and out', for: 'video', group: 'Video', words: ['fade to black', 'fade from black', 'dissolve', 'intro', 'outro'] },
   { id: 'music', name: 'Music and voice', for: 'video', group: 'Video', words: ['add music', 'add audio to video', 'background music', 'voiceover', 'narration', 'soundtrack', 'replace the sound', 'song'] },
   { id: 'speed', name: 'Speed and direction', for: 'video', group: 'Video', words: ['reverse', 'backwards', 'boomerang', 'loop', 'repeat', 'freeze frame', 'pause on a frame', 'slow motion', 'slow down', 'speed up', 'time lapse', 'faster'] },
@@ -57,6 +59,7 @@ export const parts: Partial<Record<ToolId, (d: Doc) => Partial<Doc>>> = {
   picture: (d) => ({ stamps: d.stamps }),
   frames: (d) => ({ animation: d.animation }),
   trim: (d) => ({ clip: { ...defaultDoc.clip, start: d.clip.start, end: d.clip.end, fast: d.clip.fast } }),
+  steady: (d) => ({ steady: d.steady }),
   music: (d) => ({ music: d.music }),
   subtitles: (d) => ({ subtitles: d.subtitles }),
   parts: (d) => ({ clip: { ...defaultDoc.clip, parts: d.clip.parts } }),

@@ -1,7 +1,9 @@
 import type { Doc, Settings } from '../lib/doc';
 import { mimeType, type Output, type VideoFormat } from '../lib/files';
+import { ShakePath } from '../lib/steady';
+import type { SlideOptions } from '../lib/slides';
 import type { VideoInfo } from '../lib/video';
-import type { Turn, FromVideoWorker, ToVideoWorker, JoinPart, VideoJob, VideoMade, VideoOpened } from './video-protocol';
+import type { Shaking, SlideMusic, Turn, FromVideoWorker, ToVideoWorker, JoinPart, VideoJob, VideoMade, VideoOpened } from './video-protocol';
 import VideoWorker from './video-worker?worker&inline';
 
 export class Stopped extends Error {}
@@ -99,3 +101,10 @@ export const convertVideo = (file: Blob, doc: Doc, info: VideoInfo, settings: Se
 /** Puts clips after each other in one video, in high quality. */
 export const joinVideos = (clips: ({ file: Blob } & JoinPart)[], { turn, seconds }: { turn: Turn; seconds: number }, progress: (share: number) => void, signal: AbortSignal) =>
   make(clips.map((c) => c.file), { type: 'join', parts: clips.map(({ doc, info }) => ({ doc, info })), turn, seconds }, progress, signal);
+/** Makes a video of pictures, one after another. */
+export const makeSlides = (pictures: Blob[], options: SlideOptions, music: SlideMusic | null, progress: (share: number) => void, signal: AbortSignal) =>
+  make([], { type: 'slides', pictures, options, music }, progress, signal);
+export async function measureShaking(file: Blob, progress: (share: number) => void, signal: AbortSignal) {
+  const { times, motions } = await run<Shaking>(file, { type: 'shake' }, { progress, signal });
+  return new ShakePath(crypto.randomUUID(), times, motions);
+}

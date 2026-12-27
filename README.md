@@ -7,6 +7,7 @@ An editor for photos, videos, sound, text and PDF on one page, with a tab for ea
 - Open JPG, PNG, WebP, AVIF, GIF, BMP, SVG, ICO, HEIC and TIFF, or an image as Base64 text.
 - Open MP4, MOV, WebM and MKV videos. Play, trim, crop, rotate and resize them, change their speed or volume, or remove the sound.
 - Put text, a logo or drawings on a video, and cover or blur areas, for all of it or only between two times.
+- Take the shaking out of a video.
 - Play a video backwards, there and back or several times, freeze a frame, and fade in and out.
 - Record the screen, a webcam or both.
 - Fit a video or photo into another shape over a blurred copy of itself, with borders and rounded corners.
@@ -22,6 +23,7 @@ An editor for photos, videos, sound, text and PDF on one page, with a tab for ea
 - Adjust color, highlights and shadows, bend tone curves, apply looks such as grayscale or sepia, blur, sharpen, pixelate, on photos and videos.
 - Draw arrows, lines, boxes, ovals, highlights and freehand lines.
 - Make a color transparent, hide private areas, add text, a logo or a watermark. Pick any color from the image.
+- Turn photos into a video slideshow with fades, a slow zoom and music.
 - Edit an animated GIF and keep it moving, change its speed, or save its frames.
 - See dimensions and main colors, or copy an image as Base64.
 - Open MP3, M4A, AAC, WAV, FLAC, Ogg and Opus sounds. Trim, cut, copy and paste parts, zoom in, change volume, speed or pitch, fade, reverse, and save as Opus, MP3, M4A, WAV or FLAC.

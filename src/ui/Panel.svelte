@@ -8,6 +8,7 @@
   import CurveEditor from './CurveEditor.svelte';
   import Draw from './Draw.svelte';
   import SaveFrames from './SaveFrames.svelte';
+  import Steady from './Steady.svelte';
   import Music from './Music.svelte';
   import Subtitles from './Subtitles.svelte';
   import Parts from './Parts.svelte';
@@ -111,6 +112,9 @@
 
 {:else if editor.tool === 'snapshot'}
   <SaveFrames {item} />
+
+{:else if editor.tool === 'steady'}
+  <Steady {item} />
 
 {:else if editor.tool === 'music'}
   <Music {item} />

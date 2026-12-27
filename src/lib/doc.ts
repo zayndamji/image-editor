@@ -2,6 +2,7 @@ import type { Output } from './files';
 import type { Layer } from './mix';
 import { defaultVideoSettings, noClip, type Clip, type VideoSettings } from './video';
 import { noEdits, type Edits, type Resize } from './geometry';
+import type { ShakePath } from './steady';
 import { noSubtitles, type Subtitles } from './subtitles';
 import { noUpscale, type Upscale } from './upscale';
 
@@ -41,6 +42,8 @@ export class SoundFile {
   constructor(readonly id: string, readonly name: string, readonly seconds: number, readonly file: Blob) {}
   toJSON() { return this.id; }
 }
+/** Takes shaking out of a video. Both numbers are percentages. */
+export interface Steady { path: ShakePath; strength: number; most: number }
 /** `at` is in seconds of the finished video, so that music plays on across cuts. */
 export interface Music extends Layer { id: number; sound: SoundFile }
 /** x, y (centre) and size (width) are fractions of the finished image. */
@@ -54,7 +57,7 @@ export interface Doc {
   shape: Edits; upscale: Upscale; resize: Resize; adjust: Adjust; curves: Curves; effects: Effects; transparency: Transparency;
   hide: HideBox[]; marks: Mark[]; text: TextItem[]; stamps: Stamp[]; frame: Frame; animation: Animation;
   /** For videos only. */
-  clip: Clip; subtitles: Subtitles; music: Music[];
+  clip: Clip; subtitles: Subtitles; music: Music[]; steady: Steady | null;
 }
 export interface Settings {
   format: 'same' | Output;
@@ -86,6 +89,7 @@ export const defaultDoc: Doc = {
   clip: noClip,
   subtitles: noSubtitles,
   music: [],
+  steady: null,
 };
 /**
  * Ready-made setups. Each quality is the lowest that kept all 20 test photos at about 70 (never under 68) on
@@ -104,7 +108,7 @@ export const defaultSettings: Settings = {
 
 const differs = (d: Doc, ...parts: (keyof Doc)[]) => parts.some((p) => JSON.stringify(d[p]) !== JSON.stringify(defaultDoc[p]));
 /** Whether something has to be drawn on each frame of a video, or its colors changed. */
-export const paints = (d: Doc) => (d.resize.mode === 'exact' && d.resize.fit === 'contain' && d.resize.back === 'blur') || d.hide.length + d.marks.length + d.text.length + d.stamps.length > 0 || (d.subtitles.burn && d.subtitles.cues.length > 0) || differs(d, 'adjust', 'curves', 'effects', 'transparency', 'frame');
+export const paints = (d: Doc) => d.steady !== null || (d.resize.mode === 'exact' && d.resize.fit === 'contain' && d.resize.back === 'blur') || d.hide.length + d.marks.length + d.text.length + d.stamps.length > 0 || (d.subtitles.burn && d.subtitles.cues.length > 0) || differs(d, 'adjust', 'curves', 'effects', 'transparency', 'frame');
 /** Whether the edits change the picture of a video in any way, so that it can't be copied as it is. */
 export const repaints = (d: Doc) => paints(d) || differs(d, 'shape', 'resize');
 export const isUntouched = (d: Doc) => JSON.stringify(d) === JSON.stringify(defaultDoc);

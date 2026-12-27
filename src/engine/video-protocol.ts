@@ -1,5 +1,8 @@
 import type { Doc, Settings } from '../lib/doc';
 import type { Output, VideoFormat } from '../lib/files';
+import type { Layer } from '../lib/mix';
+import type { Motion } from '../lib/steady';
+import type { SlideOptions } from '../lib/slides';
 import type { VideoInfo } from '../lib/video';
 
 // Pictures cross as bitmaps, and the page makes the files.
@@ -16,6 +19,8 @@ export interface VideoMade {
 }
 /** One clip of a joined video. The first file is the job's own, and so on in order. */
 export interface JoinPart { doc: Doc; info: VideoInfo }
+export interface SlideMusic { file: Blob; seconds: number; layer: Layer }
+export interface Shaking { times: number[]; motions: (Motion | null)[] }
 export type Turn = 'none' | 'cross' | 'black';
 export type VideoJob =
   | { type: 'open'; kind: VideoFormat }
@@ -23,6 +28,10 @@ export type VideoJob =
   | { type: 'sound'; file: Blob }
   | { type: 'thumbs'; count: number; height: number }
   | { type: 'frame'; time: number; doc: Doc; info: VideoInfo }
+  /** How the camera shook, frame by frame. */
+  | { type: 'shake' }
+  /** A video made of pictures. */
+  | { type: 'slides'; pictures: Blob[]; options: SlideOptions; music: SlideMusic | null }
   /** Several frames with the edits, `width` wide, each sent as a `thumb`. */
   | { type: 'frames'; times: number[]; width: number; doc: Doc; info: VideoInfo }
   /** Without `settings`, the video is saved close to the original, copying whatever wasn't edited. */
@@ -35,5 +44,5 @@ export type FromVideoWorker =
   | { type: 'progress'; share: number }
   | { type: 'chunk'; attempt: number; position: number; bytes: Uint8Array<ArrayBuffer> }
   | { type: 'thumb'; index: number; bitmap: ImageBitmap }
-  | { type: 'done'; result: VideoOpened | VideoMade | ImageBitmap | number | null }
+  | { type: 'done'; result: VideoOpened | VideoMade | ImageBitmap | Shaking | number | null }
   | { type: 'error'; message: string };

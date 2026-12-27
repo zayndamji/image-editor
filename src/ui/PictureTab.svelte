@@ -7,6 +7,7 @@
   import Outcome from './Outcome.svelte';
   import Panel from './Panel.svelte';
   import RecordVideo from './RecordVideo.svelte';
+  import Slideshow from './Slideshow.svelte';
   import Shell from './Shell.svelte';
   import { editor, type Item } from './store.svelte';
   import TimeStrip from './TimeStrip.svelte';
@@ -52,13 +53,14 @@
   {#snippet options()}
       {#if editor.tool === 'create'}<Create />
       {:else if editor.tool === 'record'}<RecordVideo />
+      {:else if editor.tool === 'slideshow' && item}<Slideshow />
       {:else if editor.tool === 'join' && item}<Join />
       {:else if editor.tool === 'clips' && item}<Clips />
       {:else if item}
         {#key `${item.id}-${editor.tool}`}<Panel {item} bind:active bind:ratio />{/key}
         {#if parts[editor.tool]}
           <div class="apply">
-            {#if editor.items.length > 1 && !['trim', 'parts', 'subtitles', 'music'].includes(editor.tool)}
+            {#if editor.items.length > 1 && !['trim', 'parts', 'subtitles', 'music', 'steady'].includes(editor.tool)}
               <button class="main" onclick={() => editor.apply()} disabled={!editor.draft}>Apply</button>
               <button onclick={() => editor.apply(true)} disabled={!editor.draft}>Apply to all {editor.items.length}</button>
             {:else}<button class="main wide" onclick={() => editor.apply()} disabled={!editor.draft}>Apply</button>{/if}
