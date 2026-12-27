@@ -12,7 +12,7 @@ class Collage {
   skip = $state.raw<string[]>([]);
   pieces = $state.raw<Piece[]>([]);
   chosen = $state<string | null>(null);
-  past = $state.raw<Piece[][]>([]);
+  past = $state.raw<{ pieces: Piece[]; skip: string[] }[]>([]);
   private arranged = false;
   private last = { label: '', at: 0 };
 
@@ -40,7 +40,7 @@ class Collage {
   /** Quick repeats of one label undo as one step. */
   remember(label: string) {
     const now = Date.now();
-    if (label !== this.last.label || now - this.last.at > 800) this.past = [...this.past.slice(-99), this.pieces];
+    if (label !== this.last.label || now - this.last.at > 800) this.past = [...this.past.slice(-99), { pieces: this.pieces, skip: this.skip }];
     this.last = { label, at: now };
   }
   set(next: Piece) {
@@ -53,10 +53,18 @@ class Collage {
     this.arranged = true;
     this.pieces = [...this.pieces.filter((p) => p.id !== id), ...this.pieces.filter((p) => p.id === id)];
   }
+  /** Takes a picture out of the collage. Its file stays open. */
+  leave(id: string) {
+    this.remember('leave');
+    this.skip = [...this.skip, id];
+    this.pieces = this.pieces.filter((p) => p.id !== id);
+    this.chosen = null;
+  }
   undo() {
     const was = this.past.at(-1);
     if (!was) return;
-    this.pieces = was;
+    this.pieces = was.pieces;
+    this.skip = was.skip;
     this.past = this.past.slice(0, -1);
     this.last = { label: '', at: 0 };
   }

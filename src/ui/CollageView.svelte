@@ -3,6 +3,7 @@
   import { angleTo, box, drawBackground, drawPiece, gapPixels, move, resizeTo, type Piece } from '../lib/collage';
   import type { Doc } from '../lib/doc';
   import { collage } from './collage-state.svelte';
+  import { arrows, elsewhere } from './keys';
   import { editor, type Item } from './store.svelte';
 
   const used = $derived(editor.items.filter((i) => !collage.skip.includes(i.id)));
@@ -66,17 +67,30 @@
     collage.remember(`drag-${gesture}`);
     if (kind === 'move') return collage.set(move(from, (e.clientX - drag.x) * k, (e.clientY - drag.y) * k, W, H, g));
     const b = box(from, W, H, g), dx = (e.clientX - r.left) * k - b.x, dy = (e.clientY - r.top) * k - b.y;
-    collage.set(kind === 'size' ? resizeTo(from, dx, dy, W, H, g) : { ...from, angle: angleTo(dx, dy) });
+    collage.set(kind === 'size' ? resizeTo(from, dx, dy, W, H, g) : { ...from, angle: e.shiftKey ? Math.round(angleTo(dx, dy) / 15) * 15 : angleTo(dx, dy) });
   }
   const up = () => { drag = null; };
   function keys(e: KeyboardEvent, p: Piece) {
-    const step = e.shiftKey ? 0.05 : 0.01, d = ({ ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] } as Record<string, number[]>)[e.key];
+    const step = e.shiftKey ? 0.05 : 0.01, d = arrows[e.key];
     if (!d) return;
     e.preventDefault();
-    collage.change('key', move(p, d[0] * (W - g), d[1] * (H - g), W, H, g));
+    collage.change('key', move(p, d[0] * step * (W - g), d[1] * step * (H - g), W, H, g));
+  }
+  /** Delete and Escape for the picture that is selected, and undo, which here is about the arrangement. */
+  function shortcuts(e: KeyboardEvent) {
+    if (elsewhere(e)) return;
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && collage.past.length) collage.undo();
+    else if (!collage.chosen) return;
+    else if (e.key === 'Delete' || e.key === 'Backspace') collage.leave(collage.chosen);
+    else if (e.key === 'Escape') { collage.chosen = null; (document.activeElement as HTMLElement | null)?.blur(); }
+    else return;
+    e.preventDefault();
+    e.stopPropagation(); // before the page's own undo sees it
   }
   const name = (id: string) => editor.items.find((i) => i.id === id)?.name ?? '';
 </script>
+
+<svelte:document onkeydown={shortcuts} />
 
 <div class="stage" role="presentation" onpointerdown={() => (collage.chosen = null)}>
   <div class="frame" bind:this={frame} style:aspect-ratio="{W} / {H}" style:width="min(100cqw, {(100 * W) / H}cqh)" data-ready={!!shown}>
@@ -104,6 +118,7 @@
   .handle { position: absolute; width: 20px; height: 20px; border-radius: 50%; background: var(--panel); border: 2px solid var(--accent); pointer-events: auto; touch-action: none; }
   /* A larger area to hit with a finger than the dot itself. */
   .handle::after { content: ''; position: absolute; inset: -10px; }
+  @media (pointer: coarse) { .handle::after { inset: -12px; } }
   .size { right: -10px; bottom: -10px; cursor: nwse-resize; }
   .turn { left: calc(50% - 10px); top: -34px; cursor: grab; }
   .turn::before { content: ''; position: absolute; left: 7px; top: 18px; width: 2px; height: 14px; background: var(--accent); }

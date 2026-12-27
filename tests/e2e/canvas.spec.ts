@@ -205,3 +205,26 @@ test('plays on a click, and steps, splits and leaves parts out with the keys of 
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.getByRole('checkbox', { name: 'Keep part 3' })).toBeChecked();
 });
+
+test('removes, undoes and lets go of collage pictures with the keyboard', async ({ editor: page }) => {
+  await open(page, { name: 'a.png', buffer: await picture(page, 400, 300, 'image/png') }, { name: 'b.png', buffer: await picture(page, 300, 400, 'image/png') });
+  await tool(page, 'Collage');
+  await expect(page.locator('[data-ready="true"]')).toBeVisible();
+  const a = page.getByRole('button', { name: 'Move a.png' }), turn = page.locator('.handle.turn');
+  await a.click();
+  await expect(turn).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(turn).toHaveCount(0);
+  await a.click();
+  await page.keyboard.press('Delete');
+  await expect(a).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'a.png' })).not.toBeChecked();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(a).toBeVisible();
+  await a.click();
+  const dot = (await turn.boundingBox())!, piece = (await a.boundingBox())!;
+  await page.keyboard.down('Shift');
+  await drag(page, [dot.x + 10, dot.y + 10], [piece.x + piece.width / 2 + 200, piece.y + piece.height / 2 - 8]);
+  await page.keyboard.up('Shift');
+  await expect(page.getByRole('slider', { name: 'Angle' })).toHaveValue('90');
+});
