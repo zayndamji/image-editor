@@ -1,6 +1,8 @@
 import type { Output } from './files';
+import type { Layer } from './mix';
 import { defaultVideoSettings, noClip, type Clip, type VideoSettings } from './video';
 import { noEdits, type Edits, type Resize } from './geometry';
+import { noSubtitles, type Subtitles } from './subtitles';
 import { noUpscale, type Upscale } from './upscale';
 
 export interface Adjust { brightness: number; contrast: number; saturation: number; warmth: number; hue: number; highlights: number; shadows: number }
@@ -34,6 +36,13 @@ export class Picture {
   constructor(readonly id: string, readonly width: number, readonly height: number, readonly data: Uint8ClampedArray<ArrayBuffer>) {}
   toJSON() { return this.id; }
 }
+/** A sound file laid under a video. Compared and written out by `id` alone, like a picture. */
+export class SoundFile {
+  constructor(readonly id: string, readonly name: string, readonly seconds: number, readonly file: Blob) {}
+  toJSON() { return this.id; }
+}
+/** `at` is in seconds of the finished video, so that music plays on across cuts. */
+export interface Music extends Layer { id: number; sound: SoundFile }
 /** x, y (centre) and size (width) are fractions of the finished image. */
 export interface Stamp extends Timed { id: number; name: string; picture: Picture; x: number; y: number; size: number; opacity: number; angle: number; repeat: boolean }
 /** `frame` is the one shown and saved as a still. Speed is a percentage. */
@@ -45,7 +54,7 @@ export interface Doc {
   shape: Edits; upscale: Upscale; resize: Resize; adjust: Adjust; curves: Curves; effects: Effects; transparency: Transparency;
   hide: HideBox[]; marks: Mark[]; text: TextItem[]; stamps: Stamp[]; frame: Frame; animation: Animation;
   /** For videos only. */
-  clip: Clip;
+  clip: Clip; subtitles: Subtitles; music: Music[];
 }
 export interface Settings {
   format: 'same' | Output;
@@ -75,6 +84,8 @@ export const defaultDoc: Doc = {
   animation: { frame: 0, speed: 100, reverse: false },
   frame: { padding: 0, paddingColor: '#ffffff', border: 0, borderColor: '#000000', radius: 0 },
   clip: noClip,
+  subtitles: noSubtitles,
+  music: [],
 };
 /**
  * Ready-made setups. Each quality is the lowest that kept all 20 test photos at about 70 (never under 68) on
@@ -93,7 +104,7 @@ export const defaultSettings: Settings = {
 
 const differs = (d: Doc, ...parts: (keyof Doc)[]) => parts.some((p) => JSON.stringify(d[p]) !== JSON.stringify(defaultDoc[p]));
 /** Whether something has to be drawn on each frame of a video, or its colors changed. */
-export const paints = (d: Doc) => d.hide.length + d.marks.length + d.text.length + d.stamps.length > 0 || differs(d, 'adjust', 'curves', 'effects', 'transparency', 'frame');
+export const paints = (d: Doc) => d.hide.length + d.marks.length + d.text.length + d.stamps.length > 0 || (d.subtitles.burn && d.subtitles.cues.length > 0) || differs(d, 'adjust', 'curves', 'effects', 'transparency', 'frame');
 /** Whether the edits change the picture of a video in any way, so that it can't be copied as it is. */
 export const repaints = (d: Doc) => paints(d) || differs(d, 'shape', 'resize');
 export const isUntouched = (d: Doc) => JSON.stringify(d) === JSON.stringify(defaultDoc);

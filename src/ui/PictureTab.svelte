@@ -56,7 +56,7 @@
         {#key `${item.id}-${editor.tool}`}<Panel {item} bind:active bind:ratio />{/key}
         {#if parts[editor.tool]}
           <div class="apply">
-            {#if editor.items.length > 1 && editor.tool !== 'trim'}
+            {#if editor.items.length > 1 && !['trim', 'parts', 'subtitles', 'music'].includes(editor.tool)}
               <button class="main" onclick={() => editor.apply()} disabled={!editor.draft}>Apply</button>
               <button onclick={() => editor.apply(true)} disabled={!editor.draft}>Apply to all {editor.items.length}</button>
             {:else}<button class="main wide" onclick={() => editor.apply()} disabled={!editor.draft}>Apply</button>{/if}

@@ -25,7 +25,7 @@ export function painter(doc: Doc, w: number, h: number, size: { w: number; h: nu
   const at = spaced ? { x: Math.round(space.x * kx), y: Math.round(space.y * ky), w: Math.max(1, Math.round(inner.w * kx)), h: Math.max(1, Math.round(inner.h * ky)) } : { x: 0, y: 0, ...size };
   const m: Matrix = [f[0] * kx, f[1] * ky, f[2] * kx, f[3] * ky, f[4] * kx, f[5] * ky];
   const fix = info.hdr && info.ramp ? hdrFilter(info.hdr, info.ramp) : null;
-  const effects = colorsAndEffects(doc), more = doc.hide.length + doc.marks.length + doc.stamps.length + doc.text.length > 0;
+  const effects = colorsAndEffects(doc), more = doc.hide.length + doc.marks.length + doc.stamps.length + doc.text.length > 0 || (doc.subtitles.burn && doc.subtitles.cues.length > 0);
   const base = context(at.w, at.h), top = spaced || ((fix || effects) && more) ? context(size.w, size.h) : base;
   return (put: (ctx: Ctx) => void, time: number): OffscreenCanvas => {
     base.setTransform(m[0], m[1], m[2], m[3], m[4] - at.x, m[5] - at.y);

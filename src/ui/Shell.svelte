@@ -90,7 +90,7 @@
   .more { flex: none; position: sticky; right: 0; border-width: 0 0 0 1px; border-radius: 0; background: var(--panel); padding: 0 18px; min-height: 44px; white-space: nowrap; margin-left: -1px; }
   aside header { display: flex; justify-content: space-between; align-items: center; padding: 0 16px; min-height: 49px; border-bottom: 1px solid var(--line); } aside h2 { font-size: 15px; margin: 0; }
   .options { padding: 16px; display: grid; gap: 16px; align-content: start; overflow: auto; flex: 1; } .options :global(p) { margin: 0; }
-  .options :global(.apply) { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; border-top: 1px solid var(--line); padding-top: 14px; } .options :global(.wide) { grid-column: 1 / -1; }
+  .options :global(.apply) { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; border-top: 1px solid var(--line); padding: 14px 0 16px; margin-bottom: -16px; position: sticky; bottom: -16px; background: var(--panel); } .options :global(.wide) { grid-column: 1 / -1; }
   footer { border-top: 1px solid var(--line); padding: 12px 16px 16px; display: grid; gap: 10px; } footer :global(p) { margin: 0; }
   footer :global(.result b) { font-size: 22px; font-weight: 600; margin-right: 6px; font-variant-numeric: tabular-nums; }
   footer :global(.row) { display: grid; grid-template-columns: auto auto 1fr; gap: 6px; }
@@ -100,6 +100,6 @@
     nav { border: 0; border-bottom: 1px solid var(--line); } .tools h2 { display: none; } nav input { margin: 8px 12px 0; }
     .tools { display: flex; overflow-x: auto; padding: 0; scrollbar-width: none; } .tools button { flex: none; width: auto; white-space: nowrap; border: 0; border-bottom: 3px solid transparent; padding: 10px 12px; gap: 6px; } .tools button[aria-current='true'] { border-bottom-color: var(--accent); }
     aside { border: 0; border-top: 1px solid var(--line); } .show span { width: 110px; }
-    aside header { min-height: 40px; } .options { padding: 12px 16px; } footer { padding: 8px 16px 12px; gap: 6px; grid-template-columns: minmax(0, 1fr); } footer :global(.all) { padding: 4px; } footer :global(.result b) { font-size: 17px; } footer :global(.result br) { display: none; }
+    aside header { min-height: 40px; } .options { padding: 12px 16px; } .options :global(.apply) { display: flex; padding: 8px 0 12px; margin-bottom: -12px; bottom: -12px; } .options :global(.apply button) { flex: 1; } footer { padding: 8px 16px 12px; gap: 6px; grid-template-columns: minmax(0, 1fr); } footer :global(.all) { padding: 4px; } footer :global(.result b) { font-size: 17px; } footer :global(.result br) { display: none; }
   }
 </style>

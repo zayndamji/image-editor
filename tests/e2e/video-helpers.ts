@@ -27,3 +27,11 @@ export async function watch(page: Page, bytes: Buffer, time = 0.5, ...points: [n
   }, { data: bytes.toString('base64'), time, points });
 }
 export const red = ([r, g, b]: number[]) => r > 170 && g < 50 && b < 50;
+
+/** The pitch-independent parts of a sound: its length and how loud its loudest moment is. */
+export const hear = (page: Page, bytes: Buffer) => page.evaluate(async (data) => {
+  const b = await new OfflineAudioContext(2, 1, 48_000).decodeAudioData(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer);
+  let most = 0;
+  for (const v of b.getChannelData(0).subarray(9600, -9600)) most = Math.max(most, Math.abs(v));
+  return { seconds: b.duration, level: most };
+}, bytes.toString('base64'));

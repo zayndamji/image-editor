@@ -47,6 +47,7 @@ export async function openVideo(file: Blob, kind: VideoFormat) {
   const { poster, ...rest } = await run<VideoOpened>(file, { type: 'open', kind });
   return { ...rest, poster: await pictureFile(poster, 'image/jpeg') };
 }
+export const soundLength = (file: Blob) => run<number>([], { type: 'sound', file });
 export const videoFrame = async (file: Blob, time: number, doc: Doc, info: VideoInfo) => pictureFile(await run<ImageBitmap>(file, { type: 'frame', time, doc, info }), 'image/png');
 export const videoThumbs = (file: Blob, count: number, height: number, thumb: (index: number, bitmap: ImageBitmap) => void, signal: AbortSignal) =>
   run<null>(file, { type: 'thumbs', count, height }, { thumb, signal });

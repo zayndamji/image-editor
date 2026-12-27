@@ -5,7 +5,7 @@
   import { editor, videoEngine, type Item } from './store.svelte';
 
   let { item }: { item: Item } = $props();
-  const info = $derived(item.video!.info), range = $derived(player.range(item)), trimming = $derived(editor.tool === 'trim');
+  const info = $derived(item.video!.info), range = $derived(player.range(item)), trimming = $derived(editor.tool === 'trim'), clip = $derived(editor.view(item).clip);
   const at = (t: number) => (t / info.duration) * 100, frame = $derived(1 / info.fps);
   let strip: HTMLElement, canvas: HTMLCanvasElement;
   const count = 14, tall = 44;
@@ -23,10 +23,10 @@
     return () => stop.abort();
   });
 
-  const clip = (change: Partial<Clip>) => editor.edit(`clip-${Object.keys(change)}`, (d, i) => (i === item ? { ...d, clip: { ...d.clip, ...change } } : d));
+  const setClip = (change: Partial<Clip>) => editor.edit(`clip-${Object.keys(change)}`, (d, i) => (i === item ? { ...d, clip: { ...d.clip, ...change } } : d));
   function setEdge(edge: 'start' | 'end', time: number) {
-    if (edge === 'start') clip({ start: Math.min(Math.max(0, time), range.end - 0.1) });
-    else clip({ end: time >= info.duration - 0.001 ? null : Math.max(time, range.start + 0.1) });
+    if (edge === 'start') setClip({ start: Math.min(Math.max(0, time), range.end - 0.1) });
+    else setClip({ end: time >= info.duration - 0.001 ? null : Math.max(time, range.start + 0.1) });
     player.seek(edge === 'start' ? player.range(item).start : player.range(item).end);
   }
   let drag: 'start' | 'end' | 'time' | null = null;
@@ -61,6 +61,10 @@
     <canvas bind:this={canvas}></canvas>
     <i class="cut" style:left="0" style:width="{at(range.start)}%"></i>
     <i class="cut" style:left="{at(range.end)}%" style:right="0"></i>
+    {#each clip.parts as p, i}
+      {#if !p.keep}<i class="cut" style:left="{at(p.from)}%" style:width="{at(p.to) - at(p.from)}%"></i>{/if}
+      {#if i}<i class="split" style:left="{at(p.from)}%"></i>{/if}
+    {/each}
     {#if trimming}
       <div class="kept" style:left="{at(range.start)}%" style:right="{100 - at(range.end)}%"></div>
       {#each [['start', range.start, 'Start of the trim'], ['end', range.end, 'End of the trim']] as const as [edge, value, name]}
@@ -80,6 +84,7 @@
   .strip { position: relative; height: 44px; background: var(--stage); touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; min-width: 0; }
   canvas { width: 100%; height: 100%; display: block; }
   .cut { position: absolute; top: 0; bottom: 0; background: var(--panel); opacity: 0.78; pointer-events: none; }
+  .split { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; }
   .kept { position: absolute; top: 0; bottom: 0; border: solid var(--accent); border-width: 2px 0; pointer-events: none; }
   b { position: absolute; top: 0; bottom: 0; width: 28px; cursor: ew-resize; } .start { margin-left: -21px; } .end { margin-left: -7px; }
   b::after { content: ''; position: absolute; top: 0; bottom: 0; width: 7px; background: var(--accent); } .start::after { right: 0; } .end::after { left: 0; margin-left: 7px; }

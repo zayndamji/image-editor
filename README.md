@@ -7,6 +7,9 @@ An editor for photos, videos, sound and text on one page, with a tab for each. I
 - Open JPG, PNG, WebP, AVIF, GIF, BMP, SVG, ICO, HEIC and TIFF, or an image as Base64 text.
 - Open MP4, MOV, WebM and MKV videos. Play, trim, crop, rotate and resize them, change their speed or volume, or remove the sound.
 - Put text, a logo or drawings on a video, and cover or blur areas, for all of it or only between two times.
+- Add music or a voice recording to a video, with its own start, volume and fades.
+- Write subtitles or open SRT and VTT files, retime them, draw them into the video, and save them.
+- Split a video, leave parts out, or save the parts as separate files.
 - Join video clips, each with its own edits. Open a video's sound in the audio editor.
 - Compress a video with a ready-made setup, to a quality, or to a file size in MB. Save it as WebM (smallest), MP4 or GIF, or save one frame as an image.
 - Compress an image with a ready-made setup (AVIF, WebP or JPG), to a quality, or to a file size in KB. Save as JPG, PNG, WebP, AVIF, GIF, BMP or ICO.

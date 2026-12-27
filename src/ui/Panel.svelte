@@ -7,6 +7,9 @@
   import ColorField from './ColorField.svelte';
   import CurveEditor from './CurveEditor.svelte';
   import Draw from './Draw.svelte';
+  import Music from './Music.svelte';
+  import Subtitles from './Subtitles.svelte';
+  import Parts from './Parts.svelte';
   import Details from './Details.svelte';
   import Frames from './Frames.svelte';
   import Upscale from './Upscale.svelte';
@@ -102,6 +105,15 @@
 
 {#if (item.video && editor.tool === 'compress') || editor.tool === 'trim' || editor.tool === 'sound' || editor.tool === 'speed' || editor.tool === 'snapshot'}
   <VideoPanel {item} />
+
+{:else if editor.tool === 'music'}
+  <Music {item} />
+
+{:else if editor.tool === 'subtitles'}
+  <Subtitles {item} />
+
+{:else if editor.tool === 'parts'}
+  <Parts {item} />
 
 {:else if editor.tool === 'compress'}
   <fieldset class="setups"><legend>Setup</legend>

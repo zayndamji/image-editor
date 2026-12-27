@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { detectFormat } from '../../src/lib/files';
 import { apply, expect, look, open, picture, save, test, tool } from './helpers';
-import { fixture, openVideo, red, watch } from './video-helpers';
+import { fixture, hear, openVideo, red, watch } from './video-helpers';
 
 const compress = async (page: Page, button: RegExp | string = 'Compress') => {
   await page.getByRole('button', { name: button, exact: typeof button === 'string' }).click();
@@ -103,14 +103,6 @@ test('removes the sound without touching the picture', async ({ editor: page }) 
   const seen = await watch(page, (await save(page)).bytes);
   expect(seen).toMatchObject({ w: 240, h: 320, sound: false });
 });
-
-/** The pitch-independent parts of a sound: its length and how loud its loudest moment is. */
-const hear = (page: Page, bytes: Buffer) => page.evaluate(async (data) => {
-  const b = await new OfflineAudioContext(2, 1, 48_000).decodeAudioData(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer);
-  let most = 0;
-  for (const v of b.getChannelData(0).subarray(9600, -9600)) most = Math.max(most, Math.abs(v));
-  return { seconds: b.duration, level: most };
-}, bytes.toString('base64'));
 
 test('plays faster and slower, with sound that keeps up', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
@@ -219,8 +211,9 @@ test('saves a frame, or opens it as an image', async ({ editor: page }) => {
   await expect(page.getByRole('navigation').getByRole('button', { name: 'Looks' })).toBeVisible();
 });
 
-test('turns HDR colours into the right standard ones', async ({ editor: page }) => {
-  await openVideo(page, 'hdr-hlg.mov');
+// Browsers without HEVC can still open the second one.
+for (const [codec, file] of [['HEVC', 'hdr-hlg.mov'], ['H.264', 'hdr-hlg-h264.mp4']]) test(`turns ${codec} HDR colours into the right standard ones`, async ({ editor: page }) => {
+  await openVideo(page, file);
   await page.getByLabel('Never larger than the original').uncheck(); // the test file is far smaller than any real video
   await compress(page);
   const { at } = await watch(page, (await save(page)).bytes, 0.5, [0.125, 0.5], [0.375, 0.5], [0.625, 0.5], [0.875, 0.5]);

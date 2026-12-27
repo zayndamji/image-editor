@@ -5,6 +5,7 @@ import { corners, finalShape, fullMatrix, layout } from '../lib/layout';
 import { arrange, type JoinOptions } from '../lib/join';
 import { markPath } from '../lib/marks';
 import { resample } from '../lib/resample';
+import { plainText, wrapText, type Subtitles } from '../lib/subtitles';
 import type { Still } from './protocol';
 
 type Ctx = OffscreenCanvasRenderingContext2D;
@@ -80,6 +81,7 @@ export function drawOnTop(ctx: Ctx, doc: Doc, m: Matrix, W: number, H: number, t
   for (const mark of doc.marks) if (showsAt(mark, time)) draw(ctx, mark, m, W, H);
   for (const s of doc.stamps) if (showsAt(s, time)) stamp(ctx, s);
   for (const item of doc.text) if (showsAt(item, time)) text(ctx, item);
+  if (time !== null && doc.subtitles.burn) subtitles(ctx, doc.subtitles, time);
 }
 
 function pixels(ctx: Ctx, doc: Doc, w: number, h: number) {
@@ -247,5 +249,34 @@ function text(ctx: Ctx, t: TextItem) {
     ctx.rotate((t.angle * Math.PI) / 180);
     draw(0, 0);
   }
+  ctx.restore();
+}
+
+/** The subtitles of a moment, one block above the other when several overlap. */
+function subtitles(ctx: Ctx, { cues, style }: Subtitles, time: number) {
+  const now = cues.filter((c) => c.text.trim() && showsAt(c, time));
+  if (!now.length) return;
+  const W = ctx.canvas.width, H = ctx.canvas.height, size = Math.max(4, (style.size / 100) * Math.min(W, H)), line = size * 1.25;
+  ctx.save();
+  ctx.font = `600 ${size}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = size * 0.18;
+  const lines = now.flatMap((c) => wrapText(plainText(c.text), W * 0.9, (s) => ctx.measureText(s).width));
+  const top = style.place === 'top' ? H * 0.05 : H * 0.95 - lines.length * line;
+  lines.forEach((s, i) => {
+    const y = top + (i + 0.5) * line;
+    if (style.background === 'box') {
+      const w = ctx.measureText(s).width + size * 0.8;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+      ctx.fillRect((W - w) / 2, y - line / 2, w, line + 0.5);
+    } else {
+      ctx.strokeStyle = '#000';
+      ctx.strokeText(s, W / 2, y);
+    }
+    ctx.fillStyle = style.color;
+    ctx.fillText(s, W / 2, y);
+  });
   ctx.restore();
 }

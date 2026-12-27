@@ -18,6 +18,8 @@ export interface VideoMade {
 export interface JoinPart { doc: Doc; info: VideoInfo }
 export type VideoJob =
   | { type: 'open'; kind: VideoFormat }
+  /** How long a sound file is, or an error when it can't be used. */
+  | { type: 'sound'; file: Blob }
   | { type: 'thumbs'; count: number; height: number }
   | { type: 'frame'; time: number; doc: Doc; info: VideoInfo }
   /** Without `settings`, the video is saved close to the original, copying whatever wasn't edited. */
@@ -29,5 +31,5 @@ export type FromVideoWorker =
   | { type: 'progress'; share: number }
   | { type: 'chunk'; attempt: number; position: number; bytes: Uint8Array<ArrayBuffer> }
   | { type: 'thumb'; index: number; bitmap: ImageBitmap }
-  | { type: 'done'; result: VideoOpened | VideoMade | ImageBitmap | null }
+  | { type: 'done'; result: VideoOpened | VideoMade | ImageBitmap | number | null }
   | { type: 'error'; message: string };

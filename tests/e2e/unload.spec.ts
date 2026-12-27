@@ -62,9 +62,21 @@ test('a closed video leaves nothing behind', async ({ editor: page }) => {
   await page.getByLabel('Volume value').fill('6');
   await page.getByLabel('Volume value').blur();
   await apply(page);
+  await tool(page, 'Music and voice');
+  await page.evaluate(() => { // one second of silence, as a WAV
+    const b = new DataView(new ArrayBuffer(16_044)), list = new DataTransfer(), input = document.querySelector<HTMLInputElement>('.options input[type=file]')!;
+    const word = (at: number, s: string) => [...s].forEach((c, i) => b.setUint8(at + i, c.charCodeAt(0)));
+    word(0, 'RIFF'); b.setUint32(4, 16_036, true); word(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+    b.setUint32(24, 8000, true); b.setUint32(28, 16_000, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); word(36, 'data'); b.setUint32(40, 16_000, true);
+    list.items.add(new File([b], 'music.wav'));
+    input.files = list.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect(page.getByText('music.wav')).toBeVisible();
+  await apply(page);
   await page.getByRole('button', { name: 'Play' }).click();
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
-  await expect.poll(async () => (await kept(page)).contexts).toBe(1);
+  await expect.poll(async () => (await kept(page)).contexts).toBe(2); // the video's own sound, and the music
   await tool(page, 'Compress and convert');
   await compress(page, 'Compress');
   await page.getByRole('button', { name: 'Close phone.mov' }).click();
@@ -126,7 +138,7 @@ test('stores nothing but its own files and settings', async ({ editor: page }) =
     for await (const name of (root as unknown as { keys(): AsyncIterable<string> }).keys()) files.push(name);
     return { urls, files, databases: (await indexedDB.databases()).length, session: sessionStorage.length, settings: Object.keys(localStorage), text: JSON.stringify(localStorage) };
   });
-  expect(stored.urls.filter((u) => !u.startsWith('http://localhost:4817/'))).toEqual([]);
+  expect(stored.urls.filter((u) => new URL(u).origin !== new URL(page.url()).origin)).toEqual([]);
   expect(stored).toMatchObject({ files: [], databases: 0, session: 0 });
   expect(stored.settings.filter((k) => !['compress', 'sound'].includes(k))).toEqual([]);
   expect(stored.text).not.toContain('secret');

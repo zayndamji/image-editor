@@ -1,4 +1,5 @@
 import type { VideoFormat } from './files';
+import type { VideoPart } from './parts';
 
 export interface VideoInfo {
   duration: number; fps: number;
@@ -10,7 +11,7 @@ export interface VideoInfo {
   kind: VideoFormat;
 }
 /** Which part of a video is kept, in seconds. `fast` copies the picture as it is, so it can only cut at certain frames. */
-export interface Clip { start: number; end: number | null; mute: boolean; fast: boolean; /** A percentage. */ speed: number; /** Louder or quieter, in dB. */ volume: number }
+export interface Clip { start: number; end: number | null; mute: boolean; fast: boolean; /** A percentage. */ speed: number; /** Louder or quieter, in dB. */ volume: number; /** Where it is split, and which parts are left out. */ parts: VideoPart[] }
 export interface VideoSettings {
   format: 'webm' | 'mp4' | 'gif'; mode: 'quality' | 'size'; quality: number; targetMB: number;
   /** Make the picture smaller when the bitrate would be too low for it. */
@@ -19,7 +20,7 @@ export interface VideoSettings {
   fps: number; width: number;
 }
 
-export const noClip: Clip = { start: 0, end: null, mute: false, fast: false, speed: 100, volume: 0 };
+export const noClip: Clip = { start: 0, end: null, mute: false, fast: false, speed: 100, volume: 0, parts: [] };
 export const videoSetups = [
   { name: 'Small', quality: 40, note: 'For messages and email. Fine detail gets softer.' },
   { name: 'Balanced', quality: 55, note: 'Looks close to the original in most videos.' },

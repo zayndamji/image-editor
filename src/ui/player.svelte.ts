@@ -2,7 +2,9 @@ import { untrack } from 'svelte';
 import { painter } from '../engine/video-paint';
 import type { Doc } from '../lib/doc';
 import { layout } from '../lib/layout';
+import { keptParts, keptSeconds, outputTime } from '../lib/parts';
 import { clipRange } from '../lib/video';
+import { MusicPlayer } from './music-player';
 import { editor, type Item } from './store.svelte';
 
 /** Tells a video on screen to let go of its file and decoder. Browsers can hold both long after it is removed. */
@@ -21,6 +23,7 @@ class Player {
   /** The compressed result, shown next to the original and kept in step with it. */
   private after: HTMLVideoElement | null = null;
 
+  private music = new MusicPlayer();
   private context: AudioContext | null = null;
   /** Makes the picture on screen louder than a video can be on its own. Made only when that is asked for. */
   private boost: GainNode | null = null;
@@ -45,9 +48,12 @@ class Player {
     const tick = () => {
       if (!live) return;
       if (this.playing && el.readyState > 1 && !el.seeking) {
-        const { start, end } = this.range(item);
-        if (el.currentTime >= end - 0.01 || el.ended) { this.pause(); this.seek(start); } else item.time = el.currentTime;
+        // Only what is kept is played: past the end of one part comes the next, and after the last one it stops.
+        const now = el.currentTime, parts = keptParts(editor.view(item).clip, item.video!.info.duration), next = parts.find((p) => now < p.end - 0.01);
+        if (!next || el.ended) { this.pause(); this.seek(parts[0].start); } else if (now < next.start - 0.02) this.seek(next.start); else item.time = now;
         this.follow();
+        const { clip, music } = editor.view(item), { duration } = item.video!.info;
+        if (this.playing) this.music.follow(music, outputTime(clip, duration, el.currentTime), keptSeconds(clip, duration));
       }
       requestAnimationFrame(tick);
     };
@@ -56,6 +62,7 @@ class Player {
       live = false;
       this.pause();
       if (this.el === el) this.el = this.item = null;
+      this.music.release();
       this.boost?.disconnect();
       this.boost = null;
       void this.context?.close();
@@ -67,11 +74,11 @@ class Player {
     el.onloadeddata = () => this.follow(true);
     return () => { if (this.after === el) this.after = null; };
   }
-  /** Moves the result to the same moment. The result starts where the trim starts. */
+  /** Moves the result to the same moment. */
   private follow(exact = false) {
     const { after, item, el } = this;
     if (!after || !item || !el) return;
-    const { clip } = editor.view(item), at = Math.max(0, item.time - this.range(item).start) / (clip.speed / 100);
+    const at = outputTime(editor.view(item).clip, item.video!.info.duration, item.time);
     if (Math.abs(after.currentTime - at) > (exact || !this.playing ? 0.005 : 0.15)) after.currentTime = at;
     if (this.playing && after.paused) void after.play().catch(() => {});
   }
@@ -110,6 +117,7 @@ class Player {
     this.playing = false;
     this.el?.pause();
     this.after?.pause();
+    this.music.pause();
   }
 }
 export const player = new Player();

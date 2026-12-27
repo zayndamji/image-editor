@@ -1,16 +1,21 @@
 import { registerAacEncoder } from '@mediabunny/aac-encoder';
 import {
-  ALL_FORMATS, AudioSample, AudioSampleSink, AudioSampleSource, BufferSource, canEncodeAudio, canEncodeVideo, Conversion, CustomSource, EncodedPacketSink, Input, MkvOutputFormat, MovOutputFormat, Mp4OutputFormat, Output, Quality,
+  ALL_FORMATS, AudioSample, AudioSampleSink, AudioSampleSource, BufferSource, canEncodeAudio, canEncodeVideo, Conversion, CustomSource, EncodedPacketSink, EncodedVideoPacketSource, Input, MkvOutputFormat, MovOutputFormat, Mp4OutputFormat, Output, Quality,
   StreamTarget, VideoSample, VideoSampleSink, VideoSampleSource, WebMOutputFormat, type ConversionOptions, type InputAudioTrack, type InputVideoTrack,
 } from 'mediabunny';
-import { defaultDoc, repaints, type Doc, type Settings } from '../lib/doc';
+import { defaultDoc, repaints, type Doc, type Music, type Settings } from '../lib/doc';
 import { formatName, type VideoFormat } from '../lib/files';
 import { encodeGif } from '../lib/gif';
 import { layout } from '../lib/layout';
+import { layerEnd, layerGain, mixInto } from '../lib/mix';
+import { keptParts, keptSeconds } from '../lib/parts';
 import { gain, Resampler, Stretcher, type Channels } from '../lib/sound';
 import { clipRange, containSize, evenSize, formatShare, nextBitrate, poorest, videoBitrate, type VideoInfo } from '../lib/video';
 import rampHlg from './ramp-hlg.mp4?inline';
+import rampHlgAvc from './ramp-hlg-h264.mp4?inline';
 import rampPq from './ramp-pq.mp4?inline';
+import rampPqAvc from './ramp-pq-h264.mp4?inline';
+import { samplesOf, SoundReader, soundSeconds } from './sound-reader';
 import { painter } from './video-paint';
 import { onlySound, type FromVideoWorker, type JoinPart, type ToVideoWorker, type VideoJob, type VideoMade, type VideoOpened } from './video-protocol';
 
@@ -33,12 +38,24 @@ async function pictureTrack(input: Input) {
   return track;
 }
 
-/** How this browser shows the built-in grey ramp, and what it says about its colours. */
-async function readRamp(kind: 'hlg' | 'pq') {
-  const bytes = Uint8Array.from(atob((kind === 'hlg' ? rampHlg : rampPq).split(',')[1]), (c) => c.charCodeAt(0));
+/**
+ * How this browser shows the built-in grey ramp, and what it says about its colours. There is one in HEVC, as phones
+ * make, and one in H.264 for browsers without HEVC. Null when it can read neither.
+ */
+async function readRamp(kind: 'hlg' | 'pq', hevc: boolean) {
+  const [phone, common] = kind === 'hlg' ? [rampHlg, rampHlgAvc] : [rampPq, rampPqAvc];
+  for (const file of hevc ? [phone, common] : [common, phone]) {
+    const shown = await showRamp(file).catch(() => null);
+    if (shown) return shown;
+  }
+  return null;
+}
+async function showRamp(file: string) {
+  const bytes = Uint8Array.from(atob(file.split(',')[1]), (c) => c.charCodeAt(0));
   const track = await pictureTrack(new Input({ formats: ALL_FORMATS, source: new BufferSource(bytes) }));
+  if (!(await track.canDecode())) return null;
   const sample = await new VideoSampleSink(track).getSample(0), ctx = new OffscreenCanvas(320, 180).getContext('2d')!;
-  if (!sample) throw new Error('This browser could not read HDR colours.');
+  if (!sample) return null;
   sample.draw(ctx, 0, 0);
   const { transfer } = sample.colorSpace;
   sample.close();
@@ -64,9 +81,9 @@ async function open(job: Of<'open'>, size: number): Promise<VideoOpened> {
   const first = await firstFrame(track);
   let ramp: number[] | null = null;
   if (hdr) {
-    const { transfer, shown } = await readRamp(hdr);
+    const own = await readRamp(hdr, codec === 'hevc');
     // Some files say they are HDR only on the outside. The browser then leaves their signal as it is.
-    ramp = transfer === first.colorSpace.transfer ? shown : shown.map((_, i) => (i / (shown.length - 1)) * 255);
+    ramp = own && own.transfer === first.colorSpace.transfer ? own.shown : Array.from({ length: 16 }, (_, i) => (i / 15) * 255);
   }
   const info: VideoInfo = { duration, fps: stats.averagePacketRate || 30, bitrate: (size * 8) / duration, codec, sound: sound ? ((await sound.getCodec()) ?? 'unknown') : null, hdr, ramp, kind: job.kind };
   const k = Math.min(1, 1280 / Math.max(w, h)), small = { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
@@ -132,45 +149,56 @@ async function write(input: Input, to: VideoFormat, attempt: number, expected: n
 
 /** Makes sound louder or quieter while a video is converted. */
 const louder = (by: number) => (s: AudioSample) => {
-  const channels = planes(s);
+  const channels = samplesOf(s);
   gain(channels, by);
   return soundSample(channels, s.sampleRate, s.timestamp);
 };
-const planes = (s: AudioSample): Channels => Array.from({ length: s.numberOfChannels }, (_, planeIndex) => {
-  const c = new Float32Array(s.numberOfFrames);
-  s.copyTo(c, { planeIndex, format: 'f32-planar' });
-  return c;
-});
 function soundSample(channels: Channels, sampleRate: number, timestamp: number) {
   const n = channels[0].length, data = new Float32Array(n * channels.length);
   channels.forEach((c, i) => data.set(c, i * n));
   return new AudioSample({ data, format: 'f32-planar', numberOfChannels: channels.length, sampleRate, timestamp });
 }
 
-interface Encoding { to: 'webm' | 'mp4'; rate: number; soundRate: number; size: { w: number; h: number } }
+/** `copy` keeps the picture as it is, which only works for one whole clip. */
+interface Encoding { to: VideoFormat; copy?: boolean; rate: number; soundRate: number; size: { w: number; h: number } }
 interface Part extends JoinPart { picture: InputVideoTrack; sound: InputAudioTrack | null; w: number; h: number }
 const partLength = ({ doc, info }: JoinPart) => { const r = clipRange(doc.clip, info.duration); return (r.end - r.start) / (doc.clip.speed / 100); };
 
-/** Draws and encodes clips one after the other. Used when time itself changes: for another speed, and for joining. */
-async function assemble(parts: Part[], e: Encoding, attempt: number, progress: (share: number) => void) {
+/** An added sound, and the part of the result it belongs to: all of it, or one of the clips joined. */
+interface Laid { music: Music; from: number; length: number }
+/** One clip for each part of a video that is kept. */
+const pieces = (p: Part): Part[] => keptParts(p.doc.clip, p.info.duration).map(({ start, end }) => ({ ...p, doc: { ...p.doc, clip: { ...p.doc.clip, start, end, parts: [] } } }));
+
+/** Draws and encodes clips one after the other. Used when time itself changes: for another speed, for parts, and for joining. */
+async function assemble(parts: Part[], laid: Laid[], e: Encoding, attempt: number, progress: (share: number) => void) {
   const total = parts.reduce((n, p) => n + partLength(p), 0), { output, made } = outgoing(e.to, attempt, ((e.rate + e.soundRate) * total) / 8);
-  const picture = new VideoSampleSource({ codec: e.to === 'webm' ? 'vp9' : 'avc', quality: new Quality({ bitrate: e.rate }), keyFrameInterval: 4 });
-  output.addVideoTrack(picture);
+  const web = e.to === 'webm' || e.to === 'mkv', [whole] = parts;
+  const picture = new VideoSampleSource({ codec: web ? 'vp9' : 'avc', quality: new Quality({ bitrate: e.rate }), keyFrameInterval: 4 });
+  const copied = e.copy ? new EncodedVideoPacketSource((await whole.picture.getCodec())!) : null;
+  if (copied) output.addVideoTrack(copied, { rotation: await whole.picture.getRotation(), flip: await whole.picture.getFlip() }); else output.addVideoTrack(picture);
   const readable = await Promise.all(parts.map(async (p) => !!p.sound && !p.doc.clip.mute && (await p.sound.canDecode())));
   const soundLost = parts.some((p, i) => p.sound && !p.doc.clip.mute && !readable[i]);
   const rates = await Promise.all(parts.map((p, i) => (readable[i] ? p.sound!.getSampleRate() : 48_000)));
-  const rate = e.to === 'mp4' && rates.every((r) => r === 44_100) ? 44_100 : 48_000;
-  const count = Math.max(1, ...await Promise.all(parts.map(async (p, i) => (readable[i] ? Math.min(2, await p.sound!.getNumberOfChannels()) : 1))));
-  const sound = readable.some(Boolean) ? new AudioSampleSource({ codec: e.to === 'webm' ? 'opus' : 'aac', quality: new Quality({ bitrate: e.soundRate }) }) : null;
+  const rate = !web && rates.every((r) => r === 44_100) ? 44_100 : 48_000;
+  const count = laid.length ? 2 : Math.max(1, ...await Promise.all(parts.map(async (p, i) => (readable[i] ? Math.min(2, await p.sound!.getNumberOfChannels()) : 1))));
+  const sound = readable.some(Boolean) || laid.length ? new AudioSampleSource({ codec: web ? 'opus' : 'aac', quality: new Quality({ bitrate: e.soundRate }) }) : null;
   if (sound) output.addAudioTrack(sound);
   await output.start();
 
+  const copyAll = async (to: EncodedVideoPacketSource) => {
+    const decoderConfig = (await whole.picture.getDecoderConfig())!;
+    for await (const packet of new EncodedPacketSink(whole.picture).packets()) {
+      await to.add(packet, { decoderConfig });
+      progress(Math.min(1, packet.timestamp / total));
+    }
+    to.close();
+  };
   const drawAll = async () => {
-    const canvas = new OffscreenCanvas(e.size.w, e.size.h), ctx = canvas.getContext('2d', { alpha: false })!;
+    const canvas = new OffscreenCanvas(e.size.w, e.size.h), ctx = canvas.getContext('2d', { alpha: false })!, shape = layout(parts[0].doc, parts[0].w, parts[0].h).out;
     let offset = 0;
     for (const p of parts) {
       const { start, end } = clipRange(p.doc.clip, p.info.duration), speed = p.doc.clip.speed / 100, length = partLength(p);
-      const full = layout(p.doc, p.w, p.h).out, own = parts.length > 1 ? containSize(full, e.size) : e.size, draw = framePainter(p.doc, p.w, p.h, own, p.info);
+      const full = layout(p.doc, p.w, p.h).out, own = full.w === shape.w && full.h === shape.h ? e.size : containSize(full, e.size), draw = framePainter(p.doc, p.w, p.h, own, p.info);
       let slot = -1, first = true;
       for await (const sample of new VideoSampleSink(p.picture).samples(start, end)) {
         const t = first ? 0 : (Math.max(sample.timestamp, start) - start) / speed, now = Math.floor(t * p.info.fps + 0.01);
@@ -197,12 +225,22 @@ async function assemble(parts: Part[], e: Encoding, attempt: number, progress: (
   };
   const hearAll = async () => {
     if (!sound) return;
+    const layers = laid.map((l) => ({ ...l, reader: new SoundReader(l.music.sound.file, rate, l.music.loop) }));
+    /** Adds the music to a finished piece of sound that starts at sample `start`. */
+    const addMusic = async (out: Channels, start: number) => {
+      for (const { music, from, length, reader } of layers) {
+        const { seconds } = music.sound, first = Math.round((from + music.at) * rate), last = Math.round((from + layerEnd(music, seconds, length)) * rate);
+        const a = Math.max(start, first), b = Math.min(start + out[0].length, last);
+        if (b > a) mixInto(out.map((c) => c.subarray(a - start, b - start)), await reader.next(b - a), rate, a / rate - from, (t) => layerGain(music, seconds, length, t));
+      }
+    };
     let sent = 0, offset = 0, held: Channels[] = [], heldFrames = 0;
     const flush = async () => {
       if (!heldFrames) return;
       const all = Array.from({ length: count }, () => new Float32Array(heldFrames));
       let at = 0;
       for (const h of held) { all.forEach((c, i) => c.set(h[i], at)); at += h[0].length; }
+      await addMusic(all, sent);
       const s = soundSample(all, rate, sent / rate);
       sent += heldFrames;
       held = []; heldFrames = 0;
@@ -233,7 +271,7 @@ async function assemble(parts: Part[], e: Encoding, attempt: number, progress: (
             if (from !== rate) resampler = new Resampler(count, from, rate);
             if (speed !== 1) stretcher = new Stretcher(rate, count, speed);
           }
-          const raw = planes(s), n = s.numberOfFrames, at = Math.round((s.timestamp - start) * from), most = Math.round((end - start) * from);
+          const raw = samplesOf(s), n = s.numberOfFrames, at = Math.round((s.timestamp - start) * from), most = Math.round((end - start) * from);
           s.close();
           // Sound that is missing becomes silence, so the rest stays in step with the picture.
           if (at - read > from * 0.02) { await pass(Array.from({ length: count }, () => new Float32Array(at - read))); read = at; }
@@ -254,7 +292,7 @@ async function assemble(parts: Part[], e: Encoding, attempt: number, progress: (
     await flush();
     sound.close();
   };
-  await Promise.all([drawAll(), hearAll()]);
+  await Promise.all([copied ? copyAll(copied) : drawAll(), hearAll()]);
   await output.finalize();
   return { size: made.size, soundLost };
 }
@@ -271,18 +309,25 @@ async function join(job: Of<'join'>, sizes: number[]): Promise<VideoMade> {
   if (!to) throw new Error(`This browser can't make a video of ${size.w} × ${size.h} pixels. Make the first clip smaller with Resize.`);
   if (to === 'mp4' && !(await canEncodeAudio('aac'))) registerAacEncoder();
   const rate = Math.round(videoBitrate(85, size.w, size.h, fps) * formatShare[to]);
-  const r = await assemble(parts, { to, rate, soundRate: 192_000, size }, 0, (n) => send({ type: 'progress', share: n }));
+  const laid: Laid[] = [];
+  let from = 0;
+  for (const { doc, info } of parts) {
+    const length = keptSeconds(doc.clip, info.duration);
+    laid.push(...doc.music.map((music) => ({ music, from, length })));
+    from += length;
+  }
+  const r = await assemble(parts.flatMap(pieces), laid, { to, rate, soundRate: 192_000, size }, 0, (n) => send({ type: 'progress', share: n }));
   return { width: size.w, height: size.h, to, value: rate, attempt: 0, fits: true, kept: false, lowered: false, soundLost: r.soundLost };
 }
 
 async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade> {
   const { doc, info, settings } = job, s = settings?.video ?? null, input = openInput(fileSize), track = await pictureTrack(input);
-  const w = await track.getDisplayWidth(), h = await track.getDisplayHeight(), range = clipRange(doc.clip, info.duration);
-  const speed = doc.clip.speed / 100, seconds = (range.end - range.start) / speed, volume = info.sound ? doc.clip.volume : 0;
-  const full = layout(doc, w, h).out, shaped = repaints(doc), silent = doc.clip.mute || !info.sound;
-  const trim = range.trimmed ? { start: range.start, end: range.end } : undefined, share = (n: number) => send({ type: 'progress', share: n });
+  const w = await track.getDisplayWidth(), h = await track.getDisplayHeight(), kept = keptParts(doc.clip, info.duration), range = { start: kept[0].start, end: kept.at(-1)!.end };
+  const speed = doc.clip.speed / 100, seconds = kept.reduce((n, p) => n + p.end - p.start, 0) / speed, cut = kept.length > 1, volume = info.sound ? doc.clip.volume : 0;
+  const full = layout(doc, w, h).out, shaped = repaints(doc), silent = (doc.clip.mute || !info.sound) && !doc.music.length, laid = doc.music.map((music) => ({ music, from: 0, length: seconds }));
+  const trim = range.start > 0 || range.end < info.duration ? range : undefined, share = (n: number) => send({ type: 'progress', share: n });
   const base = { fits: true, kept: false, lowered: false };
-  if (s?.format === 'gif') return gif(track, job, w, h, full, range);
+  if (s?.format === 'gif') return gif(track, job, w, h, full, kept);
 
   const copy = async (attempt: number, to: VideoFormat): Promise<VideoMade> => {
     try {
@@ -304,7 +349,13 @@ async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade>
       return { ...base, width: full.w, height: full.h, to, value: 0, attempt, soundLost: r.soundLost };
     } catch { throw new Error(trim ? 'There is no clean cut inside this part. Turn off the fast trim, or keep a longer part.' : `This ${formatName[info.kind]} file can't be copied without changing it. Use Compress instead.`); }
   };
-  if (!s && !shaped && speed === 1 && (!trim || doc.clip.fast)) {
+  if (!s && !shaped && !cut && !trim && speed === 1 && laid.length) {
+    if (info.kind !== 'webm' && info.kind !== 'mkv' && !(await canEncodeAudio('aac'))) registerAacEncoder();
+    const parts = pieces({ doc, info, picture: track, sound: await input.getPrimaryAudioTrack(), w, h });
+    const r = await assemble(parts, laid, { to: info.kind, copy: true, rate: info.bitrate, soundRate: 192_000, size: full }, 0, share);
+    return { ...base, width: full.w, height: full.h, to: info.kind, value: 0, attempt: 0, soundLost: r.soundLost };
+  }
+  if (!s && !shaped && !cut && !laid.length && speed === 1 && (!trim || doc.clip.fast)) {
     if (volume && !silent && info.kind !== 'webm' && info.kind !== 'mkv' && !(await canEncodeAudio('aac'))) registerAacEncoder();
     return copy(0, info.kind);
   }
@@ -334,7 +385,7 @@ async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade>
     throw new Error(`This browser can't make ${to === 'mp4' ? 'an MP4' : 'a WebM'} of ${size.w} × ${size.h} pixels. Choose another format, or make it smaller with Resize.`);
   }
   // Frames go straight to the encoder unless something has to be drawn.
-  const parts: Part[] | null = speed === 1 ? null : [{ doc, info, picture: track, sound: await input.getPrimaryAudioTrack(), w, h }];
+  const parts: Part[] | null = speed === 1 && !cut && !laid.length ? null : pieces({ doc, info, picture: track, sound: await input.getPrimaryAudioTrack(), w, h });
   const paint = shaped || info.hdr || size.w !== w || size.h !== h ? framePainter(doc, w, h, size, info) : null;
   const begin = trim ? trim.start : Math.max(0, await input.getFirstTimestamp()); // a conversion counts from here
   const draw = paint && ((sample: VideoSample) => paint(sample, begin + sample.timestamp));
@@ -343,7 +394,7 @@ async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade>
   for (let attempt = 0; attempt < most; attempt++) {
     const keepSound = !trim && !volume && info.sound === made.sound && limit === Infinity;
     const done = (n: number) => share(most === 1 ? n : (attempt + n) / (attempt + 1.5));
-    const r = parts ? await assemble(parts, { to, rate, soundRate, size }, attempt, done) : await write(input, to, attempt, ((rate + soundRate) * seconds) / 8, {
+    const r = parts ? await assemble(parts, laid, { to, rate, soundRate, size }, attempt, done) : await write(input, to, attempt, ((rate + soundRate) * seconds) / 8, {
       trim,
       video: {
         codec: made.codec, quality: new Quality({ bitrate: rate }), forceTranscode: true, keyFrameInterval: 4,
@@ -361,21 +412,27 @@ async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade>
   const best = anySize() ?? { ...tries.sort((a, b) => a.size - b.size)[0], fits: limit === Infinity };
   // Keeping the original is only right when it is as easy to play as what was asked for.
   const easy = info.kind === 'mp4' || info.kind === 'mov' ? 'mp4' : info.kind === 'webm' && to === 'webm' ? 'webm' : null;
-  if (settings?.neverLarger && easy && !shaped && !trim && !doc.clip.mute && !volume && speed === 1 && !info.hdr && best.size >= fileSize) {
+  if (settings?.neverLarger && easy && !shaped && !trim && !cut && !laid.length && !doc.clip.mute && !volume && speed === 1 && !info.hdr && best.size >= fileSize) {
     try { return { ...(await copy(most, easy)), kept: true }; } catch { /* keep what was made */ }
   }
   return best;
 }
 
-async function gif(track: InputVideoTrack, job: Of<'convert'>, w: number, h: number, full: { w: number; h: number }, range: { start: number; end: number }): Promise<VideoMade> {
+async function gif(track: InputVideoTrack, job: Of<'convert'>, w: number, h: number, full: { w: number; h: number }, kept: { start: number; end: number }[]): Promise<VideoMade> {
   const s = (job.settings as Settings).video, k = Math.min(1, s.width / full.w), size = { w: Math.max(1, Math.round(full.w * k)), h: Math.max(1, Math.round(full.h * k)) };
-  const speed = job.doc.clip.speed / 100, fps = Math.min(s.fps, job.info.fps), count = Math.max(1, Math.round(((range.end - range.start) / speed) * fps));
+  const speed = job.doc.clip.speed / 100, fps = Math.min(s.fps, job.info.fps), times: number[] = [];
+  for (let left = 0, i = 0; i < kept.length; i++) { // `left` carries the unused bit of a frame over each cut
+    const { start, end } = kept[i], step = speed / fps;
+    let t = start + left;
+    for (; t < end - 0.001 || !times.length; t += step) times.push(t);
+    left = t - end;
+  }
+  const count = times.length;
   if (count * size.w * size.h * 4 > 1.2e9) throw new Error('This GIF would be too long or too large. Trim the video, or choose a smaller width or fewer frames.');
   const draw = framePainter(job.doc, w, h, size, job.info), copy = new OffscreenCanvas(size.w, size.h).getContext('2d', { willReadFrequently: true })!, frames: { data: Uint8ClampedArray; delay: number }[] = [];
   const first = await track.getFirstTimestamp();
-  const times = Array.from({ length: count }, (_, i) => Math.max(first, range.start + (i / fps) * speed));
   let next = 0;
-  for await (const sample of new VideoSampleSink(track).samplesAtTimestamps(times)) {
+  for await (const sample of new VideoSampleSink(track).samplesAtTimestamps(times.map((t) => Math.max(first, t)))) {
     const time = times[next++];
     if (!sample) continue;
     copy.drawImage(draw(sample, time), 0, 0);
@@ -397,7 +454,7 @@ self.onmessage = async ({ data }: MessageEvent<ToVideoWorker>) => {
   }
   const { job, sizes } = data, [size] = sizes;
   try {
-    const result = job.type === 'open' ? await open(job, size) : job.type === 'frame' ? await frame(job, size) : job.type === 'convert' ? await convert(job, size) : job.type === 'join' ? await join(job, sizes) : (await thumbs(job, size), null);
-    send({ type: 'done', result }, result instanceof ImageBitmap ? [result] : result && 'poster' in result ? [result.poster] : []);
+    const result = job.type === 'sound' ? await soundSeconds(job.file) : job.type === 'open' ? await open(job, size) : job.type === 'frame' ? await frame(job, size) : job.type === 'convert' ? await convert(job, size) : job.type === 'join' ? await join(job, sizes) : (await thumbs(job, size), null);
+    send({ type: 'done', result }, result instanceof ImageBitmap ? [result] : result && typeof result === 'object' && 'poster' in result ? [result.poster] : []);
   } catch (e) { send({ type: 'error', message: e instanceof Error ? e.message : String(e) }); }
 };

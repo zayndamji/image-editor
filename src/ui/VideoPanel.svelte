@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keptParts, keptSeconds } from '../lib/parts';
   import { formatShare, rateText, readTime, timeText, videoBitrate, videoSetups, type Clip } from '../lib/video';
   import { layout } from '../lib/layout';
   import { player } from './player.svelte';
@@ -21,18 +22,21 @@
     player.seek(time);
   }
   const setAll = (change: Partial<Clip>) => editor.edit(`clip-${Object.keys(change)}`, (d) => ({ ...d, clip: { ...d.clip, ...change } }));
-  const kept = $derived(range.end - range.start);
+  const kept = $derived(keptSeconds({ ...clip, speed: 100 }, info.duration)), length = $derived(kept / (clip.speed / 100));
   $effect(() => player.tune(clip.speed, clip.volume));
   async function openSound() {
     busy = true;
     note = '';
     try {
-      const { start, end, trimmed } = range, { speed, volume } = clip, webm = info.kind === 'webm' || info.kind === 'mkv', kind = webm ? 'ogg' as const : 'm4a' as const;
+      const list = keptParts(clip, info.duration), { speed, volume } = clip, webm = info.kind === 'webm' || info.kind === 'mkv', kind = webm ? 'ogg' as const : 'm4a' as const;
       const problem = await sounds.open(new File([item.original], `${item.name.replace(/\.[^.]+$/, '')}.${kind}`), kind, true);
       if (problem) { note = problem; return; }
       const sound = sounds.chosen!;
       sound.fresh = true;
-      if (trimmed) sound.apply({ type: 'keep', from: start, to: end });
+      // From the back, so that the times of what comes before stay right.
+      for (let i = list.length - 1; i > 0; i--) sound.apply({ type: 'remove', from: list[i - 1].end, to: list[i].start });
+      const out = list.reduce((n, p, i) => n + (i ? p.start - list[i - 1].end : 0), 0), { start } = list[0], end = list.at(-1)!.end;
+      if (start > 0 || end < info.duration) sound.apply({ type: 'keep', from: start, to: end - out });
       if (speed !== 100) sound.apply({ type: 'speed', percent: speed });
       if (volume) sound.apply({ type: 'volume', db: volume });
       player.pause();
@@ -68,7 +72,7 @@
   {#if s.format === 'gif'}
     <label class="field">Width in pixels, at most<input type="number" min="16" max="2000" value={s.width} onchange={(e) => { const v = Math.round(e.currentTarget.valueAsNumber); if (v >= 16 && v <= 2000) editor.setVideo({ width: v }); else e.currentTarget.value = String(s.width); }}></label>
     <Slider label="Frames per second" value={s.fps} min={2} max={30} onchange={(fps) => editor.setVideo({ fps })} />
-    {#if range.end - range.start > 15}<p>This is {timeText(range.end - range.start)} long, so the GIF will be very large. Trim it first.</p>{/if}
+    {#if length > 15}<p>This is {timeText(length)} long, so the GIF will be very large. Trim it first.</p>{/if}
   {:else}
     <fieldset>
       <legend>Aim for</legend>
@@ -111,7 +115,7 @@
     {#if !clip.mute}<Slider label="Volume" value={clip.volume} min={-30} max={20} step={0.5} unit="dB" onchange={(volume) => setAll({ volume })} />{/if}
     <p class="soft">On its own, this keeps the picture exactly as it is.{clip.volume > 0 ? ' Parts that were already loud can sound distorted.' : ''}</p>
     <button onclick={openSound} disabled={busy || !!editor.draft}>{busy ? 'Opening…' : 'Open the sound in Audio'}</button>
-    <p class="soft">There you can cut it, or save it as MP3. It keeps this video's trim, speed and volume.</p>
+    <p class="soft">There you can cut it, or save it as MP3. It keeps this video's cuts, speed and volume.</p>
     {#if note}<p role="alert">{note}</p>{/if}
   {:else}<p>This video has no sound.</p>{/if}
 

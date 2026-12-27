@@ -1,10 +1,11 @@
 <script lang="ts">
-  import { clipRange, timeText } from '../lib/video';
+  import { keptSeconds } from '../lib/parts';
+  import { timeText } from '../lib/video';
   import { editor, videoEngine, type Item } from './store.svelte';
 
   let skip = $state<string[]>([]), busy = $state(false), progress = $state(0), note = $state(''), stop: AbortController | null = null;
   const chosen = $derived(editor.items.filter((i) => !skip.includes(i.id)));
-  const length = (i: Item) => { const { clip } = editor.view(i), r = clipRange(clip, i.video!.info.duration); return (r.end - r.start) / (clip.speed / 100); };
+  const length = (i: Item) => keptSeconds(editor.view(i).clip, i.video!.info.duration);
   function earlier(at: number) {
     const list = [...editor.items];
     [list[at - 1], list[at]] = [list[at], list[at - 1]];
