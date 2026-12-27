@@ -6,6 +6,9 @@ import type { EncodeResult } from '../engine/protocol';
 import { upscaleImage, type Upscaled } from '../engine/upscale';
 import { drawn, pictureFile } from '../engine/picture-file';
 import { defaultDoc, defaultSettings, isUntouched, type Doc, type HideBox, type Mark, type Settings } from '../lib/doc';
+import { fileName, fillName } from '../lib/names';
+import { applyRecipe, readRecipes, type Recipe } from '../lib/recipes';
+import { layout } from '../lib/layout';
 import { detectFormat, formatName, isVideo, outputName, sameFormat, uniqueNames, type Format, type Output, type VideoFormat } from '../lib/files';
 import type { Area } from '../lib/area';
 import type { Pieces } from '../lib/cuts';
@@ -47,6 +50,8 @@ export class Item {
   time = $state(0);
   /** How many pages, pictures or layers the file holds, when known. */
   several = 0;
+  /** A name typed for this file, used in place of the pattern when it is saved. */
+  saveAs = $state('');
   /** Made here, for example by joining, so it can be saved without further edits. */
   fresh = $state(false);
   private job: { doc: Doc; output: Settings | null; promise: Promise<Result | null>; stop: () => void } | null = null;
@@ -372,6 +377,42 @@ class Editor {
   get words() { return this.kind === 'video' ? 'videos' : 'images'; }
   get canUndo() { return !!this.draft || this.past.length > 0; }
 
+  /** Recipes and the file name pattern stay in this browser, while remembering is on. */
+  recipes = $state.raw<Recipe[]>(readRecipes(remember.read<{ list: unknown }>('recipes').list));
+  pattern = $state(typeof remember.read<{ pattern: string }>('names').pattern === 'string' ? remember.read<{ pattern: string }>('names').pattern! : usualPattern);
+  setRecipes(list: Recipe[]) {
+    this.recipes = list;
+    remember.write('recipes', { list });
+  }
+  setPattern(pattern: string) {
+    this.pattern = pattern;
+    remember.write('names', { pattern });
+  }
+  /** Puts a recipe's edits and format on this image or all of them, as one step that can be undone. Nothing is made until saved. */
+  useRecipe(recipe: Recipe, all: boolean) {
+    const items = all ? this.items : this.chosen ? [this.chosen] : [];
+    const settings: Settings = { ...this.settings, ...recipe.settings };
+    this.discard();
+    this.set(recipe.settings);
+    this.change(() => { for (const i of items) { i.doc = applyRecipe(i.doc, recipe, i.w, i.h); i.output = settings; } });
+  }
+
+  /**
+   * The name a file is saved under: the one typed for it, or else the pattern, with the ending of what is made.
+   * Without `to`, the file is saved as it was opened.
+   */
+  nameFor(item: Item, to: Output | VideoFormat | null, size = layout(item.doc, item.w, item.h).out): string {
+    const usual = to ? outputName(item.name, to) : item.name;
+    if (!item.saveAs && this.pattern === usualPattern) return usual;
+    const ending = usual.slice(usual.lastIndexOf('.') + 1), dot = item.name.lastIndexOf('.');
+    const items = this.rooms[item.video ? 'video' : 'photo'].items, width = 'w' in size ? size.w : 0, height = 'h' in size ? size.h : 0;
+    const chosen = item.saveAs || fillName(this.pattern, { name: dot > 0 ? item.name.slice(0, dot) : item.name, number: items.indexOf(item) + 1, of: items.length, date: today(), width, height });
+    return fileName(chosen, to ? item.name : '', ending);
+  }
+
+  /** Whether saving gives the file another name, which is reason enough to save it. */
+  renames(item: Item) { return !!item.saveAs || this.pattern !== usualPattern; }
+
   set(change: Partial<Settings>) {
     this.settings = { ...this.settings, ...change };
     remember.write('compress', this.settings);
@@ -387,14 +428,14 @@ class Editor {
   async save() {
     const item = this.chosen;
     if (!item || this.draft) return;
-    if (item.fresh && !item.changed) {
+    if (!item.changed && (item.fresh || this.renames(item))) {
       const url = URL.createObjectURL(item.original);
-      download(url, item.name);
+      download(url, this.nameFor(item, null));
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
       return;
     }
     const r = await item.make(true);
-    if (r) download(r.url, r.name);
+    if (r) download(r.url, this.nameFor(item, r.to, { w: r.data.width, h: r.data.height }));
   }
   /** The picture as it would be saved, as a PNG, which every app can paste. */
   private async picture(item: Item): Promise<Blob> {
@@ -420,7 +461,7 @@ class Editor {
     if (!item || this.draft) return;
     try {
       const r = item.changed ? await item.make(true) : null, blob = r?.data.blob ?? item.original;
-      await navigator.share({ files: [new File([blob], r?.name ?? item.name, { type: blob.type })] });
+      await navigator.share({ files: [new File([blob], this.nameFor(item, r?.to ?? null, r ? { w: r.data.width, h: r.data.height } : undefined), { type: blob.type })] });
     } catch (e) { if ((e as Error).name !== 'AbortError') this.message = 'This file could not be shared. Save it instead.'; }
   }
   /** Images that were not changed go into the zip as they are. */
@@ -428,9 +469,9 @@ class Editor {
     if (this.draft) return;
     if (this.items.reduce((n, i) => n + (i.current?.data.blob.size ?? i.size), 0) > 1.5e9) { this.message = 'These files are too large for one zip. Save them one at a time.'; return; }
     const made = (await Promise.all(this.items.map(async (i) => {
-      if (!i.changed) return { name: i.name, blob: i.original };
+      if (!i.changed) return { name: this.nameFor(i, null), blob: i.original };
       const r = await i.make(false);
-      return r && { name: r.name, blob: r.data.blob };
+      return r && { name: this.nameFor(i, r.to, { w: r.data.width, h: r.data.height }), blob: r.data.blob };
     }))).filter((m) => m !== null);
     const names = uniqueNames(made.map((m) => m.name)), lost = this.items.length - made.length;
     if (lost) this.message = `${lost} of the ${this.words} could not be made, so the zip leaves them out.`;
@@ -464,6 +505,10 @@ function discard(item: Item) {
   item.setTrial(null);
   if (codes.read?.id === item.id) codes.read = null;
 }
+
+export const usualPattern = '{name}';
+/** Today where the person is, as 2026-12-27. */
+export const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 
 export function download(url: string, name: string) {
   const a = document.createElement('a');

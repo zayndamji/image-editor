@@ -28,6 +28,7 @@
   import Parts from './Parts.svelte';
   import Details from './Details.svelte';
   import Metadata from './Metadata.svelte';
+  import Recipes from './Recipes.svelte';
   import Frames from './Frames.svelte';
   import IconOptions from './IconOptions.svelte';
   import Upscale from './Upscale.svelte';
@@ -180,6 +181,9 @@
 
 {:else if editor.tool === 'details'}
   <Details {item} />
+
+{:else if editor.tool === 'recipes'}
+  <Recipes {item} />
 
 {:else if editor.tool === 'meta'}
   <Metadata {item} />

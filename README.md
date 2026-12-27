@@ -39,6 +39,7 @@ An editor for photos, videos, sound, text and PDF on one page, with a tab for ea
 - Write or open plain text. Find and replace, also with patterns, change case, clean up lines, compare two texts, encode and hash, and check and format JSON, XML and CSV. See Markdown as a page and save it as HTML.
 - Make a PDF from pictures, or save its pages as pictures. Join, split and arrange pages, compress, sign, number, add a watermark, remove private parts for good, fill in forms, copy text, compare two versions, and add or remove a password.
 - Copy a picture or share it, choose light or dark, and use the keyboard for everything (press ? for the keys). Installed, it opens files from the system's Open with menu and takes what phones share.
+- Save a set of edits as a recipe and use it on many files. Name files by a pattern, or type a name before saving.
 - Try an edit in the preview, then apply it. Photos and videos can be edited many at once. Undo every edit. Originals are never changed.
 
 ## How it works

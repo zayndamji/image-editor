@@ -1,7 +1,7 @@
 import { defaultDoc, type Doc, type Effects } from '../lib/doc';
 import { withoutPerspective } from '../lib/warp';
 
-export type ToolId = 'area' | 'retouch' | 'perspective' | 'distort' | 'motion' | 'bokeh' | 'denoise' | 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'green' | 'steady' | 'slideshow' | 'fade' | 'record' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips' | 'recolor' | 'code' | 'collage' | 'zip' | 'meta' | 'pages' | 'svg';
+export type ToolId = 'area' | 'retouch' | 'perspective' | 'distort' | 'motion' | 'bokeh' | 'denoise' | 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'green' | 'steady' | 'slideshow' | 'fade' | 'record' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips' | 'recolor' | 'code' | 'collage' | 'zip' | 'meta' | 'pages' | 'svg' | 'recipes';
 export interface Tool { id: ToolId; name: string; group: string; words: string[]; for?: 'video' | 'both' }
 
 /** `words` are the things people look for. Search shows the matching one next to the tool. */
@@ -12,6 +12,7 @@ export const tools: Tool[] = [
   { id: 'pages', name: 'Pages and layers', group: 'File', words: ['TIFF pages', 'multi-page TIFF', 'HEIC burst', 'several pictures', 'PSD layers', 'Photoshop', 'PSD to PNG', 'TIFF to PNG'] },
   { id: 'svg', name: 'Edit SVG', group: 'File', words: ['SVG editor', 'recolor SVG', 'resize SVG', 'clean SVG', 'minify SVG', 'optimize SVG', 'vector', 'remove scripts', 'icon color'] },
   { id: 'zip', name: 'ZIP files', for: 'both', group: 'File', words: ['unzip', 'open a ZIP', 'extract from ZIP', 'archive', 'compressed folder', 'CBZ'] },
+  { id: 'recipes', name: 'Recipes and file names', for: 'both', group: 'File', words: ['preset', 'saved settings', 'batch', 'repeat the same edits', 'apply to many files', 'rename', 'file name pattern', 'numbering', 'name before saving', 'date in the name', 'size in the name'] },
   { id: 'trim', name: 'Trim', for: 'video', group: 'Video', words: ['cut', 'shorten', 'start', 'end', 'length', 'clip'] },
   { id: 'parts', name: 'Cut and split', for: 'video', group: 'Video', words: ['remove the middle', 'cut out a part', 'delete a section', 'split into parts', 'separate files', 'keep parts', 'divide', 'segments', 'scissors', 'cut silence', 'remove silent parts', 'jump cuts', 'scene detection', 'split at scenes'] },
   { id: 'speed', name: 'Speed and direction', for: 'video', group: 'Video', words: ['reverse', 'backwards', 'boomerang', 'loop', 'repeat', 'freeze frame', 'pause on a frame', 'slow motion', 'slow down', 'speed up', 'time lapse', 'faster'] },
