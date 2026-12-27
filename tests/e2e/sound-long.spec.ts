@@ -31,3 +31,9 @@ test('stops converting a long sound', async ({ editor: page }) => {
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
   await expect(page.getByRole('status')).toHaveCount(0);
 });
+
+test('leaves room for a too long sound on a phone', async ({ editor: page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page, await fixture('long.flac'));
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeInViewport({ ratio: 1 });
+});

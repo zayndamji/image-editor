@@ -31,7 +31,7 @@
   $effect(() => () => stop?.abort());
 </script>
 
-<div class="scroll">
+<div class="scroll too-long">
 <div class="empty">
   <h2>{file.name} is too long to edit</h2>
   <p>It lasts {timeText(info.seconds)}. About 35 minutes in stereo is the most this editor can hold at once. You can still cut it and save it as another kind of file.</p>
@@ -62,4 +62,6 @@
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .start { display: flex; gap: 8px; }
   input[type='text'] { border: 1px solid var(--edge); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
   progress { width: 100%; height: 6px; accent-color: var(--accent); }
+  /* On phones there isn't room for this and the tools, none of which can be used on it. */
+  @media (max-width: 800px) { :global(.shell:has(.too-long) > aside), :global(.shell:has(.too-long) .tools) { display: none; } :global(.shell.shell:has(.too-long)) { grid-template-rows: minmax(0, 1fr) 0 0 auto; } }
 </style>
