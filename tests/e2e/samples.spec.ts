@@ -14,7 +14,7 @@ for (const [name, size] of [['sample-5s.mp4', '1920 × 1080'], ['sample-vertical
     for (const format of ['av1', 'webm', 'mp4']) {
       await page.getByLabel('Format').selectOption(format);
       await page.getByRole('button', { name: 'Compress', exact: true }).click();
-      await expect(page.getByRole('button', { name: 'Done', exact: true })).toBeVisible({ timeout: 40_000 });
+      await expect(page.getByText(/^(Compressed|Converted)$/)).toBeVisible({ timeout: 40_000 });
       await expect(page.locator('.document')).toContainText(size);
       sizes.push((await save(page)).bytes.length);
       console.log(name, format, (await page.locator('footer .result').innerText()).replace(/\n/g, ', '));

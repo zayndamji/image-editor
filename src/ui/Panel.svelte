@@ -1,7 +1,7 @@
 <script lang="ts">
   import { keepsAnimation } from '../engine/source';
   import { listOf } from '../lib/animation';
-  import { goodQuality, setups, type Stamp, type Doc, type Effects, type HideBox, type Settings, } from '../lib/doc';
+  import { goodQuality, sameAsked, setups, type Stamp, type Doc, type Effects, type HideBox, type Settings, } from '../lib/doc';
   import { formatName, sameFormat, type Output } from '../lib/files';
   import { takesDetails, writes } from '../lib/exif';
   import { effectiveCrop, flip, roundCrop, setAngle, turnLeft, turnRight, type Edits, type Resize } from '../lib/geometry';
@@ -84,7 +84,7 @@
   const fit = $derived(doc.resize.fit ?? 'cover');
   const format = (v: string) => editor.set({ format: v as Settings['format'], quality: goodQuality(v as Settings['format']) });
   const setup = $derived(setups.find((p) => p.format === s.format && p.quality === s.quality && s.mode === 'quality' && !s.lossless));
-  const done = $derived(!!item.output && !!item.current && JSON.stringify(item.output) === JSON.stringify(s));
+  const done = $derived(!!item.output && !!item.current && sameAsked(item.output, s, !!item.video));
   const moving = $derived(!item.video && listOf(doc.animation.frames, item.frames).length > 1);
   const verb = $derived(to === item.format ? 'Compress' : `Convert to ${formatName[to]}`);
 </script>
@@ -154,7 +154,8 @@
   {:else if takesDetails(to)}<p class="soft">Metadata is removed, apart from what you chose under Metadata{doc.meta.location ? ', which includes the location' : ''}.</p>
   {:else}<p>{formatName[to]} can't hold metadata here, so all of it is removed. To keep some, choose JPG, PNG, WebP or TIFF.</p>{/if}
   <div class="apply">
-  <button class={{ wide: !item.output, main: !done }} onclick={() => editor.compress(false)} disabled={item.working || done}>{item.working ? 'Working…' : done ? 'Done' : verb}</button>
+  {#if done}<p class="soft made" role="status">{to === item.format ? 'Compressed' : 'Converted'}</p>
+  {:else}<button class={['main', { wide: !item.output }]} onclick={() => editor.compress(false)} disabled={item.working}>{item.working ? 'Working…' : verb}</button>{/if}
   {#if item.output}<button onclick={() => editor.change(() => { item.output = null; })}>Undo compression</button>{/if}
   {#if editor.items.length > 1}<button class="wide" onclick={() => editor.compress(true)}>{verb.replace('Convert', 'Convert all')}{verb === 'Compress' ? ' all' : ''} ({editor.items.length} {editor.words})</button>{/if}
   </div>
@@ -309,5 +310,5 @@
 <style>
   fieldset { display: flex; flex-wrap: wrap; gap: 6px 16px; }
   .setups { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; } .setups legend { grid-column: 1 / -1; }
-  p { margin: 0; }
+  p { margin: 0; } .made { align-self: center; }
 </style>

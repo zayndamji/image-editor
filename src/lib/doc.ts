@@ -190,6 +190,11 @@ export const setups = [
   { format: 'webp', name: 'WebP', quality: 85, note: 'Works in all browsers and keeps transparency.' },
   { format: 'jpeg', name: 'JPG', quality: 78, note: 'Opens everywhere. Best for email and older apps.' },
 ] as const;
+/** Whether a file made with `made` is still what the options ask for. Photos and videos each have their own options. */
+export const sameAsked = (made: Settings, now: Settings, video: boolean) => {
+  const asked = (s: Settings) => JSON.stringify(video ? [s.video, s.neverLarger] : { ...s, video: null });
+  return asked(made) === asked(now);
+};
 export const goodQuality = (format: Settings['format']) => setups.find((s) => s.format === format)?.quality ?? 80;
 
 export const defaultSettings: Settings = {

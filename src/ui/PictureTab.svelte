@@ -37,7 +37,7 @@
   function close(i: Item) { if (!(i.unsaved || (editor.draft && i === item)) || confirm(`Close ${i.name} without saving?`)) editor.remove(i); }
   const find = (id: string) => editor.items.find((i) => i.id === id)!;
   const note = (i: Item) => (i.error ? 'Failed' : i.upscaling ? `Upscaling… ${Math.round(i.progress * 100)}%` : i.working ? (i.video ? `Working… ${Math.round(i.progress * 100)}%` : 'Working…')
-    : i.current ? `${fileSize(i.current.data.blob.size)}, ${savedText(i.size, i.current.data.blob.size)}` : `${fileSize(i.size)}${i.changed ? ', edited' : ''}`);
+    : i.current ? `${fileSize(i.current.data.blob.size)}${i.current.data.width * i.current.data.height > i.w * i.h ? '' : `, ${savedText(i.size, i.current.data.blob.size)}`}` : `${fileSize(i.size)}${i.changed ? ', edited' : ''}`);
 </script>
 
 <Shell waiting={item || alone.includes(editor.tool) ? undefined : video ? 'Open a video' : 'Open an image'} label={video ? 'Video' : 'Image'} tools={toolsFor(editor.kind)} bind:tool={editor.tool} used={(id) => inUse(id, subject.doc)}

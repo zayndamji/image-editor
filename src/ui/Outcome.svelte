@@ -26,14 +26,18 @@
   /** Why Save is off, shown when pointing at it. */
   const why = $derived(!(editor.draft || item.changed || item.fresh || editor.renames(item)) ? 'Nothing to save yet.' : '');
   const made = $derived(item.current), r = $derived(made?.data), out = $derived(layout(item.doc, item.w, item.h).out);
+  /** More pixels than the original: "545% larger" would sound like a fault. */
+  const enlarged = $derived(!!r && r.width * r.height > item.w * item.h);
+  /** Made with other options than those on screen now. */
+  const old = $derived(item.stale);
 </script>
 
 {#snippet about()}
-  <input class="name" type="text" aria-label="Save as" title="The name to save it under" maxlength="180" bind:value={item.saveAs} placeholder={editor.nameFor(item, item.changed ? made?.to ?? outputOf(item, item.output ?? { ...editor.settings, format: 'same' }) : null, made ? { w: made.data.width, h: made.data.height } : out)}>
+  <input class="name" type="text" aria-label="Save as" title="The name to save it under" maxlength="180" bind:value={item.saveAs} placeholder={editor.nameFor(item, item.changed ? made?.to ?? outputOf(item, old ? item.settings : item.output ?? { ...editor.settings, format: 'same' }) : null, made ? { w: made.data.width, h: made.data.height } : out)}>
   {#if item.upscaling}<div class="busy soft">Upscaling… {Math.round(item.progress * 100)}%<progress value={item.progress} aria-label="Progress"></progress><button onclick={() => editor.stopUpscale(item)}>Stop</button></div>
   {:else if item.working}<div class="busy soft">Working…{#if item.video} {Math.round(item.progress * 100)}%{left === null ? '' : `, ${timeLeftText(left)}`}<progress value={item.progress} aria-label="Progress"></progress>{/if}{#if waiting.length < 2 && !(item.video && editor.tool === 'compress')}<button onclick={() => editor.stop(item)}>Stop</button>{/if}</div>
   {:else if made && r}
-    <p class="result" role="status"><b>{fileSize(r.blob.size)}</b> {item.size ? `${savedText(item.size, r.blob.size)} ` : ''}
+    <p class="result" role="status"><b>{fileSize(r.blob.size)}</b> {item.size && !enlarged ? `${savedText(item.size, r.blob.size)} ` : ''}
       <span class="soft">{#if item.size}{`was ${fileSize(item.size)} ${formatName[item.format]}, now `}{/if}{formatName[made.to]}, {r.width} × {r.height} px{#if r.frames}, {r.frames} frames{/if}{#if item.video}{#if r.value}, {rateText(r.value)}{/if}{:else if made.output?.mode === 'size' && !r.kept}, {['png', 'gif'].includes(made.to) ? `${r.value} colors` : `quality ${r.value}`}{/if}</span></p>
   {:else}
     <p class="result"><b>{fileSize(item.size)}</b> {'original '}<span class="soft">{formatName[item.format]}, {out.w} × {out.h} px{#if item.edited}, edited{/if}</span></p>
@@ -47,6 +51,7 @@
 {/snippet}
 {#snippet notes()}
   {#if item.error}<p role="alert">{item.error}</p>{/if}
+  {#if old && made && !item.working}<p role="status">The format or quality has changed since this was made. Saving makes it again.</p>{/if}
   {#if made && r && !item.working}
     {#if r.soundLost}<p role="alert">This browser can't read the sound, so the result is silent.</p>{/if}
     {#if r.kept && item.video}<p class="soft">Compressing would have made it larger, so the original picture was kept.</p>
@@ -59,5 +64,5 @@
   {#if waiting.length > 1}<div class="busy"><p class="soft" role="status">{waiting.length} of {editor.items.length} still being made</p><button onclick={() => editor.stop(...waiting)}>Stop all</button></div>{/if}
   {#if all}<p class="soft">All {editor.items.length} together: {fileSize(all.before)} became {fileSize(all.after)}.</p>{/if}
 {/snippet}
-{const said = $derived(!!item.error || waiting.length > 1 || !!all || (!item.working && (made && r ? !!r.soundLost || r.kept || r.lowered || grew || !r.fits : !!item.output)))}
+{const said = $derived(!!item.error || (old && !!made) || waiting.length > 1 || !!all || (!item.working && (made && r ? !!r.soundLost || r.kept || r.lowered || grew || !r.fits : !!item.output)))}
 <Bar undo={() => editor.undo()} redo={() => editor.redo()} canUndo={editor.canUndo} canRedo={editor.canRedo} {about} {actions} notes={said ? notes : undefined} />

@@ -6,7 +6,7 @@ import type { EncodeResult } from '../engine/protocol';
 import { upscaleImage, type Upscaled } from '../engine/upscale';
 import { drawn, pictureFile } from '../engine/picture-file';
 import { carry } from '../lib/carry';
-import { defaultDoc, defaultSettings, isUntouched, type Doc, type HideBox, type Mark, type Settings } from '../lib/doc';
+import { defaultDoc, defaultSettings, isUntouched, sameAsked, type Doc, type HideBox, type Mark, type Settings } from '../lib/doc';
 import { fileName, fillName } from '../lib/names';
 import { applyRecipe, readRecipes, type Recipe } from '../lib/recipes';
 import { layout } from '../lib/layout';
@@ -72,6 +72,8 @@ export class Item {
   get current() { const r = this.result; return r && r.doc === this.doc && r.output === this.output ? r : null; }
   get edited() { return !isUntouched(this.doc); }
   get changed() { return this.edited || this.output !== null; }
+  /** Whether what was asked for differs from the options on screen. */
+  get stale() { return !!this.output && !sameAsked(this.output, this.settings, !!this.video); }
   /** What was last saved, to know whether closing the file would lose work. */
   private kept = $state.raw<State | null>(null);
   markSaved() { this.kept = { doc: this.doc, output: this.output }; }
@@ -485,9 +487,14 @@ class Editor {
   }
   setVideo(change: Partial<Settings['video']>) { this.set({ video: { ...this.settings.video, ...change } }); }
 
-  /** Saving takes along what is being tried. */
-  async save() {
+  /** Saving takes along what is being tried, and the options as they are on screen now. */
+  private take(items: Item[]) {
     this.apply();
+    const stale = items.filter((i) => i.stale);
+    if (stale.length) this.change(() => { for (const i of stale) i.output = i.settings; });
+  }
+  async save() {
+    this.take(this.chosen ? [this.chosen] : []);
     const item = this.chosen;
     if (!item) return;
     if (!item.changed && (item.fresh || this.renames(item))) {
@@ -515,7 +522,7 @@ class Editor {
   }
   /** Puts the picture on the clipboard. Says in `message` what went wrong. */
   async copy(): Promise<boolean> {
-    this.apply();
+    this.take(this.chosen ? [this.chosen] : []);
     const item = this.chosen;
     if (!item || item.video) return false;
     // Safari only allows this while a click is handled, so it gets a promise of the picture.
@@ -523,7 +530,7 @@ class Editor {
   }
   /** Hands the result to another app, on devices that can. */
   async share() {
-    this.apply();
+    this.take(this.chosen ? [this.chosen] : []);
     const item = this.chosen;
     if (!item) return;
     try {
@@ -533,7 +540,7 @@ class Editor {
   }
   /** Images that were not changed go into the zip as they are. */
   async saveAll() {
-    this.apply();
+    this.take(this.items);
     if (this.items.reduce((n, i) => n + (i.current?.data.blob.size ?? i.size), 0) > 1.5e9) { this.message = 'These files are too large for one zip. Save them one at a time.'; return; }
     const made = (await Promise.all(this.items.map(async (i) => {
       if (!i.changed) return { name: this.nameFor(i, null), blob: i.original };

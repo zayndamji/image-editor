@@ -2,7 +2,7 @@
   import { cannotMake } from '../engine/can-make';
   import { keptParts, keptSeconds } from '../lib/parts';
   import { outputTime, resultSeconds } from '../lib/playlist';
-  import { repaints } from '../lib/doc';
+  import { repaints, sameAsked } from '../lib/doc';
   import { fileSize } from '../lib/files';
   import { aimBelow, formatShare, readTime, timeText, soundRateFor, videoBitrate, videoSetups, type Clip } from '../lib/video';
   import { layout } from '../lib/layout';
@@ -17,7 +17,7 @@
   /** GIF and WebP are a row of pictures without sound. */
   const moving = $derived(s.format === 'gif' || s.format === 'webp');
   const setup = $derived(videoSetups.find((p) => p.quality === s.quality && s.mode === 'quality' && !moving));
-  const done = $derived(!!item.output && !!item.current && JSON.stringify(item.output) === JSON.stringify(editor.settings));
+  const done = $derived(!!item.output && !!item.current && sameAsked(item.output, editor.settings, true));
   /** Nothing that would need the picture to be made again. */
   const plain = $derived.by(() => { const { doc } = item, c = doc.clip; return !repaints(doc) && !doc.music.length && c.speed === 100 && c.direction === 'forwards' && c.times === 1 && !c.holds.length && !c.fadeIn && !c.fadeOut && keptParts(c, info.duration).length === 1 && (c.fast || (c.start === 0 && c.end === null)); });
   const verb = $derived(s.format === 'gif' ? 'Make a GIF' : s.format === 'webp' ? 'Make a WebP' : s.mode === 'copy' ? 'Convert' : 'Compress'), out = $derived(layout(item.doc, item.w, item.h).out);
@@ -146,7 +146,8 @@
   <p class="soft">Location and camera details are removed.</p>
   <div class="apply">
   {#if item.working}<button class="wide" onclick={() => editor.stop(item)}>Stop</button>
-  {:else}<button class={{ wide: !item.output, main: !done }} onclick={() => editor.compress(false)} disabled={done}>{done ? 'Done' : verb}</button>{/if}
+  {:else if done}<p class="soft made" role="status">{moving ? `${s.format === 'gif' ? 'GIF' : 'WebP'} made` : s.mode === 'copy' ? 'Converted' : 'Compressed'}</p>
+  {:else}<button class={['main', { wide: !item.output }]} onclick={() => editor.compress(false)}>{verb}</button>{/if}
   {#if item.output && !item.working}<button onclick={() => editor.change(() => { item.output = null; })}>Undo compression</button>{/if}
   {#if editor.items.length > 1 && !item.working}<button class="wide" onclick={() => editor.compress(true)}>{verb} all ({editor.items.length} {editor.words})</button>{/if}
   </div>
@@ -202,5 +203,5 @@
   .targets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .targets button { padding-inline: 4px; }
   @media (pointer: coarse) { .keys { display: none; } }
   summary { cursor: pointer; } .more { display: grid; gap: 14px; padding-top: 12px; }
-  p { margin: 0; }
+  p { margin: 0; } .made { align-self: center; }
 </style>
