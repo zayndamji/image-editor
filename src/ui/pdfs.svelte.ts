@@ -32,6 +32,8 @@ export class Choices {
   by = $state<'every' | 'ranges'>('every');
   each = $state(1);
   ranges = $state('');
+  /** Set by Remove, so that the preview goes too, until a setting is changed again. */
+  hidden = $state<Partial<Record<PdfTool, boolean>>>({});
 }
 
 export class PdfFile {

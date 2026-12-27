@@ -7,6 +7,9 @@
   let { file }: { file: PdfFile | null } = $props();
   const choices = $derived(file?.choices ?? pdfs.next), numbers = $derived(choices.numbers), watermark = $derived(choices.watermark);
   let checked = $state.raw<{ state: unknown; bytes: number } | null>(null);
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const waiting = $derived(!!file && !choices.hidden[pdfs.tool] && (pdfs.tool === 'numbers' ? !same(file.state.numbers, numbers) : !!watermark.text.trim() && !same(file.state.watermark, watermark)));
+  function remove(part: 'numbers' | 'watermark') { choices.hidden[part] = true; file!.change({ [part]: null }); }
   const levelNames: Record<Level, string> = { light: 'Light', medium: 'Medium', strong: 'Strong' };
   async function check() {
     if (!file) return;
@@ -14,6 +17,7 @@
   }
 </script>
 
+<svelte:window oninput={(e) => { if ((e.target as Element).closest('#options')) choices.hidden[pdfs.tool] = false; }} />
 {#if pdfs.tool === 'numbers'}
   <label class="field">Position<select bind:value={numbers.position}>
     <option value="bottom-center">Bottom middle</option><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option>
@@ -25,7 +29,8 @@
     <label class="field">From the edge<input type="number" min="0" max="200" bind:value={numbers.margin}></label>
   </div>
   <button class="main" onclick={() => file!.change({ numbers: $state.snapshot(numbers) })} disabled={!file}>{file?.state.numbers ? 'Update page numbers' : 'Add page numbers'}</button>
-  {#if file?.state.numbers}<button onclick={() => file.change({ numbers: null })}>Remove page numbers</button>{/if}
+  {#if file?.state.numbers}<button onclick={() => remove('numbers')}>Remove page numbers</button>{/if}
+  {#if waiting}<p role="status">Shown on the page, not added yet.</p>{/if}
 {:else if pdfs.tool === 'watermark'}
   <label class="field">Watermark text<input type="text" bind:value={watermark.text} placeholder="DRAFT"></label>
   <label class="field">Text size<input type="number" min="6" max="400" bind:value={watermark.size}></label>
@@ -33,9 +38,10 @@
   <label class="field">Direction<select bind:value={() => watermark.angle, (v: number) => (watermark.angle = +v)}><option value={45}>Rising</option><option value={0}>Level</option><option value={-45}>Falling</option></select></label>
   <label class="color">Color <input type="color" bind:value={watermark.color}></label>
   <button class="main" onclick={() => file!.change({ watermark: $state.snapshot(watermark) })} disabled={!file || !watermark.text.trim()}>{file?.state.watermark ? 'Update watermark' : 'Add watermark'}</button>
-  {#if file?.state.watermark}<button onclick={() => file.change({ watermark: null })}>Remove watermark</button>{/if}
+  {#if file?.state.watermark}<button onclick={() => remove('watermark')}>Remove watermark</button>{/if}
   {#if file && !watermark.text.trim()}<p class="soft">Type the watermark first.</p>{/if}
   <p class="soft">Goes on every page.</p>
+  {#if waiting}<p role="status">Shown on the page, not added yet.</p>{/if}
 {:else}
   <fieldset>
     <legend>Make pictures inside smaller</legend>

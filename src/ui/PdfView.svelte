@@ -86,7 +86,10 @@
 
   /** Each mark with where it is on screen. */
   const placed = $derived(marks.map((m) => { const [x, y] = m.kind === 'draw' ? [0, 0] : shown(m.x, m.y); return { m, x, y }; }));
-  const numbers = $derived(file.state.numbers), mark = $derived(file.state.watermark);
+  // What is being set shows already, before it is added.
+  const preview = (part: 'numbers' | 'watermark') => pdfs.tool === part && !file.choices.hidden[part];
+  const numbers = $derived(preview('numbers') ? file.choices.numbers : file.state.numbers);
+  const mark = $derived(preview('watermark') && file.choices.watermark.text.trim() ? file.choices.watermark : file.state.watermark);
   const number = $derived.by(() => {
     if (!numbers) return null;
     const text = numberText(numbers.format, numbers.start + at, numbers.start + file.state.pages.length - 1);
