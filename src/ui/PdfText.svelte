@@ -4,11 +4,12 @@
   import { texts } from './texts.svelte';
   import { baseName } from '../lib/pdf-pages';
 
-  let { file }: { file: PdfFile } = $props();
+  let { file }: { file: PdfFile | null } = $props();
   let found = $state.raw<{ state: unknown; text: string; what: string } | null>(null), copied = $state(false);
   // Text taken before an edit may show what has since been removed, so it goes.
-  const shown = $derived(found?.state === file.state ? found : null);
+  const shown = $derived(found && found.state === file?.state ? found : null);
   async function take(all: boolean) {
+    if (!file) return;
     const state = file.state, at = Math.min(file.page, state.pages.length - 1);
     copied = false;
     try {
@@ -20,14 +21,14 @@
     try { await navigator.clipboard.writeText(shown!.text); copied = true; } catch { tabs.message = 'This browser would not let the text be copied. Select it and copy it.'; }
   }
   async function send() {
-    tabs.message = await texts.open(new File([shown!.text], `${baseName(file.name)}.txt`), true);
+    tabs.message = await texts.open(new File([shown!.text], `${baseName(file!.name)}.txt`), true);
     if (!tabs.message) tabs.now = 'text';
   }
 </script>
 
 <div class="pair">
-  <button onclick={() => take(false)}>This page</button>
-  <button onclick={() => take(true)}>All pages</button>
+  <button onclick={() => take(false)} disabled={!file}>This page</button>
+  <button onclick={() => take(true)} disabled={!file}>All pages</button>
 </div>
 {#if shown}
   {#if shown.text}

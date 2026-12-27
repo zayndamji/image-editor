@@ -3,9 +3,9 @@ import { readRare } from '../engine/pool';
 import { pictureFile } from '../engine/picture-file';
 import { detectFormat, type Format } from '../lib/files';
 import { exifTurn, type PageSize } from '../lib/pdf-layout';
-import { isWinAnsi, offset, shownSize, toShown, toUser, type Mark } from '../lib/pdf-marks';
+import { isWinAnsi, offset, shownSize, toShown, toUser, type Mark, type Numbers, type Watermark } from '../lib/pdf-marks';
 import { baseName, movePages, pageName, pageScale, removePages, turnPages } from '../lib/pdf-pages';
-import { firstState, isUntouched, type FormField, type PageRef, type PdfState } from '../lib/pdf-state';
+import { firstState, isUntouched, type Clean, type FormField, type Level, type PageRef, type PdfState } from '../lib/pdf-state';
 import { download } from './store.svelte';
 import { tabs } from './tabs.svelte';
 
@@ -18,8 +18,25 @@ const assets = () => new URL('pdfjs/', document.baseURI).href;
 
 export interface Source { name: string; bytes: Uint8Array; password?: string; reader: Reader }
 
+/** What is typed or chosen in the tools and not yet part of the file. */
+export class Choices {
+  numbers = $state<Numbers>({ position: 'bottom-center', format: 'n', start: 1, size: 11, margin: 28 });
+  watermark = $state<Watermark>({ text: '', size: 72, opacity: 0.25, angle: 45, color: '#c00000' });
+  level = $state<Level>('medium');
+  /** What to remove on saving, chosen with nothing open. */
+  clean = $state<Clean>({ metadata: false, attachments: false, scripts: false });
+  password = $state('');
+  again = $state('');
+  /** A name given with nothing open. */
+  name = $state('');
+  by = $state<'every' | 'ranges'>('every');
+  each = $state(1);
+  ranges = $state('');
+}
+
 export class PdfFile {
   readonly id = crypto.randomUUID();
+  choices = $state.raw(new Choices());
   name = $state('');
   sources = $state.raw<Source[]>([]);
   state = $state.raw<PdfState>({ pages: [] });
@@ -199,6 +216,8 @@ class Pdfs {
   locked = $state.raw<Waiting[]>([]);
   items = $state.raw<PdfFile[]>([]);
   chosen = $state.raw<PdfFile | null>(null);
+  /** The choices made with nothing open, for the first file. */
+  next = $state.raw(new Choices());
   tool = $state<PdfTool>('pages');
   images = $state.raw<PdfImage[]>([]);
   imagePage = $state<{ size: PageSize; margin: number }>({ size: 'a4', margin: 36 });
@@ -218,7 +237,16 @@ class Pdfs {
   /** Counts up when everything is closed, so that work still running gives up. */
   private session = 0;
 
+  /** The choices of the file on screen, or those for the first one. */
+  get choices() { return this.chosen?.choices ?? this.next; }
+  private take(file: PdfFile) {
+    const plan = file.choices = this.next;
+    this.next = new Choices();
+    if (plan.name.trim()) file.name = plan.name;
+    if (Object.values(plan.clean).some(Boolean)) file.change({ clean: $state.snapshot(plan.clean) });
+  }
   private add(file: PdfFile, show: boolean) {
+    if (!this.items.length) this.take(file);
     this.items = [...this.items, file];
     if (!this.chosen || show) this.chosen = file;
     if (this.tool === 'images') this.tool = 'pages';
@@ -336,6 +364,7 @@ class Pdfs {
   closeAll() {
     this.session++;
     this.locked = [];
+    this.next = new Choices();
     this.pen.picture = null;
     this.pen.text = '';
     for (const f of [...this.items]) this.remove(f);

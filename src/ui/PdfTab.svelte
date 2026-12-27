@@ -91,25 +91,24 @@
       {#if pdfs.busy}<button onclick={() => pdfs.stop()}>Stop</button>{/if}
       <button class="main" onclick={make} disabled={!pdfs.images.length || !!pdfs.busy}>{pdfs.busy || 'Make PDF'}</button>
       <p class="soft">{pdfs.images.length ? `${pdfs.images.length} ${pdfs.images.length === 1 ? 'page' : 'pages'}. Drag a picture or use its arrows to reorder.` : 'JPG pictures go in without being encoded again.'}</p>
-    {:else if !file}<p class="soft">Options appear here once a PDF is open.</p>
     {:else if pdfs.tool === 'export'}
       <PdfExport {file} />
     {:else if pdfs.tool === 'hide'}
       <PdfRedact {file} />
     {:else if pdfs.tool === 'password'}
-      {#key file.id}<PdfPassword {file} />{/key}
+      {#key file?.id}<PdfPassword {file} />{/key}
     {:else if pdfs.tool === 'forms'}
-      {#key file.id}<PdfForms {file} />{/key}
+      {#key file?.id}<PdfForms {file} />{/key}
     {:else if pdfs.tool === 'copy'}
-      {#key file.id}<PdfText {file} />{/key}
+      {#key file?.id}<PdfText {file} />{/key}
     {:else if pdfs.tool === 'compare'}
-      {#key file.id}<PdfCompare {file} {choose} />{/key}
+      {#key file?.id}<PdfCompare {file} {choose} />{/key}
     {:else if pdfs.tool === 'annotate'}
       <PdfAnnotate {file} />
     {:else if pdfs.tool !== 'pages'}
-      {#key `${file.id} ${pdfs.tool}`}<PdfStamps {file} />{/key}
+      {#key `${file?.id} ${pdfs.tool}`}<PdfStamps {file} />{/key}
     {:else}
-      {#key file.id}<PdfPages {file} />{/key}
+      {#key file?.id}<PdfPages {file} />{/key}
     {/if}
   {/snippet}
 </Shell>

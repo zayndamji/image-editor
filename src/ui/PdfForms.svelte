@@ -2,15 +2,16 @@
   import type { FormField } from '../lib/pdf-state';
   import { pdfs, type PdfFile } from './pdfs.svelte';
 
-  let { file }: { file: PdfFile } = $props();
+  let { file }: { file: PdfFile | null } = $props();
   let failed = $state('');
-  $effect(() => { if (!file.fields) pdfs.loadFields(file).catch((e) => (failed = e instanceof Error ? e.message : 'The form could not be read.')); });
-  const boxes = $derived((file.fields ?? []).flatMap((list, src) => list.map((field) => ({ ...field, key: `${src}/${field.name}` }))));
-  const value = (box: FormField & { key: string }) => file.state.values?.[box.key] ?? box.value;
-  const set = (key: string, answer: string | boolean) => file.change({ values: { ...file.state.values, [key]: answer } });
+  $effect(() => { if (file && !file.fields) pdfs.loadFields(file).catch((e) => (failed = e instanceof Error ? e.message : 'The form could not be read.')); });
+  const boxes = $derived((file?.fields ?? []).flatMap((list, src) => list.map((field) => ({ ...field, key: `${src}/${field.name}` }))));
+  const value = (box: FormField & { key: string }) => file?.state.values?.[box.key] ?? box.value;
+  const set = (key: string, answer: string | boolean) => file?.change({ values: { ...file.state.values, [key]: answer } });
 </script>
 
-{#if failed}<p role="alert">{failed}</p>
+{#if !file}<p class="soft">The boxes of the PDF's form show here, to type in. Nothing to set until a PDF is open.</p>
+{:else if failed}<p role="alert">{failed}</p>
 {:else if !file.fields}<p class="soft" role="status">Reading the form…</p>
 {:else if !boxes.length}<p class="soft">This PDF has no form boxes. To write on it anyway, use “Text, draw and sign”.</p>
 {:else}

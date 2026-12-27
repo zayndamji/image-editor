@@ -2,9 +2,9 @@
   import { pdfs, type PdfFile } from './pdfs.svelte';
   import { tabs } from './tabs.svelte';
 
-  let { file }: { file: PdfFile } = $props();
-  const page = $derived(file.state.pages[Math.min(file.page, file.state.pages.length - 1)]);
-  const marks = $derived((file.state.marks ?? []).filter((m) => m.page === page.id));
+  let { file }: { file: PdfFile | null } = $props();
+  const page = $derived(file?.state.pages[Math.min(file.page, file.state.pages.length - 1)]);
+  const marks = $derived((file?.state.marks ?? []).filter((m) => m.page === page?.id));
   const ready = $derived(pdfs.pen.mode === 'text' ? !!pdfs.pen.text.trim() : !!pdfs.pen.picture);
   const name = (m: (typeof marks)[number]) => (m.kind === 'text' ? m.text : m.kind === 'draw' ? 'Drawing' : 'Picture');
   async function choose(input: HTMLInputElement) {
@@ -33,13 +33,14 @@
 {#if pdfs.pen.mode === 'draw'}
   <p class="soft">Drag on the page to draw.</p>
 {:else}
-  <button onclick={() => pdfs.place(file)} disabled={!ready}>Put in the middle of the page</button>
+  <button onclick={() => pdfs.place(file!)} disabled={!file || !ready}>Put in the middle of the page</button>
+  {#if file && !ready}<p class="soft">{pdfs.pen.mode === 'text' ? 'Type the words first.' : 'Choose a picture first.'}</p>{/if}
   <p class="soft">Or click the page where it goes. Drag it to move it. With the keyboard, Tab to it and use the arrows.</p>
 {/if}
 {#if marks.length}
   <ul aria-label="On this page">
     {#each marks as m, i (m.id)}
-      <li><span>{name(m)}</span><button onclick={() => file.removeMark(m.id)} aria-label="Remove {name(m)}, item {i + 1}">Remove</button></li>
+      <li><span>{name(m)}</span><button onclick={() => file!.removeMark(m.id)} aria-label="Remove {name(m)}, item {i + 1}">Remove</button></li>
     {/each}
   </ul>
 {/if}
