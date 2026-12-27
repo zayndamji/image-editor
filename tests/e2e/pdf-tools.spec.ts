@@ -132,3 +132,23 @@ test('a placed text can be selected, edited on the page or in the panel, and let
   const saved = await savePdf(page);
   expect((await words(saved.bytes))[0]).toBe('alphathird');
 });
+
+test('pages can be seen to be selectable, all chosen by keyboard, and let go beside them', async ({ editor: page }) => {
+  await openPdfs(page, { name: 'abc.pdf', buffer: await textPdf('alpha', 'bravo', 'charlie') });
+  const options = page.locator('.options'), chosen = page.locator('[role=option][aria-selected=true]');
+  await expect(options).toContainText('Select pages to rotate, move, delete or save them.');
+  await expect(options.getByRole('button', { name: 'Rotate left' })).toHaveCount(0);
+  const mark = pages(page).first().locator('.pick');
+  await expect(mark).toHaveCSS('opacity', '0');
+  await pages(page).first().hover();
+  await expect(mark).toHaveCSS('opacity', '1');
+  // The mark adds to what is selected, without a modifier key.
+  await mark.click();
+  await pages(page).nth(2).locator('.pick').click();
+  await expect(chosen).toHaveCount(2);
+  await expect(options.getByRole('button', { name: 'Rotate left' })).toBeEnabled();
+  await page.getByRole('listbox', { name: 'Pages' }).locator('..').click({ position: { x: 5, y: 500 } });
+  await expect(chosen).toHaveCount(0);
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+a' : 'Control+a');
+  await expect(chosen).toHaveCount(3);
+});
