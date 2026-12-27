@@ -30,7 +30,7 @@
   const larger = $derived(!!sound && !sound.built && expected > sound.size * 1.02);
   const usedBy: Record<SoundOp['type'], SoundTool> = { keep: 'cut', remove: 'cut', silence: 'cut', paste: 'cut', insert: 'cut', repeat: 'reverse', volume: 'volume', level: 'volume', loudness: 'loudness', fade: 'fade', speed: 'speed', pitch: 'pitch', eq: 'eq', echo: 'echo', compress: 'compress', shorten: 'silence', denoise: 'noise', reverse: 'reverse' };
   const loudest = $derived.by(() => { let most = 0; for (const v of sound?.view?.blocks ?? []) most = Math.max(most, Math.abs(v)); return most; });
-  const changed = $derived(sounds.items.filter((i) => i.changed).length);
+  const changed = $derived(sounds.items.filter((i) => i.changed || i.draft).length);
   const targets = [['Streaming', -14, 'Music and video sites'], ['Podcasts', -16, 'Speech on phones and headphones'], ['Broadcast', -23, 'Radio and television in Europe']] as const;
   let target = $state(-16), cap = $state(-1);
   const level = (to = target, peak = cap) => { target = to; cap = peak; sound?.try({ type: 'loudness', target: to, peak }); };
@@ -58,12 +58,13 @@
   }
   const cut = (type: 'keep' | 'remove' | 'silence') => { if (sound && part) sound.apply({ type, ...part }); };
   const whole = $derived(!!part && !!sound && part.from <= 0 && part.to >= sound.seconds);
+  const close = (i: Sound) => { if (!i.unsaved || confirm(`Close ${i.name} without saving?`)) sounds.remove(i); };
 </script>
 
 <svelte:window onkeydown={keys} onpaste={paste} />
 <Shell waiting={sound || sounds.long.length || sounds.tool === 'record' ? undefined : 'Open a sound'} label="Sound" tools={soundTools} bind:tool={sounds.tool} used={(id) => !!sound?.state.ops.some((o) => usedBy[o.type] === id)}
   files={sounds.items.map((i) => ({ id: i.id, name: i.name, note: note(i) }))} chosen={sound?.id ?? null}
-  onselect={(id) => (sounds.chosen = find(id))} onclose={(id) => sounds.remove(find(id))}
+  onselect={(id) => (sounds.chosen = find(id))} onclose={(id) => close(find(id))}
   more="Add sounds" onmore={choose} bar={sound && !sounds.long.length ? bar : undefined}>
   {#snippet work()}
     {#if sounds.long.length}{#key sounds.long[0]}<SoundLong long={sounds.long[0]} />{/key}
@@ -93,9 +94,9 @@
       <label class="check"><input type="checkbox" checked={s.mono} onchange={(e) => sounds.setOutput({ mono: e.currentTarget.checked })}> Mono (enough for speech)</label>
       <label class="check"><input type="checkbox" checked={s.tags} onchange={(e) => sounds.setOutput({ tags: e.currentTarget.checked })}> Keep title, artist and cover</label>
       {#if sound.working && sound.state.output}<button onclick={() => sound.stop()}>Stop</button>
-      {:else}<button class="main" onclick={() => sound.convert(s)} disabled={done || !!sound.draft}>{done ? 'Done' : `Make ${setup.name}`}</button>{/if}
+      {:else}<button class="main" onclick={() => sound.convert(s)} disabled={done}>{done ? 'Done' : `Make ${setup.name}`}</button>{/if}
       {#if sound.state.output && !sound.working}<button onclick={() => sound.convert(null)}>Undo conversion</button>{/if}
-      {#if sounds.items.length > 1}<button onclick={() => sounds.convertAll()} disabled={!!sounds.batch || !!sound.draft}>Make all {sounds.items.length} {setup.name}</button>{/if}
+      {#if sounds.items.length > 1}<button onclick={() => sounds.convertAll()} disabled={!!sounds.batch}>Make all {sounds.items.length} {setup.name}</button>{/if}
     {:else if sounds.tool === 'join'}
       <SoundCombine mode="join" {choose} />
     {:else if sounds.tool === 'mix'}
@@ -181,8 +182,8 @@
   {:else}<p class="result"><b>{timeText(sound.seconds)}</b> {sound.edited ? 'edited ' : sound.built ? 'new ' : 'original '}<span class="soft">{formatName[sound.format]}{sound.built ? '' : `, ${fileSize(sound.size)}`}</span></p>{/if}
 {/if}{/snippet}
 {#snippet actions()}{#if sound}
-  {#if sounds.items.length > 1 && changed && !sounds.batch}<button class="all" onclick={() => sounds.saveAll()} disabled={!!sound.draft}>Save all {changed} as zip</button>{/if}
-  <button class="main" title={sound.draft ? 'Apply or discard your changes before saving.' : sound.changed ? '' : 'Nothing to save yet.'} onclick={() => sound.save()} disabled={!!sound.draft || !sound.changed || sound.working}>Save</button>
+  {#if sounds.items.length > 1 && changed && !sounds.batch}<button class="all" onclick={() => sounds.saveAll()}>Save all {changed} as zip</button>{/if}
+  <button class="main" title={sound.changed || draft ? '' : 'Nothing to save yet.'} onclick={() => sound.save()} disabled={!(sound.changed || draft) || sound.working}>Save</button>
 {/if}{/snippet}
 {#snippet notes()}{#if sound}
   {#if sound.error}<p role="alert">{sound.error}</p>{/if}

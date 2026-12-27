@@ -13,5 +13,5 @@
 <p class="soft">Drag across the sound to choose where it starts and ends. At most 30 seconds are used.</p>
 <label class="check"><input type="checkbox" bind:checked={fade}> Fade out at the end</label>
 <p role="status">{timeText(to - from)} will be saved.</p>
-<button class="main" onclick={() => sound.ringtone(from, to, fade)} disabled={sound.working || !!sound.draft}>Save ringtone</button>
+<button class="main" onclick={() => sound.ringtone(from, to, fade)} disabled={sound.working}>Save ringtone</button>
 <p class="soft">It is an M4A file named .m4r. iPhones take it through a computer. Android phones also play it.</p>

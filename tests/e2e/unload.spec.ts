@@ -98,6 +98,7 @@ test('a closed sound leaves nothing behind', async ({ editor: page }) => {
   await expect(page.locator('.document')).toContainText('0:04');
   await page.getByRole('button', { name: 'Play' }).click();
   await expect.poll(async () => (await kept(page)).contexts).toBe(1);
+  page.once('dialog', (d) => d.accept()); // never saved
   await page.getByRole('button', { name: /^Close phone/ }).click();
   await page.getByRole('tab', { name: /Video/ }).click();
   await page.getByRole('button', { name: 'Close phone.mov' }).click();
@@ -172,6 +173,7 @@ test('copied, joined and tagged sounds are gone once closed', async ({ editor: p
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
   await expect(page.getByRole('img', { name: 'Cover' })).toBeVisible();
+  page.once('dialog', (d) => d.accept()); // never saved
   await page.getByRole('button', { name: /^Close phone/ }).click();
   await page.getByRole('tab', { name: /Video/ }).click();
   await page.getByRole('button', { name: 'Close phone.mov' }).click();

@@ -30,10 +30,12 @@ export class Sound {
   readonly id: string;
   /** The format, data rate and the rest of this sound's own file. */
   settings = $state.raw<SoundSettings>(lastUsed);
+  /** As it was when it was last saved. */
+  private saved = $state.raw<State | null>(null);
   state = $state.raw<State>({ ops: [], output: null });
   private past = $state.raw<State[]>([]);
   private future = $state.raw<State[]>([]);
-  /** An edit being tried out. It is heard and drawn, but not saved until it is applied. */
+  /** An edit being tried out. It is heard and drawn, and becomes real when the tool or the sound is left, or on saving. */
   draft = $state.raw<SoundOp | null>(null);
   /** The sound as it is heard now. */
   view = $state.raw<{ buffer: AudioBuffer; blocks: Float32Array; measured: Measured | null } | null>(null);
@@ -65,6 +67,8 @@ export class Sound {
   /** Changed tags are written even when the box to keep them is off. */
   private settingsFor(s: SoundSettings): SoundSettings { return this.state.tags ? { ...s, tags: true } : s; }
   get changed() { return this.fresh || this.edited || !!this.state.output; }
+  /** Closing it now would lose something. */
+  get unsaved() { return !!this.draft || (this.changed && this.state !== this.saved); }
   get current() { return this.result?.state === this.state ? this.result : null; }
   get canUndo() { return !!this.draft || this.past.length > 0; }
   get canRedo() { return !this.draft && this.future.length > 0; }
@@ -72,13 +76,15 @@ export class Sound {
   /** Works out the sound again after a change. */
   draw(wait = 0): Promise<void> {
     const mine = ++this.wanted;
-    return (this.drawing = (async () => {
+    // A later call takes over. Without one, the sound has been put away, and there is nothing to wait for.
+    const later = () => (this.drawing === own ? undefined : this.drawing);
+    const own: Promise<void> = (async () => {
       if (wait) await new Promise((r) => setTimeout(r, wait));
-      if (mine !== this.wanted) return this.drawing;
+      if (mine !== this.wanted) return later();
       const ops = this.draft ? [...this.state.ops, this.draft] : this.state.ops;
       try {
         const view = await (await engine()).renderSound(this.id, this.info.rate, ops, sounds.tool === 'loudness' && sounds.chosen === this);
-        if (mine !== this.wanted) return this.drawing;
+        if (mine !== this.wanted) return later();
         const at = soundPlayer.playing && sounds.chosen === this;
         this.view = view;
         this.length = view.buffer.duration;
@@ -87,7 +93,8 @@ export class Sound {
         if (this.selection && this.selection.to > view.buffer.duration) this.selection = null;
         if (at) soundPlayer.play(this);
       } catch (e) { if (mine === this.wanted) this.error = (e as Error).message; }
-    })());
+    })();
+    return (this.drawing = own);
   }
   private set(state: State) {
     this.job?.abort();
@@ -102,6 +109,8 @@ export class Sound {
   /** Makes an edit real: the one given, or the one being tried out. */
   apply(op = this.draft) {
     if (!op) return;
+    // What is being tried comes first, since times given now are times in what is heard.
+    if (this.draft && op !== this.draft) this.apply();
     this.draft = null;
     this.change({ ...this.state, ops: [...this.state.ops, op] });
     if (op.type === 'keep' || op.type === 'remove') { this.selection = null; this.time = op.type === 'remove' ? op.from : 0; }
@@ -161,7 +170,9 @@ export class Sound {
   }
   /** Saves each span of the edited sound as its own file, together in one zip. */
   async split(spans: { from: number; to: number }[]) {
+    this.apply();
     this.job?.abort();
+    const { state } = this;
     const job = this.job = new AbortController(), s = this.state.output ?? this.plain, kind = s.format === 'opus' ? 'ogg' : s.format;
     const base = this.name.replace(/\.[^.]+$/, ''), digits = String(spans.length).length;
     this.working = true;
@@ -180,7 +191,7 @@ export class Sound {
         files.push({ name: `${base}-${String(n + 1).padStart(digits, '0')}.${kind}`, data: new Uint8Array(await blob.arrayBuffer()) });
       }
       const all = await zipped(files);
-      if (this.job === job && !job.signal.aborted) give(all, `${base}-parts.zip`);
+      if (this.job === job && !job.signal.aborted) { give(all, `${base}-parts.zip`); this.kept(state); }
     } catch (e) {
       if (this.job === job && !job.signal.aborted) this.error = (e as Error).message;
     } finally { if (this.job === job) { this.working = false; this.job = null; } }
@@ -218,10 +229,13 @@ export class Sound {
     if (this.state.output) this.change({ ...this.state, output: null });
   }
   async save() {
-    if (this.draft || !this.changed) return;
+    this.apply();
+    if (!this.changed) return;
     const r = await this.make();
-    if (r) give(r.blob, r.name);
+    if (r) { give(r.blob, r.name); this.kept(r.state); }
   }
+  /** Notes what has been saved, so that closing doesn't ask. */
+  kept(state: State) { this.saved = state; }
   /** Lets go of the edited sound while another is shown. It is worked out again when needed. */
   rest() { if (!this.working) { this.wanted++; this.view = null; } }
   close() {
@@ -302,17 +316,25 @@ class Sounds {
   private open_ = $state<SoundTool>('cut');
 
   get chosen() { return this.shown; }
-  set chosen(sound: Sound | null) { if (sound === this.shown) return; soundPlayer.pause(); this.leave(); this.shown?.rest(); this.shown = sound; if (sound && !sound.view) void sound.draw(); }
+  set chosen(sound: Sound | null) {
+    const left = this.shown;
+    if (sound === left) return;
+    soundPlayer.pause();
+    this.shown = sound;
+    // Applied once it is off screen, so that it isn't worked out for nothing.
+    left?.apply();
+    left?.rest();
+    if (sound && !sound.view) void sound.draw();
+  }
   get tool() { return this.open_; }
   set tool(tool: SoundTool) {
     if (tool === this.open_) return;
     // A recording that is still going is kept, so that nothing keeps listening out of sight.
     if (this.open_ === 'record') recorder.stop();
-    this.leave();
+    this.shown?.apply();
     this.open_ = tool;
     if (tool === 'loudness' && this.shown?.view && !this.shown.view.measured) void this.shown.draw();
   }
-  private leave() { if (this.shown?.draft) this.shown.try(null); }
 
   /** Output settings for the sound on screen, remembered for the next one. */
   setOutput(change: Partial<SoundSettings>) {
@@ -425,16 +447,16 @@ class Sounds {
   batch = $state.raw<{ at: number; of: number } | null>(null);
   private cancelled = false;
   /** Makes each sound in turn, so that only one is held whole at a time. */
-  private async each(list: Sound[]): Promise<{ name: string; blob: Blob }[] | null> {
+  private async each(list: Sound[]): Promise<(Result & { sound: Sound })[] | null> {
     this.cancelled = false;
-    const made: { name: string; blob: Blob }[] = [];
+    const made: (Result & { sound: Sound })[] = [];
     try {
       for (const [n, sound] of list.entries()) {
         this.batch = { at: n + 1, of: list.length };
         const r = await sound.make();
         if (sound !== this.shown) sound.rest();
         if (this.cancelled) return null;
-        if (r) made.push(r);
+        if (r) made.push({ ...r, sound });
       }
       return made;
     } finally { this.batch = null; }
@@ -446,10 +468,12 @@ class Sounds {
   }
   /** Every sound that has changes, in one zip file. */
   async saveAll() {
+    this.shown?.apply();
     const list = this.items.filter((s) => s.changed), made = await this.each(list);
     if (!made?.length) return;
     try {
       give(await zipped(await Promise.all(made.map(async (m) => ({ name: m.name, data: new Uint8Array(await m.blob.arrayBuffer()) })))), 'sounds.zip');
+      for (const m of made) m.sound.kept(m.state);
     } catch (e) { this.shown!.error = (e as Error).message; }
   }
   /** The same edit for every open sound, each undone on its own. */

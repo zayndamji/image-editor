@@ -25,7 +25,7 @@
 {/if}
 <p class="soft" role="status">{spans.length === 1 ? 'One part, so there is nothing to split.' : `${spans.length} files, ${timeText(Math.min(...spans.map((s) => s.to - s.from)))} to ${timeText(Math.max(...spans.map((s) => s.to - s.from)))} each.`}</p>
 <p class="soft">They are saved in the format chosen under Compress and convert, or else like the original.</p>
-<button class="main" onclick={() => sound.split(spans)} disabled={spans.length < 2 || spans.length > 500 || sound.working || !!sound.draft}>Save {spans.length} files as zip</button>
+<button class="main" onclick={() => sound.split(spans)} disabled={spans.length < 2 || spans.length > 500 || sound.working}>Save {spans.length} files as zip</button>
 {#if sound.working}<button onclick={() => sound.stop()}>Stop</button>{/if}
 
 <style>

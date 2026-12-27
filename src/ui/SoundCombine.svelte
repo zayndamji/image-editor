@@ -18,7 +18,7 @@
   }
 </script>
 
-<p class="soft">{mode === 'join' ? 'Plays the open sounds one after another, as a new sound.' : 'Plays the open sounds at the same time, as a new sound.'} Edits you have applied are included.</p>
+<p class="soft">{mode === 'join' ? 'Plays the open sounds one after another, as a new sound.' : 'Plays the open sounds at the same time, as a new sound.'} Your edits are included.</p>
 <ol>
   {#each list as s, i (s.id)}
     <li>

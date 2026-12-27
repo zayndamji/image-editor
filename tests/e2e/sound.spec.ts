@@ -91,7 +91,7 @@ test('changes speed, volume and fades only when applied', async ({ editor: page 
   await tool(page, 'Speed');
   await field(page, 'Speed value', '200');
   await expect(page.getByText('It is now 0:02.0 long.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await tool(page, 'Volume');
   await field(page, 'Change volume value', '-6');
@@ -398,4 +398,47 @@ test('starts at a data rate near the source, and says when the result will be la
   await expect(page.getByText('larger than the original')).toHaveCount(0);
   await page.getByLabel('Data rate').selectOption('128');
   await expect(page.getByText('larger than the original')).toBeVisible();
+});
+
+const saveKey = process.platform === 'darwin' ? 'Meta+s' : 'Control+s';
+
+test('applies the change being tried when the tool or the sound is left', async ({ editor: page }) => {
+  await openTwo(page);
+  await tool(page, 'Speed');
+  await field(page, 'Speed value', '200');
+  await tool(page, 'Volume');
+  await expect(page.locator('.document')).toContainText('0:02.0 edited');
+  await field(page, 'Change volume value', '-6');
+  await page.getByRole('button', { name: /^two\.wav/ }).click();
+  await page.getByRole('button', { name: /^one\.wav/ }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.locator('.document')).toContainText('0:02.0 edited');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.locator('.document')).toContainText('0:04.0 original');
+});
+
+test('saves what is being tried, with the key too', async ({ editor: page }) => {
+  await openSound(page);
+  await tool(page, 'Speed');
+  await field(page, 'Speed value', '200');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press(saveKey)]);
+  expect(download.suggestedFilename()).toBe('tone-edited.wav');
+  await expect(page.getByRole('button', { name: 'Discard' })).toHaveCount(0);
+  await field(page, 'Speed value', '50');
+  expect((await listen(page, (await save(page)).bytes, 1)).seconds).toBeCloseTo(4, 1);
+});
+
+test('asks before closing a sound with changes that are not saved', async ({ editor: page }) => {
+  await openTwo(page);
+  const asked: string[] = [];
+  page.on('dialog', (d) => { asked.push(d.message()); void d.dismiss(); });
+  await tool(page, 'Volume');
+  await field(page, 'Change volume value', '-6');
+  await page.getByRole('button', { name: 'Close one.wav' }).click();
+  expect(asked).toEqual(['Close one.wav without saving?']);
+  await expect(page.getByRole('tab', { name: 'Audio 2' })).toBeVisible();
+  await save(page);
+  await page.getByRole('button', { name: 'Close one.wav' }).click();
+  await page.getByRole('button', { name: 'Close two.wav' }).click();
+  expect(asked).toHaveLength(1);
 });
