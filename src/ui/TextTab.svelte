@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ComponentProps } from 'svelte';
   import { fileSize } from '../lib/files';
   import { addAffixes, changeCase, changeLines, countText, countWords, joinLines, numberLines, removeAccents, type CaseChange, type Eol, type LineChange } from '../lib/text';
   import { placeholder } from '../lib/encode';
@@ -10,27 +11,16 @@
   import TextEditor from './TextEditor.svelte';
   import TextView from './TextView.svelte';
   import TextMarkdown from './TextMarkdown.svelte';
+  import { textTools } from './catalog';
+  import Starts from './Starts.svelte';
   import Shell from './Shell.svelte';
   import TextCheck from './TextCheck.svelte';
   import TextEncode from './TextEncode.svelte';
   import TextFind from './TextFind.svelte';
   import { texts, type TextFile, type TextTool } from './texts.svelte';
 
+  const jobs: ComponentProps<typeof Starts>['jobs'] = [{ name: 'Compare two texts', tab: 'text', tool: 'compare' }, { name: 'Check and format JSON', tab: 'text', tool: 'format' }, { name: 'See a CSV as a table', tab: 'text', tool: 'format' }, { name: 'Preview Markdown', tab: 'text', tool: 'markdown' }, { name: 'Clean up lines', tab: 'text', tool: 'lines' }, { name: 'Encode or decode Base64', tab: 'text', tool: 'encode' }];
   let { choose }: { choose: () => void } = $props();
-  const tools: { id: TextTool; name: string; group: string; words: string[] }[] = [
-    { id: 'file', name: 'Name and format', group: 'File', words: ['rename', 'save as', 'line endings', 'extension'] },
-    { id: 'draft', name: 'Keep a draft', group: 'File', words: ['autosave', 'auto save', 'restore', 'recover', 'unsaved'] },
-    { id: 'details', name: 'Details', group: 'File', words: ['word count', 'character count', 'lines', 'reading time'] },
-    { id: 'find', name: 'Find and replace', group: 'Edit', words: ['search', 'substitute', 'regular expression', 'regex', 'pattern'] },
-    { id: 'case', name: 'Change case', group: 'Edit', words: ['uppercase', 'lowercase', 'capitalize', 'title case', 'sentence case'] },
-    { id: 'lines', name: 'Clean up lines', group: 'Edit', words: ['sort', 'remove duplicates', 'remove empty lines', 'trim spaces', 'reverse', 'number lines', 'join lines', 'merge lines', 'add prefix', 'add suffix', 'before and after each line', 'remove accents', 'diacritics'] },
-    { id: 'encode', name: 'Encode and hash', group: 'Edit', words: ['Base64', 'decode', 'URL encode', 'percent encoding', 'HTML entities', 'escape', 'unescape', 'SHA-256', 'SHA-1', 'SHA-512', 'checksum'] },
-    { id: 'filler', name: 'Placeholder text', group: 'Edit', words: ['lorem ipsum', 'dummy text', 'filler', 'sample text'] },
-    { id: 'format', name: 'Check and format', group: 'Check', words: ['JSON', 'XML', 'CSV', 'TSV', 'validate', 'format', 'pretty print', 'beautify', 'minify', 'table', 'spreadsheet', 'separator', 'delimiter'] },
-    { id: 'compare', name: 'Compare', group: 'Check', words: ['diff', 'difference', 'changes', 'two files', 'side by side'] },
-    { id: 'markdown', name: 'Markdown preview', group: 'Check', words: ['md', 'render', 'export HTML', 'save as HTML', 'Markdown to HTML', 'README'] },
-    { id: 'view', name: 'Lines and colors', group: 'View', words: ['line numbers', 'go to line', 'jump to line', 'syntax highlighting', 'colors'] },
-  ];
   let area = $state<HTMLTextAreaElement>(), size = $state(15), wrap = $state(true);
   let paragraphs = $state(3), before = $state(''), after = $state(''), between = $state(' ');
   const file = $derived(texts.chosen), text = $derived(file?.text ?? ''), chosen = $derived(!!file?.hasSelection);
@@ -48,7 +38,7 @@
   function close(f: TextFile) { if (!f.changed || !f.text || confirm(`Close ${f.name} without saving?`)) texts.remove(f); }
 </script>
 
-<Shell label="Text" {tools} bind:tool={texts.tool} files={texts.items.map((i) => ({ id: i.id, name: i.name || 'untitled.txt', note: `${fileSize(i.size)}${i.changed ? ', edited' : ''}` }))} chosen={file?.id ?? null}
+<Shell bare={!file && texts.tool !== 'draft'} label="Text" tools={textTools} bind:tool={texts.tool} files={texts.items.map((i) => ({ id: i.id, name: i.name || 'untitled.txt', note: `${fileSize(i.size)}${i.changed ? ', edited' : ''}` }))} chosen={file?.id ?? null}
   onselect={(id) => (texts.chosen = find(id))} onclose={(id) => close(find(id))} more="Add texts" onmore={choose} opening={0} footer={file ? footer : undefined}>
   {#snippet action()}{#if file}<button onclick={() => texts.create()}>New text</button>{/if}{/snippet}
   {#snippet work()}
@@ -77,6 +67,7 @@
         <p>Start a new one, drop files anywhere, or choose them.</p>
         <p class="start"><button class="main" onclick={() => texts.create()}>New text</button> <button onclick={choose}>Choose files</button></p>
         <p class="soft">Plain text such as TXT, Markdown, CSV, JSON or subtitles. Everything happens in this browser. Your files are never uploaded.</p>
+        <Starts {jobs} {choose} />
       </div>
     {/if}
   {/snippet}

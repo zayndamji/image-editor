@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ComponentProps } from 'svelte';
   import { fileSize, savedText } from '../lib/files';
   import Create from './Create.svelte';
   import Clips from './Clips.svelte';
@@ -8,12 +9,15 @@
   import Panel from './Panel.svelte';
   import RecordVideo from './RecordVideo.svelte';
   import Slideshow from './Slideshow.svelte';
+  import Starts from './Starts.svelte';
   import Shell from './Shell.svelte';
   import { editor, type Item } from './store.svelte';
   import TimeStrip from './TimeStrip.svelte';
   import { inUse, parts, resetTool, tools, toolsFor } from './tools';
   import Viewer from './Viewer.svelte';
 
+  const photoJobs: ComponentProps<typeof Starts>['jobs'] = [{ name: 'Make photos smaller', tab: 'photo', tool: 'compress' }, { name: 'Turn HEIC into JPG', tab: 'photo', tool: 'compress' }, { name: 'Crop or resize', tab: 'photo', tool: 'crop' }, { name: 'Clear a background color', tab: 'photo', tool: 'transparency' }, { name: 'Add text or a watermark', tab: 'photo', tool: 'text' }, { name: 'Turn photos into a video', tab: 'photo', tool: 'slideshow' }];
+  const videoJobs: ComponentProps<typeof Starts>['jobs'] = [{ name: 'Make a video smaller', tab: 'video', tool: 'compress' }, { name: 'Trim or cut out a part', tab: 'video', tool: 'parts' }, { name: 'Turn a video into a GIF', tab: 'video', tool: 'compress' }, { name: 'Add subtitles', tab: 'video', tool: 'subtitles' }, { name: 'Join clips', tab: 'video', tool: 'clips' }, { name: 'Take the shaking out', tab: 'video', tool: 'steady' }];
   let { choose }: { choose: () => void } = $props();
   let active = $state(0), ratio = $state<number | null>(null);
   const item = $derived(editor.selected), video = $derived(editor.kind === 'video');
@@ -22,7 +26,7 @@
     : i.current ? `${fileSize(i.current.data.blob.size)}, ${savedText(i.size, i.current.data.blob.size)}` : `${fileSize(i.size)}${i.changed ? ', edited' : ''}`);
 </script>
 
-<Shell label={video ? 'Video' : 'Image'} tools={toolsFor(editor.kind)} bind:tool={editor.tool} used={(id) => !!item && inUse(id, item.doc)}
+<Shell bare={!item && editor.tool !== 'create' && editor.tool !== 'record'} label={video ? 'Video' : 'Image'} tools={toolsFor(editor.kind)} bind:tool={editor.tool} used={(id) => !!item && inUse(id, item.doc)}
   files={editor.items.map((i) => ({ id: i.id, name: i.name, note: note(i), thumb: i.thumb }))} chosen={item?.id ?? null}
   onselect={(id) => (editor.selected = find(id))} onclose={(id) => editor.remove(find(id))}
   more={video ? 'Add videos' : 'Add images'} onmore={choose} opening={editor.opening} footer={item ? footer : undefined}>
@@ -38,6 +42,7 @@
         <p>Drop files anywhere, paste one, or choose them. You can open many at once.</p>
         <p><button class="main" onclick={choose}>Choose files</button>{#if video}{' '}<button onclick={() => (editor.tool = 'record')}>Record a video</button>{/if}</p>
         <p class="soft">{video ? 'MP4, MOV, WebM or MKV.' : 'JPG, PNG, WebP, AVIF, GIF, HEIC, TIFF, SVG, BMP or ICO.'} Everything happens in this browser. Your files are never uploaded.</p>
+        <Starts jobs={video ? videoJobs : photoJobs} {choose} />
       </div>
     {/if}
   {/snippet}

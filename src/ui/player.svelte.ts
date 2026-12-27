@@ -26,6 +26,7 @@ class Player {
   private item: Item | null = null;
   /** The compressed result, shown next to the original and kept in step with it. */
   private after: HTMLVideoElement | null = null;
+  private afterFrom = 0;
 
   private music = new MusicPlayer();
   private context: AudioContext | null = null;
@@ -66,8 +67,10 @@ class Player {
       this.context = null;
     };
   }
-  showAfter(el: HTMLVideoElement) {
+  /** `from` is where it begins in the result, for one that holds only a part. */
+  showAfter(el: HTMLVideoElement, from = 0) {
     this.after = el;
+    this.afterFrom = from;
     el.onloadeddata = () => this.follow(true);
     return () => { if (this.after === el) this.after = null; };
   }
@@ -109,7 +112,8 @@ class Player {
   private follow(exact = false) {
     const { after } = this;
     if (!after) return;
-    if (Math.abs(after.currentTime - this.out) > (exact || !this.playing ? 0.005 : 0.15)) after.currentTime = this.out;
+    const last = Number.isFinite(after.duration) ? after.duration - 0.02 : Infinity, at = Math.min(last, Math.max(0, this.out - this.afterFrom));
+    if (Math.abs(after.currentTime - at) > (exact || !this.playing ? 0.005 : 0.15)) after.currentTime = at;
     if (this.playing && after.paused) void after.play().catch(() => {});
   }
   seek(time: number) {

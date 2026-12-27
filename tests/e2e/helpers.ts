@@ -49,7 +49,11 @@ export async function compress(page: Page, format?: string) {
   await page.getByRole('button', { name: /^(Compress|Convert)( all)? ?(to \w+|\(\d+ images\)|to \w+ \(\d+ images\))?$/ }).click();
   await done(page);
 }
-export const tool = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name }).click();
+export async function tool(page: Page, name: string) {
+  const nav = page.getByRole('navigation'), all = nav.getByRole('button', { name: /All tools$/ }); // on phones, the list opens first
+  if (await all.isVisible()) await all.click();
+  await nav.locator('.tools').getByRole('button', { name }).click();
+}
 
 export async function save(page: Page, button = 'Save') {
   const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: button, exact: button === 'Save' }).click()]);

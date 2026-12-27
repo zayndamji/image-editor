@@ -28,6 +28,11 @@ export class Item {
   upscaling = $state(false);
   /** How far a video or the upscaler is, from 0 to 1. */
   progress = $state(0);
+  /** A few seconds compressed to try the settings: the file, where it starts in the result, and how large all of it would be. */
+  trial = $state.raw<{ url: string; doc: Doc; settings: string; from: number; seconds: number; size: number; whole: number } | null>(null);
+  setTrial(trial: Item['trial']) { if (this.trial) URL.revokeObjectURL(this.trial.url); this.trial = trial; }
+  /** The trial, while edits and settings are still those it was made with. */
+  get tried() { const t = this.trial; return t && t.doc === this.doc && t.settings === JSON.stringify(editor.settings) ? t : null; }
   /** Where a video is paused or playing, in seconds. */
   time = $state(0);
   /** Made here, for example by joining, so it can be saved without further edits. */
@@ -344,7 +349,7 @@ class Editor {
   /** Compresses with the settings on screen. Runs only when asked. */
   compress(all: boolean) {
     const { settings } = this, items = all ? this.items : this.chosen ? [this.chosen] : [];
-    this.change(() => { for (const i of items) i.output = settings; });
+    this.change(() => { for (const i of items) { i.output = settings; i.setTrial(null); } });
     for (const i of items) void i.make(i === this.chosen);
   }
   setVideo(change: Partial<Settings['video']>) { this.set({ video: { ...this.settings.video, ...change } }); }
@@ -397,6 +402,7 @@ function discard(item: Item) {
   item.stopUpscale();
   for (const url of [item.thumb, item.video?.url, item.result?.url]) if (url) URL.revokeObjectURL(url);
   item.result = item.made = null;
+  item.setTrial(null);
 }
 
 export function download(url: string, name: string) {

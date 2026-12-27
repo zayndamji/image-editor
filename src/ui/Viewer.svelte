@@ -22,7 +22,7 @@
   /** Keeps a video's cut-off edges out of the space around it. */
   const clip = $derived(`inset(${sizes.space.y * scale}px ${(size.w - sizes.space.x - sizes.inner.w) * scale}px ${(size.h - sizes.space.y - sizes.inner.h) * scale}px ${sizes.space.x * scale}px)`);
   const box = $derived({ w: size.w * scale, h: size.h * scale, x: (width - size.w * scale) / 2 + pan.x, y: (height - size.h * scale) / 2 + pan.y });
-  const comparing = $derived(editor.tool === 'compress');
+  const comparing = $derived(editor.tool === 'compress'), tried = $derived(item.output ? null : item.tried);
   const toImage = $derived(fullMatrix(doc, item.w, item.h));
 
   $effect(() => { void item.id; untrack(() => { zoom = null; pan = { x: 0, y: 0 }; }); });
@@ -214,7 +214,10 @@
   <div class={['image', { pixels: scale * devicePixelRatio >= 3 }]} style:left="{box.x}px" style:top="{box.y}px" style:width="{box.w}px" style:height="{box.h}px">
     {#if item.video}<div class="moving" style:background={doc.resize.fill ?? '#000'}><div class="moving" style:clip-path={paints(doc) ? 'none' : clip}><VideoPicture {item} m={toImage.map((v) => v * scale) as Matrix} onpaint={() => { if (!finish) sketch = null; }} /></div></div>
     {:else}<canvas bind:this={canvas} aria-label="Preview of {item.name}"></canvas>{/if}
-    {#if comparing && made && item.output}
+    {#if comparing && tried}
+      <div class="after" style:clip-path="inset(0 0 0 {split}%)"><!-- svelte-ignore a11y_media_has_caption --><video src={tried.url} aria-label="Trial result" muted playsinline preload="auto" {@attach unloads} {@attach (el) => player.showAfter(el as HTMLVideoElement, tried.from)}></video></div>
+      <div class="split" style:left="{split}%" onpointerdown={moveSplit}><i></i></div>
+    {:else if comparing && made && item.output}
       <div class="after" style:clip-path="inset(0 0 0 {split}%)">{#if item.video && made.to !== 'gif'}<!-- svelte-ignore a11y_media_has_caption --><video src={made.url} aria-label="Compressed result" muted playsinline preload="auto" {@attach unloads} {@attach (el) => player.showAfter(el as HTMLVideoElement)}></video>
         {:else}<img src={made.url} alt="Compressed result" draggable="false">{/if}</div>
       <div class="split" style:left="{split}%" onpointerdown={moveSplit}><i></i></div>
@@ -265,6 +268,10 @@
       {/each}
     {/if}
   </div>
+  {#if comparing && tried}
+    <p class="tag left">Before</p>
+    <p class="tag right">After, the part you tried</p>
+  {/if}
   {#if comparing && made && item.output}
     <p class="tag left">Before{#if item.size}, {formatName[item.format]} {fileSize(item.size)}{/if}</p>
     <p class="tag right">After, {formatName[made.to]} {fileSize(made.data.blob.size)}</p>
@@ -272,7 +279,7 @@
   {#if error}<p class="tag left" role="alert">{error}</p>{/if}
 </div>
 <div class="bar">
-  {#if comparing && made && item.output}
+  {#if comparing && (tried || (made && item.output))}
     <label>Compare <input type="range" min="0" max="100" bind:value={split} aria-label="Before and after position"></label>
   {:else}<span></span>{/if}
   <span class="zoom">
@@ -297,6 +304,7 @@
   .split { position: absolute; top: 0; bottom: 0; width: 32px; margin-left: -16px; cursor: ew-resize; }
   .split::before { content: ''; position: absolute; inset: 0 15px; background: #fff; box-shadow: 0 0 0 1px #0006; }
   .split i { position: absolute; top: 50%; left: 7px; width: 18px; height: 36px; margin-top: -18px; background: #fff; box-shadow: 0 0 0 1px #0006; }
+  .split i::before, .split i::after { content: ''; position: absolute; top: 14px; border: solid transparent; border-width: 4px 5px; } .split i::before { left: -2px; border-right-color: #444; } .split i::after { right: -2px; border-left-color: #444; }
   .tag { position: absolute; bottom: 0; margin: 0; padding: 4px 10px; background: var(--panel); font-size: 12px; pointer-events: none; }
   .left { left: 0; } .right { right: 0; }
   polygon { fill: transparent; stroke: #fff; stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-dasharray: 4 3; cursor: move; filter: drop-shadow(0 0 1px #000); }
@@ -312,5 +320,6 @@
   .bar label { display: flex; align-items: center; gap: 8px; min-width: 0; } .bar input { accent-color: var(--accent); min-width: 0; }
   .zoom { display: flex; align-items: center; gap: 2px; } .zoom button { border-color: transparent; background: none; padding: 4px 8px; white-space: nowrap; }
   output { min-width: 3.2em; text-align: center; font-variant-numeric: tabular-nums; }
+  @media (max-width: 800px) and (pointer: coarse) { .zoom { display: none; } .bar:not(:has(label)) { display: none; } } /* two fingers do this */
   @media (max-width: 800px) { output, .bar label { font-size: 12px; } .bar input { width: 90px; } }
 </style>

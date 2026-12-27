@@ -162,14 +162,16 @@
   {/if}
   {#if item.frames > 1 && to !== 'gif'}<p>Only GIF keeps the animation. This saves one frame.</p>{/if}
   {#if to === 'jpeg' && item.format !== 'jpeg'}<p class="soft">JPG has no transparency, so clear areas turn white.</p>{/if}
+  <p class="soft">Location and camera details are removed.</p>
+  <div class="apply">
   {#if editor.items.length > 1}
-    <button class="main" onclick={() => editor.compress(true)}>{verb.replace('Convert', 'Convert all')}{verb === 'Compress' ? ' all' : ''} ({editor.items.length} {editor.words})</button>
-    <button onclick={() => editor.compress(false)} disabled={item.working || done}>{done ? 'This image is done' : 'Only this image'}</button>
+    <button class="main wide" onclick={() => editor.compress(true)}>{verb.replace('Convert', 'Convert all')}{verb === 'Compress' ? ' all' : ''} ({editor.items.length} {editor.words})</button>
+    <button class={{ wide: !item.output }} onclick={() => editor.compress(false)} disabled={item.working || done}>{done ? 'This image is done' : 'Only this image'}</button>
   {:else}
-    <button class="main" onclick={() => editor.compress(false)} disabled={item.working || done}>{item.working ? 'Working…' : done ? 'Done' : verb}</button>
+    <button class={{ wide: !item.output, main: !done }} onclick={() => editor.compress(false)} disabled={item.working || done}>{item.working ? 'Working…' : done ? 'Done' : verb}</button>
   {/if}
   {#if item.output}<button onclick={() => editor.change(() => { item.output = null; })}>Undo compression</button>{/if}
-  <p class="soft">Location and camera details are removed.</p>
+  </div>
 
 {:else if editor.tool === 'split'}
   <Split {item} />

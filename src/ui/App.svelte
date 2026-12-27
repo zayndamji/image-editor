@@ -4,6 +4,7 @@
   import { detectFormat, imageFromText } from '../lib/files';
   import AudioTab from './AudioTab.svelte';
   import { draft } from './draft.svelte';
+  import { goTo as go } from './go-to';
   import { openFiles } from './open';
   import { pdfs } from './pdfs.svelte';
   import PdfTab from './PdfTab.svelte';
@@ -29,7 +30,6 @@
   const choose = () => picker.click();
   draft.start();
 
-  function go(tab: Tab) { if (tab !== 'audio') recorder.stop(); soundPlayer.pause(); player.pause(); tabs.now = tab; }
   function tabKeys(e: KeyboardEvent) {
     const at = names.indexOf(tabs.now), next = ({ ArrowRight: at + 1, ArrowLeft: at - 1 + names.length, Home: 0, End: names.length - 1 } as Record<string, number>)[e.key];
     if (next === undefined) return;

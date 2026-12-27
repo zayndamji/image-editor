@@ -1,7 +1,10 @@
 <script lang="ts">
+  import type { ComponentProps } from 'svelte';
   import { fileSize, formatName, savedText } from '../lib/files';
   import { mostSamples, soundRates, soundSetups, type SoundOp } from '../lib/sound';
   import { readTime, rateText, timeText } from '../lib/video';
+  import { soundTools } from './catalog';
+  import Starts from './Starts.svelte';
   import Shell from './Shell.svelte';
   import Slider from './Slider.svelte';
   import SoundCombine from './SoundCombine.svelte';
@@ -14,28 +17,8 @@
   import { sounds, type Sound, type SoundTool } from './sounds.svelte';
   import Wave from './Wave.svelte';
 
+  const jobs: ComponentProps<typeof Starts>['jobs'] = [{ name: 'Turn a sound into MP3', tab: 'audio', tool: 'convert' }, { name: 'Trim or cut', tab: 'audio', tool: 'cut' }, { name: 'Join sounds', tab: 'audio', tool: 'join' }, { name: 'Make it louder or even', tab: 'audio', tool: 'loudness' }, { name: 'Remove background noise', tab: 'audio', tool: 'noise' }, { name: 'Make a ringtone', tab: 'audio', tool: 'ringtone' }];
   let { choose }: { choose: () => void } = $props();
-  const tools: { id: SoundTool; name: string; group: string; words: string[] }[] = [
-    { id: 'convert', name: 'Compress and convert', group: 'File', words: ['MP3', 'WAV to MP3', 'M4A to MP3', 'FLAC to MP3', 'Opus', 'Ogg', 'reduce file size', 'bitrate', 'mono', 'quality'] },
-    { id: 'details', name: 'Details and tags', group: 'File', words: ['length', 'sample rate', 'channels', 'title', 'artist', 'album', 'cover art', 'ID3', 'metadata', 'info'] },
-    { id: 'ringtone', name: 'Ringtone', group: 'File', words: ['m4r', 'iPhone', 'phone ringtone', '30 seconds'] },
-    { id: 'record', name: 'Record', group: 'File', words: ['microphone', 'voice recorder', 'voice memo', 'dictaphone', 'mic'] },
-    { id: 'cut', name: 'Trim, cut and paste', group: 'Edit', words: ['shorten', 'remove a part', 'silence', 'mute a part', 'crop', 'copy', 'move a part', 'insert silence', 'add a pause'] },
-    { id: 'volume', name: 'Volume', group: 'Edit', words: ['louder', 'quieter', 'normalize', 'boost', 'gain', 'loudness'] },
-    { id: 'loudness', name: 'Loudness', group: 'Edit', words: ['LUFS', 'normalize', 'level', 'target level', 'podcast', 'streaming', 'Spotify', 'YouTube', 'broadcast', 'true peak', 'same volume', 'limiter'] },
-    { id: 'fade', name: 'Fade in and out', group: 'Edit', words: ['fade in', 'fade out'] },
-    { id: 'speed', name: 'Speed', group: 'Edit', words: ['slow down', 'speed up', 'faster', 'slower', 'tempo'] },
-    { id: 'pitch', name: 'Pitch', group: 'Edit', words: ['higher', 'lower', 'semitones', 'key', 'transpose', 'chipmunk', 'deeper voice'] },
-    { id: 'eq', name: 'Equalizer', group: 'Edit', words: ['EQ', 'bass', 'treble', 'mids', 'tone', 'bass boost', 'muffled', 'bright'] },
-    { id: 'compress', name: 'Compressor', group: 'Edit', words: ['dynamic range', 'even out volume', 'punch', 'podcast voice'] },
-    { id: 'echo', name: 'Echo', group: 'Edit', words: ['reverb', 'delay', 'hall', 'room'] },
-    { id: 'join', name: 'Join', group: 'Combine', words: ['merge', 'concatenate', 'put together', 'combine', 'append', 'crossfade'] },
-    { id: 'mix', name: 'Mix', group: 'Combine', words: ['overlay', 'music under voice', 'background music', 'layer', 'voiceover', 'two sounds at once'] },
-    { id: 'split', name: 'Split into files', group: 'Combine', words: ['cut into pieces', 'chapters', 'equal parts', 'divide', 'tracks', 'at silences'] },
-    { id: 'silence', name: 'Remove silence', group: 'Clean up', words: ['pauses', 'dead air', 'gaps', 'trim silence', 'jump cut'] },
-    { id: 'noise', name: 'Reduce noise', group: 'Clean up', words: ['hiss', 'hum', 'fan', 'background noise', 'denoise', 'clean'] },
-    { id: 'reverse', name: 'Reverse and repeat', group: 'Edit', words: ['backwards', 'loop', 'repeat'] },
-  ];
   const sound = $derived(sounds.chosen), s = $derived(sounds.settings), setup = $derived(soundSetups.find((p) => p.format === s.format)!);
   const made = $derived(sound?.current ?? null), part = $derived(sound?.selection ?? null);
   const draft = $derived(sound?.draft ?? null);
@@ -75,7 +58,7 @@
 </script>
 
 <svelte:window onkeydown={keys} onpaste={paste} />
-<Shell label="Sound" {tools} bind:tool={sounds.tool} used={(id) => !!sound?.state.ops.some((o) => usedBy[o.type] === id)}
+<Shell bare={!sound && sounds.tool !== 'record'} label="Sound" tools={soundTools} bind:tool={sounds.tool} used={(id) => !!sound?.state.ops.some((o) => usedBy[o.type] === id)}
   files={sounds.items.map((i) => ({ id: i.id, name: i.name, note: note(i) }))} chosen={sound?.id ?? null}
   onselect={(id) => (sounds.chosen = find(id))} onclose={(id) => sounds.remove(find(id))}
   more="Add sounds" onmore={choose} opening={sounds.opening} footer={sound ? footer : undefined}>
@@ -88,6 +71,7 @@
         <p class="start"><button class="main" onclick={choose}>Choose files</button>
           <button onclick={() => (sounds.tool = 'record')}>Record from the microphone</button></p>
         <p class="soft">MP3, M4A, WAV, FLAC, Ogg, Opus or AAC. Everything happens in this browser. Your files are never uploaded.</p>
+        <Starts {jobs} {choose} />
       </div>
     {/if}
   {/snippet}

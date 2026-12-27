@@ -6,18 +6,30 @@
 
   /** What was made of a file, and the buttons to undo and save. Gone with its file, so it can't keep the result in memory. */
   let { item }: { item: Item } = $props();
+  /** Seconds left, once enough is done to tell. */
+  let began = 0, left = $state<number | null>(null);
+  $effect(() => {
+    if (!item.working || !item.video) { began = 0; left = null; return; }
+    const now = performance.now(), { progress } = item;
+    if (!began || progress < 0.01) began = now;
+    left = progress > 0.05 && now - began > 3000 ? Math.ceil(((now - began) / progress) * (1 - progress) / 1000) : null;
+  });
+  const lasts = (s: number) => (s < 60 ? `about ${s < 10 ? s : Math.round(s / 5) * 5} s` : `about ${Math.round(s / 60)} min`);
+  // The page's title says how far it is, for when another window is in front.
+  $effect(() => { const busy = item.working && item.video; document.title = busy ? `${Math.round(item.progress * 100)}%, Media editor` : 'Media editor'; return () => { document.title = 'Media editor'; }; });
+  const all = $derived(editor.items.length > 1 && editor.items.every((i) => i.current) ? { before: editor.items.reduce((n, i) => n + i.size, 0), after: editor.items.reduce((n, i) => n + i.current!.data.blob.size, 0) } : null);
   const made = $derived(item.current), r = $derived(made?.data), out = $derived(layout(item.doc, item.w, item.h).out);
 </script>
 
 {#if item.error}<p role="alert">{item.error}</p>
 {:else if item.upscaling}<p class="soft">Upscaling… {Math.round(item.progress * 100)}%</p>
   <div class="row stop"><progress value={item.progress} aria-label="Progress"></progress><button onclick={() => editor.stopUpscale(item)}>Stop</button></div>
-{:else if item.working && item.video}<p class="soft">Working… {Math.round(item.progress * 100)}%</p>
+{:else if item.working && item.video}<p class="soft">Working… {Math.round(item.progress * 100)}%{left === null ? '' : `, ${lasts(left)} left`}</p>
   <div class="row stop"><progress value={item.progress} aria-label="Progress"></progress>{#if editor.tool !== 'compress'}<button onclick={() => editor.stop(item)}>Stop</button>{/if}</div>
 {:else if item.working}<p class="soft">Working…</p>
 {:else if made && r}
-  <p class="result"><b>{fileSize(r.blob.size)}</b> {`${savedText(item.size, r.blob.size)} `}<br>
-    <span class="soft">{formatName[made.to]}, {r.width} × {r.height} px{#if item.video}{#if r.value}, {rateText(r.value)}{/if}{:else if made.output?.mode === 'size' && !r.kept}, {['png', 'gif'].includes(made.to) ? `${r.value} colors` : `quality ${r.value}`}{/if}</span></p>
+  <p class="result" role="status"><b>{fileSize(r.blob.size)}</b> {item.size ? `${savedText(item.size, r.blob.size)} ` : ''}<br>
+    <span class="soft">{#if item.size}{`was ${fileSize(item.size)} ${formatName[item.format]}, now `}{/if}{formatName[made.to]}, {r.width} × {r.height} px{#if item.video}{#if r.value}, {rateText(r.value)}{/if}{:else if made.output?.mode === 'size' && !r.kept}, {['png', 'gif'].includes(made.to) ? `${r.value} colors` : `quality ${r.value}`}{/if}</span></p>
   {#if r.soundLost}<p role="alert">This browser can't read the sound, so the result is silent.</p>{/if}
   {#if r.kept && item.video}<p class="soft">Compressing would have made it larger, so the original picture was kept.</p>
   {:else if r.kept}<p class="soft">The original was already smaller, so its pixels were kept.{#if !r.clean} Any location or camera details in it are still inside.{/if}</p>{/if}
@@ -40,4 +52,5 @@
   <button class="all" onclick={() => editor.saveAll()} disabled={!!editor.draft || !editor.items.some((i) => i.changed || i.fresh)}>Save all {editor.items.length} as a zip</button>
 {/if}
 {#if editor.draft}<p class="soft">Apply or discard your changes before saving.</p>
-{:else if !item.changed && !item.fresh}<p class="soft">Nothing to save yet.</p>{/if}
+{:else if !item.changed && !item.fresh}<p class="soft idle">Nothing to save yet.</p>{/if}
+{#if all}<p class="soft">All {editor.items.length} together: {fileSize(all.before)} became {fileSize(all.after)}.</p>{/if}

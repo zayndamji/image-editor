@@ -49,7 +49,14 @@
     player.pause();
     to(next);
   }
+  /** I and O set the start and end of a trim where the video is, as in other editors. */
+  function letters(e: KeyboardEvent) {
+    if (!trimming || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).matches('input:not([type=range]):not([type=checkbox]), textarea, select')) return;
+    if (e.key === 'i' && item.time < range.end - 0.1) setClip({ start: item.time }); else if (e.key === 'o' && item.time > range.start + 0.1) setClip({ end: item.time });
+  }
 </script>
+
+<svelte:window onkeydown={letters} />
 
 <div class="time">
   <button class="play" onclick={() => player.toggle()} aria-label={player.playing ? 'Pause' : 'Play'} title="{player.playing ? 'Pause' : 'Play'} (space)">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ComponentProps } from 'svelte';
   import { fileSize } from '../lib/files';
   import { stepTarget } from '../lib/pdf-pages';
   import { margins, type PageSize } from '../lib/pdf-layout';
@@ -15,23 +16,13 @@
   import PdfUnlock from './PdfUnlock.svelte';
   import PdfView from './PdfView.svelte';
   import { pdfs, type PdfFile, type PdfTool } from './pdfs.svelte';
+  import { pdfTools } from './catalog';
+  import Starts from './Starts.svelte';
   import Shell from './Shell.svelte';
   import { tabs } from './tabs.svelte';
 
+  const jobs: ComponentProps<typeof Starts>['jobs'] = [{ name: 'Join or split PDFs', tab: 'pdf', tool: 'pages' }, { name: 'Make a PDF smaller', tab: 'pdf', tool: 'compress' }, { name: 'Sign, or add text', tab: 'pdf', tool: 'annotate' }, { name: 'Fill in a form', tab: 'pdf', tool: 'forms' }, { name: 'Turn pages into images', tab: 'pdf', tool: 'export' }, { name: 'Remove private parts', tab: 'pdf', tool: 'hide' }];
   let { choose }: { choose: () => void } = $props();
-  const tools: { id: PdfTool; name: string; group: string; words: string[] }[] = [
-    { id: 'images', name: 'Images to PDF', group: 'Make', words: ['JPG to PDF', 'PNG to PDF', 'photos to PDF', 'scan to PDF', 'A4', 'Letter'] },
-    { id: 'pages', name: 'Join, split and arrange', group: 'Pages', words: ['merge PDF', 'combine PDF', 'split PDF', 'reorder pages', 'rotate PDF', 'delete pages', 'extract pages', 'thumbnails'] },
-    { id: 'export', name: 'Pages to images', group: 'Pages', words: ['PDF to JPG', 'PDF to PNG', 'screenshot pages', 'convert to picture', 'resolution', 'DPI'] },
-    { id: 'compress', name: 'Compress', group: 'Change', words: ['reduce file size', 'make smaller', 'optimize', 'shrink'] },
-    { id: 'annotate', name: 'Text, draw and sign', group: 'Change', words: ['add text', 'annotate', 'signature', 'sign PDF', 'draw', 'stamp', 'fill and sign', 'add picture'] },
-    { id: 'numbers', name: 'Page numbers', group: 'Change', words: ['number pages', 'pagination', 'footer', 'header'] },
-    { id: 'watermark', name: 'Watermark', group: 'Change', words: ['stamp', 'draft', 'confidential'] },
-    { id: 'hide', name: 'Redact and remove hidden data', group: 'Change', words: ['redaction', 'black out', 'censor', 'remove metadata', 'remove attachments', 'remove scripts', 'sanitize', 'privacy', 'hide text'] },
-    { id: 'forms', name: 'Fill in a form', group: 'Read and fill', words: ['form', 'fields', 'fill PDF', 'checkbox', 'application'] },
-    { id: 'copy', name: 'Copy text out', group: 'Read and fill', words: ['extract text', 'PDF to text', 'PDF to TXT', 'copy words'] },
-    { id: 'password', name: 'Password', group: 'File', words: ['unlock PDF', 'remove password', 'protect PDF', 'encrypt', 'lock'] },
-  ];
   const file = $derived(pdfs.chosen);
   /** Tools that work on all the pages at once show them all. The others show one, large. */
   const grid = $derived(pdfs.tool === 'pages' || pdfs.tool === 'export' || pdfs.tool === 'compress' || pdfs.tool === 'password');
@@ -57,7 +48,7 @@
   }
 </script>
 
-<Shell label="PDF" {tools} bind:tool={pdfs.tool} files={pdfs.items.map((i) => ({ id: i.id, name: i.name, note: `${fileSize(i.size)}, ${i.state.pages.length} ${i.state.pages.length === 1 ? 'page' : 'pages'}` }))} chosen={file?.id ?? null}
+<Shell bare={!file && !pdfs.locked.length && pdfs.tool !== 'images'} label="PDF" tools={pdfTools} bind:tool={pdfs.tool} files={pdfs.items.map((i) => ({ id: i.id, name: i.name, note: `${fileSize(i.size)}, ${i.state.pages.length} ${i.state.pages.length === 1 ? 'page' : 'pages'}` }))} chosen={file?.id ?? null}
   onselect={(id) => (pdfs.chosen = pdfs.items.find((i) => i.id === id)!)} onclose={(id) => close(pdfs.items.find((i) => i.id === id)!)} more="Add files" onmore={choose} opening={0} footer={file && !pdfs.locked.length ? footer : undefined}>
   {#snippet work()}
     {#if pdfs.locked.length}
@@ -80,6 +71,7 @@
           <p class="start"><button class="main" onclick={choose}>Choose files</button> <button onclick={() => (pdfs.tool = 'images')}>Make one from pictures</button></p>
         {/if}
         <p class="soft">Everything happens in this browser. Your files are never uploaded.</p>
+        {#if pdfs.tool !== 'images'}<Starts {jobs} {choose} />{/if}
       </div>
     {/if}
   {/snippet}

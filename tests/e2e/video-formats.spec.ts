@@ -8,7 +8,7 @@ const press = async (page: Page, name: string) => { await page.getByRole('button
 test('turns a MOV into an MP4 without making the picture again', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
   await page.getByLabel('Format').selectOption('mp4');
-  await page.getByLabel('The same quality, only another kind of file').check();
+  await page.getByLabel('No loss, only a new file type').check();
   await press(page, 'Convert');
   const { name, bytes } = await save(page), { buffer } = await fixture('phone.mov');
   expect(name).toBe('phone.mp4');
@@ -24,7 +24,7 @@ test('says why it cannot copy when the picture was edited', async ({ editor: pag
   await page.getByRole('button', { name: 'Sepia', exact: true }).click();
   await apply(page);
   await tool(page, 'Compress and convert');
-  await page.getByLabel('The same quality, only another kind of file').check();
+  await page.getByLabel('No loss, only a new file type').check();
   await expect(page.getByText('so it has to be made again')).toBeVisible();
 });
 
