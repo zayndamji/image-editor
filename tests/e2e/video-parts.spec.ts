@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
-import { apply, expect, save, test, tool } from './helpers';
+import { expect, save, test, tool } from './helpers';
 import { hear, openVideo, red, watch } from './video-helpers';
 
 // phone.mov is 4 seconds long, 240 x 320, and red on the left. Blue covers the red from 1 to 2 seconds.
@@ -17,7 +17,6 @@ async function prepare(page: Page) {
   await page.getByLabel('Only part of the time').check();
   await fill(page, 'From', '1');
   await fill(page, 'Until', '2');
-  await apply(page);
   await tool(page, 'Cut and split');
 }
 const splitAt = async (page: Page, time: string) => { await fill(page, 'Split at', time); await page.getByRole('button', { name: 'Split', exact: true }).click(); };
@@ -29,7 +28,6 @@ test('cuts out the middle, in picture and sound', async ({ editor: page }) => {
   await splitAt(page, '2');
   await page.getByLabel('Keep part 2').uncheck();
   await expect(page.getByText('0:03.0 will be kept')).toBeVisible();
-  await apply(page);
   const { bytes } = await save(page);
   for (const t of [0.5, 0.9, 1.1, 1.5, 2.5]) { const seen = await watch(page, bytes, t, [0.2, 0.5]); expect(red(seen.at[0])).toBe(true); expect(Math.abs(seen.duration - 3)).toBeLessThan(0.1); }
   expect(Math.abs((await hear(page, bytes)).seconds - 3)).toBeLessThan(0.1);
@@ -56,7 +54,6 @@ test('saves the parts as separate files', async ({ editor: page }) => {
   await prepare(page);
   await splitAt(page, '1');
   await splitAt(page, '2.5');
-  await apply(page);
   const zip = await save(page, 'Save 3 parts as separate files'), files = unzipSync(new Uint8Array(zip.bytes));
   expect(zip.name).toBe('phone-parts.zip');
   expect(Object.keys(files)).toEqual(['phone-1.mp4', 'phone-2.mp4', 'phone-3.mp4']);
@@ -85,7 +82,6 @@ test('leaves out the silent parts it finds', async ({ editor: page }) => {
   await expect(page.getByLabel('Keep part 2')).not.toBeChecked();
   await expect(page.getByLabel('Part 2 starts at')).toHaveValue('0:01.6');
   await expect(page.getByLabel('Part 3 starts at')).toHaveValue('0:03.4');
-  await apply(page);
   const heard = await hear(page, (await save(page)).bytes);
   expect(Math.abs(heard.seconds - 4.2)).toBeLessThan(0.15);
 });

@@ -4,7 +4,7 @@
   import Slider from './Slider.svelte';
   import type { Sound } from './sounds.svelte';
 
-  /** Pitch, equalizer, echo or compressor. Each is heard and drawn as a draft until it is applied. */
+  /** Pitch, equalizer, echo or compressor. Each is heard and drawn at once, and stays when the tool is left. */
   let { sound, tool }: { sound: Sound; tool: 'pitch' | 'eq' | 'echo' | 'compress' | 'silence' | 'noise' } = $props();
   type Of<T> = Extract<SoundOp, { type: T }>;
   const draft = $derived(sound.draft);

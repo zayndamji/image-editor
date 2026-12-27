@@ -1,5 +1,5 @@
 import { unzipSync } from 'fflate';
-import { apply, compress, expect, look, open, picture, save, test, tool } from './helpers';
+import { compress, expect, look, open, picture, save, test, tool } from './helpers';
 
 test('resizes by megapixels, and keeps pixel art hard-edged', async ({ editor: page }) => {
   const bytes = await page.evaluate(async () => {
@@ -14,7 +14,6 @@ test('resizes by megapixels, and keeps pixel art hard-edged', async ({ editor: p
   await page.getByLabel('Megapixels').fill('0.02');
   await page.getByLabel('Megapixels').blur();
   await page.getByLabel(/hard pixel edges/).check();
-  await apply(page);
   const r = await look(page, (await save(page)).bytes, [0.49, 0.5], [0.51, 0.5]);
   expect([r.w, r.h]).toEqual([200, 100]);
   expect(r.at).toEqual([[255, 0, 0, 255], [0, 0, 255, 255]]);

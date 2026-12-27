@@ -87,19 +87,17 @@ for (const [button, format, type] of [['Opus', 'ogg', 'ogg'], ['MP3', 'mp3', 'mp
   });
 }
 
-test('changes speed, volume and fades only when applied', async ({ editor: page }) => {
+test('changes speed, volume and fades, each kept when the next tool is opened', async ({ editor: page }) => {
   await openSound(page);
   await tool(page, 'Speed');
   await field(page, 'Speed value', '200');
   await expect(page.getByText('It is now 0:02.0 long.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await tool(page, 'Volume');
   await field(page, 'Change volume value', '-6');
-  await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await tool(page, 'Fade in and out');
   await field(page, 'Fade in value', '0.5');
-  await page.getByRole('button', { name: 'Discard' }).click();
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
   const heard = await listen(page, (await save(page)).bytes, 0.2, 1.5);
   expect(heard.seconds).toBeCloseTo(2, 2);
   expect(Math.abs(heard.at[0].hz - 200)).toBeLessThan(15); // same pitch
@@ -171,7 +169,6 @@ test('measures loudness and brings a sound to a target level', async ({ editor: 
   await expect(page.getByTestId('measured')).toContainText(/-1\d\.\d LUFS/);
   await page.getByRole('button', { name: /^Broadcast/ }).click();
   await expect(page.getByTestId('measured')).toContainText('-23.0 LUFS');
-  await page.getByRole('button', { name: 'Apply', exact: true }).click();
   const { rate, channels } = samples((await save(page)).bytes);
   expect(Math.abs(loudness(channels, rate) - -23)).toBeLessThan(0.2);
 });
@@ -188,21 +185,17 @@ test('levels every open sound to the same loudness', async ({ editor: page }) =>
   }
 });
 
-test('shifts pitch, shapes tone, adds echo and compresses, each heard before it is applied', async ({ editor: page }) => {
+test('shifts pitch, shapes tone, adds echo and compresses, each kept when the next is opened', async ({ editor: page }) => {
   await openSound(page);
   await tool(page, 'Pitch');
   await field(page, 'Pitch value', '12');
-  await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await tool(page, 'Equalizer');
   await field(page, 'Bass (150 Hz) value', '6');
-  await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await tool(page, 'Compressor');
   await page.getByRole('button', { name: 'Medium', exact: true }).click();
-  await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await tool(page, 'Echo');
   await page.getByRole('button', { name: 'Hall', exact: true }).click();
   await expect(page.locator('.document')).not.toContainText('0:04.0 edited');
-  await page.getByRole('button', { name: 'Apply', exact: true }).click();
   const heard = await listen(page, (await save(page)).bytes, 1);
   expect(heard.seconds).toBeGreaterThan(5);
   expect(Math.abs(heard.at[0].hz - 400)).toBeLessThan(30);
@@ -215,11 +208,9 @@ test('removes pauses and reduces noise from the selected quiet part', async ({ e
   await field(page, 'Start', '0');
   await field(page, 'End', '0.8');
   await page.getByRole('button', { name: 'Learn from the selected part' }).click();
-  await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await tool(page, 'Remove silence');
   await page.getByRole('button', { name: 'Find and shorten pauses' }).click();
   await expect(page.locator('.document')).toContainText('0:02.');
-  await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await expect(page.locator('.document')).toContainText('edited');
   const { channels } = samples((await save(page)).bytes);
   expect(channels[0].length / rate).toBeLessThan(2.8);
@@ -408,7 +399,7 @@ test('uses what was set with nothing open on the first sound', async ({ editor: 
   await expect(page.getByLabel('Change volume value', { exact: true })).toHaveValue('-6');
   await chooseSounds(page, { name: 'tone.wav', buffer: wav(4) });
   await expect(page.getByLabel('Change volume value', { exact: true })).toHaveValue('-6');
-  await expect(page.getByRole('button', { name: 'Discard' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reset', exact: true })).toBeVisible();
   await tool(page, 'Compress and convert');
   await expect(page.getByRole('button', { name: 'MP3', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await tool(page, 'Details and tags');
@@ -446,7 +437,7 @@ test('saves what is being tried, with the key too', async ({ editor: page }) => 
   await field(page, 'Speed value', '200');
   const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press(saveKey)]);
   expect(download.suggestedFilename()).toBe('tone-edited.wav');
-  await expect(page.getByRole('button', { name: 'Discard' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Reset', exact: true })).toHaveCount(0);
   await field(page, 'Speed value', '50');
   expect((await listen(page, (await save(page)).bytes, 1)).seconds).toBeCloseTo(4, 1);
 });
@@ -490,7 +481,7 @@ test('says what removing silence does', async ({ editor: page }) => {
   await tool(page, 'Remove silence');
   await page.getByRole('button', { name: 'Find and shorten pauses' }).click();
   await expect(page.getByText('No pauses that long and quiet were found.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
   await tool(page, 'Volume');
   await expect(page.locator('.document')).toContainText('0:04.0 original');
   const rate = 16_000;
@@ -547,4 +538,20 @@ test('a change is heard while the slider is still moving', async ({ editor: page
   });
   expect(during).toBeGreaterThan(2);
   await expect(page.getByLabel('Change volume value', { exact: true })).toHaveValue('-19');
+});
+
+test('undoes and redoes a change while its tool is still open, and Reset takes it off', async ({ editor: page }) => {
+  await openSound(page);
+  await tool(page, 'Volume');
+  const volume = page.getByLabel('Change volume value', { exact: true });
+  await field(page, 'Change volume value', '-6');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(volume).toHaveValue('0');
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await expect(volume).toHaveValue('-6');
+  await expect(page.locator('.document')).toContainText('edited');
+  await expect(page.locator('.tools').getByRole('button', { name: 'Volume in use' })).toBeVisible();
+  await page.getByRole('button', { name: 'Reset', exact: true }).first().click();
+  await expect(volume).toHaveValue('0');
+  await expect(page.getByTitle('Nothing to save yet.')).toBeVisible();
 });

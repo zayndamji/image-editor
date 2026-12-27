@@ -195,8 +195,8 @@ class Room {
   past = $state.raw<Snapshot[]>([]);
   future = $state.raw<Snapshot[]>([]);
   /**
-   * Edits being tried out in the open tool, for every image. They show in the preview only. Apply makes
-   * them real for one image or all.
+   * Edits being tried out in the open tool, for every image. They become part of the file on screen
+   * when the tool or file is left or it is saved, and of all of them with Apply to all.
    */
   draft = $state.raw<Map<string, Doc> | null>(null);
   /** A draft that was left without applying, kept so it can still be applied. */
@@ -281,6 +281,10 @@ class Editor {
     this.discard();
   }
 
+  /** Whether the open tool has changed the file on screen since it was opened. */
+  get trying() { const i = this.chosen; return !!i && !!this.draft && JSON.stringify(this.view(i)) !== JSON.stringify(i.doc); }
+  /** The edits the file has now. An upscale counts only once it was asked to run. */
+  live(item: Item): Doc { return this.room.tool === 'upscale' ? item.doc : this.view(item); }
   /** What the image looks like now, including edits being tried out. */
   view(item: Item): Doc { return this.draft?.get(item.id) ?? item.doc; }
 
@@ -381,8 +385,9 @@ class Editor {
   apply(all = false) {
     const { draft } = this;
     if (!draft || !this.chosen) return;
-    const only = this.chosen;
+    const only = this.chosen, { trying } = this;
     this.discard();
+    if (!trying && !all) return; // changed and changed back
     this.change(() => { for (const i of all ? this.items : [only]) { const next = draft.get(i.id); if (next) i.doc = i === only || i.video ? next : movePlaces(i.doc, next, only, i); } });
   }
   /** Applies the draft that was left behind. */
@@ -433,7 +438,7 @@ class Editor {
   /** What the open files are called together. */
   get words() { return this.kind === 'video' ? 'videos' : 'images'; }
   /** Files with work in them that was not saved. */
-  get unsaved() { return Object.values(this.rooms).some((r) => !!r.draft || r.items.some((i) => i.unsaved)); }
+  get unsaved() { return Object.values(this.rooms).some((r) => (r === this.room ? this.trying : !!r.draft) || r.items.some((i) => i.unsaved)); }
   get canUndo() { return !!this.draft || this.past.length > 0; }
 
   /** Recipes and the file name pattern stay in this browser, while remembering is on. */

@@ -1,5 +1,5 @@
 import { unzipSync } from 'fflate';
-import { apply, compress, expect, look, open, picture, save, test, tool } from './helpers';
+import { compress, expect, look, open, picture, save, test, tool } from './helpers';
 
 const day = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 
@@ -7,10 +7,8 @@ test('saves a recipe and uses it on many files, after a reload too, and undoes i
   await open(page, { name: 'a.png', buffer: await picture(page, 400, 200, 'image/png') });
   await tool(page, 'Resize');
   await page.getByLabel('Resize by').selectOption('percent');
-  await apply(page);
   await tool(page, 'Looks');
   await page.getByRole('button', { name: 'Grayscale' }).click();
-  await apply(page);
   await tool(page, 'Compress and convert');
   await page.getByLabel('Format').selectOption('webp');
   await tool(page, 'Recipes and file names');

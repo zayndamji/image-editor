@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { detectFormat } from '../../src/lib/files';
-import { apply, compress, expect, look, open, picture, save, test, tool } from './helpers';
+import { applyToAll, compress, expect, look, open, picture, save, test, tool } from './helpers';
 
 test('is called Media editor', async ({ editor: page }) => {
   await expect(page).toHaveTitle('Media editor');
@@ -70,7 +70,6 @@ test('crops by dragging, by ratio and by numbers', async ({ editor: page }) => {
   await open(page, { name: 'photo.png', buffer: await picture(page, 1000, 600, 'image/png') });
   await tool(page, 'Crop');
   await page.getByRole('button', { name: '1:1' }).click();
-  await apply(page);
   expect(await look(page, (await save(page)).bytes)).toMatchObject({ w: 600, h: 600 });
   await page.getByRole('button', { name: 'Free' }).click();
   await page.getByRole('button', { name: 'Reset', exact: true }).click();
@@ -80,14 +79,12 @@ test('crops by dragging, by ratio and by numbers', async ({ editor: page }) => {
   await page.mouse.move(all.x + all.width * 0.3, all.y + all.height / 2, { steps: 4 });
   await page.mouse.move(all.x + all.width * 0.55, all.y + all.height / 2, { steps: 4 });
   await page.mouse.up();
-  await apply(page);
   const half = await look(page, (await save(page)).bytes, [0.05, 0.5]);
   expect(Math.abs(half.w - 450)).toBeLessThan(6);
   expect(half.h).toBe(600);
   expect(half.at[0][0] > 190 && half.at[0][1] < 25).toBe(false); // the red half is gone
   await page.getByLabel('Width').fill('320');
   await page.getByLabel('Width').press('Tab');
-  await apply(page);
   expect((await look(page, (await save(page)).bytes)).w).toBe(320);
 });
 
@@ -95,18 +92,15 @@ test('turns, flips, and undoes', async ({ editor: page }) => {
   await open(page, { name: 'photo.png', buffer: await picture(page, 400, 200, 'image/png') });
   await tool(page, 'Rotate and flip');
   await page.getByRole('button', { name: 'Turn right' }).click();
-  await apply(page);
   let r = await look(page, (await save(page)).bytes, [0.5, 0.25], [0.5, 0.75]);
   expect([r.w, r.h]).toEqual([200, 400]);
   expect(r.at[0][0]).toBeGreaterThan(190); // red was on the left, now on top
   await page.keyboard.press('ControlOrMeta+z');
   await page.getByRole('button', { name: 'Flip across' }).click();
-  await apply(page);
   r = await look(page, (await save(page)).bytes, [0.75, 0.5]);
   expect([r.w, r.h]).toEqual([400, 200]);
   expect(r.at[0][0]).toBeGreaterThan(190);
   await page.getByLabel('Straighten', { exact: true }).fill('8');
-  await apply(page);
   r = await look(page, (await save(page)).bytes, [0, 0], [0.999, 0], [0, 0.999], [0.999, 0.999]);
   expect(r.at.every((c) => c[3] === 255)).toBe(true); // no empty corners
 });
@@ -117,11 +111,9 @@ test('resizes and adds a frame', async ({ editor: page }) => {
   await page.getByLabel('Resize by').selectOption('width');
   await page.getByLabel('Pixels').fill('200');
   await page.getByLabel('Pixels').press('Tab');
-  await apply(page);
   await tool(page, 'Border and corners');
   await page.getByLabel('Rounded corners', { exact: true }).fill('20');
   await page.getByLabel('Space around', { exact: true }).fill('10');
-  await apply(page);
   const r = await look(page, (await save(page)).bytes, [0, 0], [0.3, 0.5]);
   expect([r.w, r.h]).toEqual([220, 120]);
   expect(r.at[0]).toEqual([255, 255, 255, 255]);
@@ -135,20 +127,17 @@ test('resizes to an exact size three ways', async ({ editor: page }) => {
   await page.getByLabel('Width', { exact: true }).fill('200');
   await page.getByLabel('Height', { exact: true }).fill('200');
   await page.getByLabel('Height', { exact: true }).blur();
-  await apply(page);
   const get = async () => look(page, (await save(page)).bytes, [0.25, 0.05], [0.25, 0.5]);
   const cut = await get();
   expect([cut.w, cut.h]).toEqual([200, 200]);
   expect(cut.at[0][0]).toBeGreaterThan(190); // red up to the edge
   await page.getByLabel('If the shape differs').selectOption('contain');
   await page.getByLabel('Space color').fill('#0000ff');
-  await apply(page);
   const spaced = await get();
   expect([spaced.w, spaced.h]).toEqual([200, 200]);
   expect(spaced.at[0]).toEqual([0, 0, 255, 255]);
   expect(spaced.at[1][0]).toBeGreaterThan(190);
   await page.getByLabel('Transparent space').check();
-  await apply(page);
   expect((await get()).at[0][3]).toBe(0);
 });
 
@@ -157,7 +146,6 @@ test('lifts shadows, and bends a curve by dragging and by keyboard', async ({ ed
   const middle = async () => (await look(page, (await save(page)).bytes, [0.75, 0.5])).at[0].slice(0, 3).reduce((a, b) => a + b);
   await tool(page, 'Adjust color');
   await page.getByLabel('Shadows', { exact: true }).fill('80');
-  await apply(page);
   const before = (await look(page, (await save(page)).bytes, [0.25, 0.5])).at[0];
   expect(before[0]).toBeLessThan(230); // strong red is not a shadow
   const lifted = await middle();
@@ -169,14 +157,11 @@ test('lifts shadows, and bends a curve by dragging and by keyboard', async ({ ed
   await page.mouse.move(box.x + box.width * 0.85, box.y + box.height * 0.6, { steps: 4 });
   await page.mouse.up();
   await expect(page.getByRole('slider', { name: 'Point 2 of 3' })).toBeFocused();
-  await apply(page);
   expect((await look(page, (await save(page)).bytes, [0.25, 0.5])).at[0][0]).toBeLessThan(before[0] - 60);
   await page.getByRole('slider', { name: 'Point 2 of 3' }).press('Delete');
   await expect(page.getByRole('slider', { name: 'Point 2 of 2' })).toBeVisible();
-  await apply(page);
   await tool(page, 'Adjust color');
   await page.getByLabel('Shadows', { exact: true }).fill('10');
-  await apply(page);
   expect(await middle()).toBeLessThan(lifted);
 });
 
@@ -185,12 +170,10 @@ test('changes colours and removes one', async ({ editor: page }) => {
   await tool(page, 'Transparency');
   await page.getByLabel('Make one color transparent').check();
   await page.getByLabel('Color to remove').fill('#dd0000');
-  await apply(page);
   expect((await look(page, (await save(page)).bytes, [0.25, 0.5])).at[0][3]).toBe(0);
   await page.getByRole('button', { name: 'Reset', exact: true }).click();
   await tool(page, 'Looks');
   await page.getByRole('button', { name: 'Grayscale' }).click();
-  await apply(page);
   const [r, g, b] = (await look(page, (await save(page)).bytes, [0.25, 0.5])).at[0];
   expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(3);
 });
@@ -203,14 +186,12 @@ test('hides an area and it stays put after a crop', async ({ editor: page }) => 
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.4, { steps: 5 });
   await page.mouse.up();
-  await apply(page);
   let r = await look(page, (await save(page)).bytes, [0.25, 0.25], [0.25, 0.6]);
   expect(r.at[0].slice(0, 3)).toEqual([0, 0, 0]);
   expect(r.at[1][0]).toBeGreaterThan(190);
   await tool(page, 'Crop');
   await page.getByLabel('Width').fill('400');
   await page.getByLabel('Width').press('Tab');
-  await apply(page);
   r = await look(page, (await save(page)).bytes, [0.5, 0.25]);
   expect(r.w).toBe(400);
   expect(r.at[0].slice(0, 3)).toEqual([0, 0, 0]);
@@ -233,18 +214,15 @@ test('draws an arrow that stays put after a crop, then a filled box', async ({ e
   await page.getByLabel('Thickness value').fill('3');
   await page.getByLabel('Thickness value').blur();
   await drag(page, [0.1, 0.5], [0.4, 0.5]);
-  await apply(page);
   const first = await look(page, (await save(page)).bytes, [0.2, 0.5], [0.38, 0.5], [0.2, 0.6]);
   expect([blue(first.at[0]), blue(first.at[1]), blue(first.at[2])]).toEqual([true, true, false]);
   await page.getByRole('button', { name: 'Box', exact: true }).click();
   await page.getByLabel('Fill it in').check();
   await drag(page, [0.6, 0.6], [0.8, 0.8]);
-  await apply(page);
   await tool(page, 'Crop');
   await page.getByLabel('Width').fill('400'); // the left half
   await page.getByLabel('From left').fill('0');
   await page.getByLabel('From left').blur();
-  await apply(page);
   const r = await look(page, (await save(page)).bytes, [0.4, 0.5]);
   expect(r.w).toBe(400);
   expect(blue(r.at[0])).toBe(true);
@@ -261,12 +239,10 @@ test('draws by hand, then moves and removes what was drawn', async ({ editor: pa
   await drag(page, [0.1, 0.8], [0.4, 0.8]);
   await page.getByRole('button', { name: 'Select', exact: true }).click();
   await drag(page, [0.2, 0.2], [0.2, 0.4]);
-  await apply(page);
   const moved = await look(page, (await save(page)).bytes, [0.2, 0.2], [0.2, 0.4], [0.2, 0.8]);
   expect(moved.at.map(blue)).toEqual([false, true, true]);
   await drag(page, [0.2, 0.8], [0.2, 0.8]);
   await page.keyboard.press('Delete');
-  await apply(page);
   expect((await look(page, (await save(page)).bytes, [0.2, 0.4], [0.2, 0.8])).at.map(blue)).toEqual([true, false]);
 });
 
@@ -280,7 +256,6 @@ test('picks a color from the image', async ({ editor: page }) => {
   await page.getByRole('button', { name: 'Pick' }).click();
   await drag(page, [0.25, 0.5], [0.25, 0.5]);
   await expect(page.getByLabel('Color to remove')).toHaveValue('#dd0000');
-  await apply(page);
   expect((await look(page, (await save(page)).bytes, [0.25, 0.5])).at[0][3]).toBe(0);
 });
 
@@ -290,7 +265,6 @@ test('adds text', async ({ editor: page }) => {
   await tool(page, 'Text');
   await page.getByRole('button', { name: 'Add text' }).click();
   await page.getByLabel('Text', { exact: true }).fill('████');
-  await apply(page);
   expect((await look(page, (await save(page)).bytes, [0.48, 0.5])).at[0].slice(0, 3)).toEqual([255, 255, 255]);
 });
 
@@ -298,7 +272,7 @@ test('edits many images and saves them in one zip', async ({ editor: page }) => 
   await open(page, { name: 'a.jpg', buffer: await picture(page, 400, 300) }, { name: 'b.jpg', buffer: await picture(page, 300, 500) });
   await tool(page, 'Crop');
   await page.getByRole('button', { name: '1:1' }).click();
-  await apply(page, true);
+  await applyToAll(page);
   const zip = unzipSync(new Uint8Array((await save(page, 'Save all 2 as a zip')).bytes));
   expect(Object.keys(zip)).toEqual(['a-edited.jpg', 'b-edited.jpg']);
   for (const file of Object.values(zip)) expect(await look(page, Buffer.from(file))).toMatchObject({ w: 300, h: 300 });
@@ -354,10 +328,9 @@ test('runs nothing until asked', async ({ editor: page }) => {
   await tool(page, 'Looks');
   await page.getByRole('button', { name: 'Grayscale' }).click(); // only a preview
   await expect(page.locator('.document')).toContainText('original');
-  await page.getByRole('button', { name: 'Discard' }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.getByTitle('Nothing to save yet.')).toBeVisible();
   await page.getByRole('button', { name: 'Grayscale' }).click();
-  await apply(page);
   await expect(page.locator('.document')).toContainText('original'); // applied, but still no file made
   const [r, g] = (await look(page, (await save(page)).bytes, [0.25, 0.5])).at[0];
   expect(Math.abs(r - g)).toBeLessThan(3);
@@ -393,7 +366,6 @@ test('takes back try-outs first, then applied changes', async ({ editor: page })
   await open(page, { name: 'photo.png', buffer: await picture(page, 400, 200, 'image/png') });
   await tool(page, 'Rotate and flip');
   await page.getByRole('button', { name: 'Turn right' }).click();
-  await apply(page);
   await page.getByRole('button', { name: 'Flip across' }).click();
   await page.getByRole('button', { name: 'Undo', exact: true }).click(); // the flip
   expect(await look(page, (await save(page)).bytes)).toMatchObject({ w: 200, h: 400 });
@@ -442,4 +414,28 @@ test('asks before closing a file with work that was not saved', async ({ editor:
   await page.getByRole('button', { name: 'Close one.png' }).click();
   await expect(page.getByRole('heading', { name: 'Open an image to start' })).toBeVisible();
   expect(asked).toHaveLength(1);
+});
+
+test('a change is part of the file at once, and changing it back leaves nothing to save', async ({ editor: page }) => {
+  await open(page, { name: 'one.png', buffer: await picture(page, 300, 200, 'image/png') });
+  await tool(page, 'Rotate and flip');
+  await page.getByRole('button', { name: 'Turn right' }).click();
+  await expect(page.locator('.document')).toContainText('200 × 300 px, edited');
+  await expect(page.locator('.tools').getByRole('button', { name: 'Rotate and flip in use' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(Apply|Discard)/ })).toHaveCount(0);
+  await page.locator('#options').getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(page.locator('.document')).toContainText('300 × 200 px');
+  await expect(page.getByTitle('Nothing to save yet.')).toBeVisible();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.locator('.document')).toContainText('200 × 300 px, edited');
+});
+
+test('does the same to the other open files only when asked', async ({ editor: page }) => {
+  const buffer = await picture(page, 300, 200, 'image/png'), all = page.getByRole('button', { name: 'Apply to all 2' });
+  await open(page, { name: 'one.png', buffer }, { name: 'two.png', buffer });
+  await tool(page, 'Looks');
+  await expect(all).toBeDisabled();
+  await page.getByRole('button', { name: 'Grayscale' }).click();
+  await all.click();
+  await expect(page.getByLabel('Open files').getByRole('button', { name: /^two\.png.*edited/ })).toBeVisible();
 });

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { apply, compress, expect, open, picture, test, tool } from './helpers';
+import { compress, expect, open, picture, test, tool } from './helpers';
 import { openVideo } from './video-helpers';
 
 const box = async (page: Page) => (await page.getByLabel(/^Preview of/).boundingBox())!;
@@ -90,7 +90,6 @@ test('types in a text on the picture, and drops it when emptied', async ({ edito
 
 test('opens the tool of what is clicked, and reaches it with Tab', async ({ editor: page }) => {
   await start(page);
-  await apply(page);
   const [x, y] = await middle(page);
   await tool(page, 'Adjust color');
   await page.mouse.click(x, y);
@@ -167,11 +166,9 @@ test('applies a crop with Enter or a double click, cancels with Escape and keeps
   await pull();
   await area.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
   expect(Number(await width.inputValue())).toBeLessThan(500);
   await pull();
   await area.dblclick();
-  await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
   expect(Number(await width.inputValue())).toBeLessThan(300);
 });
 

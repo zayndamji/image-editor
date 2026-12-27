@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { apply, expect, save, test, tool } from './helpers';
+import { expect, save, test, tool } from './helpers';
 import { hear, openVideo, red, watch } from './video-helpers';
 
 const choose = async (page: Page, format = 'smallest') => page.getByLabel('Format').selectOption(format);
@@ -36,7 +36,6 @@ test('makes the smallest AV1 of an edited video, through speed and cuts', async 
   await tool(page, 'Speed');
   await page.getByLabel('Speed value').fill('200');
   await page.getByLabel('Speed value').blur();
-  await apply(page);
   await tool(page, 'Compress and convert');
   await choose(page);
   await compress(page);

@@ -1,6 +1,6 @@
 import { existsSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { apply, expect, save, test, tool } from './helpers';
+import { expect, save, test, tool } from './helpers';
 
 const sample = (name: string) => fileURLToPath(new URL(`../videos/${name}`, import.meta.url));
 test.skip(!existsSync(sample('sample-5s.mp4')), 'run npm run videos first');
@@ -32,7 +32,6 @@ test('joins real clips of different shapes, one of them slowed down', async ({ e
   await tool(page, 'Speed and direction');
   await page.getByLabel('Speed value').fill('50');
   await page.getByLabel('Speed value').blur();
-  await apply(page);
   await tool(page, 'Join clips');
   const total = (await page.getByText(/in total/).innerText()).split(' ')[0], began = Date.now();
   await page.getByRole('button', { name: 'Join 2 clips' }).click();

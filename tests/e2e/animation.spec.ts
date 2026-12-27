@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { apply, compress, done, expect, open, save, test, tool } from './helpers';
+import { compress, done, expect, open, save, test, tool } from './helpers';
 
 const python = `
 import sys, json
@@ -57,7 +57,6 @@ test('adds, times, moves and removes frames, and undoes it', async ({ editor: pa
   await list.getByRole('button', { name: 'Frame 1,' }).click();
   await page.getByRole('button', { name: 'Remove frame' }).click();
   await expect(list.getByRole('button')).toHaveCount(3);
-  await apply(page);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText('doesn’t move')).toHaveCount(0);
   await page.getByRole('button', { name: 'Redo' }).click();
@@ -73,7 +72,6 @@ for (const [format, name, kind] of [['webp', 'a.webp', 'WEBP'], ['png', 'a-edite
     await build(page);
     await page.getByLabel('Plays').selectOption('3');
     await page.getByLabel('Drop repeated frames').check();
-    await apply(page);
     await tool(page, 'Compress and convert');
     await page.getByLabel('Format').selectOption(format);
     if (format === 'webp') await page.getByLabel('Keep every pixel exact').check();
@@ -108,7 +106,6 @@ test('keeps transparency and changed parts right in every format', async ({ edit
   await open(page, { name: 'a.png', buffer: await flat(page, red) });
   await tool(page, 'Animation');
   await page.getByLabel('Add images as frames').setInputFiles({ name: 'p.svg', mimeType: 'image/svg+xml', buffer: part });
-  await apply(page);
   await tool(page, 'Compress and convert');
   for (const format of ['png', 'webp', 'gif']) {
     await compress(page, format);
@@ -125,7 +122,6 @@ test('keeps transparency and changed parts right in every format', async ({ edit
 
 test('a cut-off animation gives a plain error', async ({ editor: page }) => {
   await build(page);
-  await apply(page);
   await tool(page, 'Compress and convert');
   await compress(page, 'webp');
   const bytes = (await save(page)).bytes;

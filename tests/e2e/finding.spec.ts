@@ -80,5 +80,5 @@ test('on a phone with nothing open, the only button under the options opens a fi
   await page.setViewportSize({ width: 390, height: 800 });
   await tool(page, 'Adjust color');
   await expect(page.getByRole('button', { name: 'Open an image' })).toBeInViewport();
-  await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeHidden();
+  await expect(page.locator('.apply:visible')).toHaveCount(0);
 });

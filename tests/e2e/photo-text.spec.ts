@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { apply, expect, look, open, save, test, tool } from './helpers';
+import { expect, look, open, save, test, tool } from './helpers';
 
 /** A black 400 by 400 picture. */
 const black = async (page: Page) => Buffer.from(await page.evaluate(async () => {
@@ -29,7 +29,7 @@ async function start(page: Page, words: string) {
   await page.getByLabel('Text', { exact: true }).fill(words);
   await page.getByLabel('Color', { exact: true }).fill('#ff0000');
 }
-const saved = async (page: Page) => { await apply(page); return red(page, (await save(page)).bytes); };
+const saved = async (page: Page) => { return red(page, (await save(page)).bytes); };
 
 test('spaces letters, bends text and draws a box behind it', async ({ editor: page }) => {
   await start(page, 'HELLO');
@@ -45,7 +45,6 @@ test('spaces letters, bends text and draws a box behind it', async ({ editor: pa
   await slide(page, 'Curve', 0);
   await page.getByLabel('Box behind the text').check();
   await page.getByLabel('Box color').fill('#0000ff');
-  await apply(page);
   const at = (await look(page, (await save(page)).bytes, [0.5, 0.45])).at[0];
   expect(at[2]).toBeGreaterThan(100);
 });

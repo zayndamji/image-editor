@@ -1,12 +1,12 @@
 import type { Page } from '@playwright/test';
-import { apply, expect, look, open, picture, save, test, tool } from './helpers';
+import { expect, look, open, picture, save, test, tool } from './helpers';
 
 const slide = async (page: Page, name: string, value: number) => { const box = page.getByLabel(`${name} value`); await box.fill(String(value)); await box.blur(); };
 async function start(page: Page) {
   await open(page, { name: 'a.png', buffer: await picture(page, 200, 100, 'image/png') });
   await tool(page, 'Border and corners');
 }
-const file = async (page: Page, ...points: [number, number][]) => { await apply(page); return look(page, (await save(page)).bytes, ...points); };
+const file = async (page: Page, ...points: [number, number][]) => { return look(page, (await save(page)).bytes, ...points); };
 
 test('borders one side and rounds one corner', async ({ editor: page }) => {
   await start(page);

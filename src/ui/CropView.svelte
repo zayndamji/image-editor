@@ -83,7 +83,7 @@
     put({ ...crop, x: crop.x + d[0] * n, y: crop.y + d[1] * n }, crop, false);
   }
   const shown = $derived(roundCrop(crop, shape.angle !== 0));
-  /** Enter applies and Escape cancels, as in other editors. A button or link keeps its own Enter. */
+  /** Enter keeps the crop and Escape cancels, as in other editors. A button or link keeps its own Enter. */
   function finish(e: KeyboardEvent) {
     if (!editor.draft || e.defaultPrevented || elsewhere(e)) return;
     if (e.key === 'Enter' && !(e.target as Element).closest('button, a, summary, input')) editor.apply();

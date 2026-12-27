@@ -34,15 +34,23 @@
   let { choose }: { choose: () => void } = $props();
   let active = $state(0), ratio = $state<number | null>(null);
   const item = $derived(editor.selected), subject = $derived(editor.subject), video = $derived(editor.kind === 'video');
+  /** Whether what this tool does can also be done to the other open files. */
+  const many = $derived(editor.items.length > 1 && !['trim', 'parts', 'subtitles', 'music', 'steady'].includes(editor.tool));
   /** Tools that make something without a file. */
   const alone: ToolId[] = ['create', 'record', 'code', 'zip'];
-  function close(i: Item) { if (!(i.unsaved || (editor.draft && i === item)) || confirm(`Close ${i.name} without saving?`)) editor.remove(i); }
+  function reset() {
+    const { tool } = editor;
+    if (tool !== 'upscale') return editor.edit(`reset-${tool}`, (d) => resetTool(tool, d));
+    editor.discard();
+    editor.change(() => { subject.doc = resetTool(tool, subject.doc); });
+  }
+  function close(i: Item) { if (!(i.unsaved || (editor.trying && i === item)) || confirm(`Close ${i.name} without saving?`)) editor.remove(i); }
   const find = (id: string) => editor.items.find((i) => i.id === id)!;
   const note = (i: Item) => (i.error ? 'Failed' : i.upscaling ? `Upscaling… ${Math.round(i.progress * 100)}%` : i.working ? (i.video ? `Working… ${Math.round(i.progress * 100)}%` : 'Working…')
-    : i.current ? `${fileSize(i.current.data.blob.size)}${i.current.data.width * i.current.data.height > i.w * i.h ? '' : `, ${savedText(i.size, i.current.data.blob.size)}`}` : `${fileSize(i.size)}${i.changed ? ', edited' : ''}`);
+    : i.current ? `${fileSize(i.current.data.blob.size)}${i.current.data.width * i.current.data.height > i.w * i.h ? '' : `, ${savedText(i.size, i.current.data.blob.size)}`}` : `${fileSize(i.size)}${i.changed || (i === item && editor.trying) ? ', edited' : ''}`);
 </script>
 
-<Shell waiting={item || alone.includes(editor.tool) ? undefined : video ? 'Open a video' : 'Open an image'} label={video ? 'Video' : 'Image'} tools={toolsFor(editor.kind)} bind:tool={editor.tool} used={(id) => inUse(id, subject.doc)} {off}
+<Shell waiting={item || alone.includes(editor.tool) ? undefined : video ? 'Open a video' : 'Open an image'} label={video ? 'Video' : 'Image'} tools={toolsFor(editor.kind)} bind:tool={editor.tool} used={(id) => inUse(id, editor.live(subject))} {off}
   files={editor.items.map((i) => ({ id: i.id, name: i.name, note: note(i), thumb: i.thumb }))} chosen={item?.id ?? null}
   onselect={(id) => (editor.selected = find(id))} onclose={(id) => close(find(id))}
   more={video ? 'Add videos' : 'Add images'} onmore={choose} bar={item && !own.includes(editor.tool) ? bar : undefined}>
@@ -65,12 +73,12 @@
   {/snippet}
   {#snippet notice()}
     {#if editor.left}
-      <p class="message" role="alert">{tools.find((x) => x.id === editor.left!.tool)!.name} was not applied to {editor.left.item.name}.
-        <span><button onclick={() => editor.applyLeft()}>Apply it</button> <button onclick={() => (editor.left = null)}>Leave it</button></span></p>
+      <p class="message" role="alert">{tools.find((x) => x.id === editor.left!.tool)!.name} did not run on {editor.left.item.name}.
+        <span><button onclick={() => editor.applyLeft()}>Run it</button> <button onclick={() => (editor.left = null)}>Leave it</button></span></p>
     {/if}
   {/snippet}
   {#snippet action()}
-    {#if inUse(editor.tool, subject.doc)}<button onclick={() => { editor.discard(); editor.change(() => { subject.doc = resetTool(editor.tool, subject.doc); }); }}>Reset</button>{/if}
+    {#if inUse(editor.tool, editor.live(subject))}<button onclick={reset}>Reset</button>{/if}
   {/snippet}
   {#snippet options()}
       {#if editor.tool === 'create'}<Create />
@@ -86,13 +94,10 @@
       {:else if editor.tool === 'clips'}<Clips />
       {:else}
         {#key `${subject.id}-${editor.tool}`}<Panel item={subject} bind:active bind:ratio />{/key}
-        {#if parts[editor.tool]}
+        {#if parts[editor.tool] && (many || editor.tool === 'upscale')}
           <div class="apply">
-            {#if editor.items.length > 1 && !['trim', 'parts', 'subtitles', 'music', 'steady'].includes(editor.tool)}
-              <button class="main" onclick={() => editor.apply()} disabled={!editor.draft}>Apply</button>
-              <button onclick={() => editor.apply(true)} disabled={!editor.draft}>Apply to all {editor.items.length}</button>
-            {:else}<button class="main wide" onclick={() => editor.apply()} disabled={!editor.draft}>Apply</button>{/if}
-            {#if editor.draft}<button class="wide" onclick={() => editor.discard()}>Discard</button>{/if}
+            {#if editor.tool === 'upscale'}<button class="main wide" onclick={() => editor.apply()} disabled={!editor.trying}>Upscale</button>{/if}
+            {#if many}<button class="wide" title={editor.trying ? '' : 'Change something in this tool first.'} onclick={() => editor.apply(true)} disabled={!editor.trying}>Apply to all {editor.items.length}</button>{/if}
           </div>
         {/if}
       {/if}

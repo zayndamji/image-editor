@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { apply, expect, save, test, tool } from './helpers';
+import { expect, save, test, tool } from './helpers';
 import { openVideo } from './video-helpers';
 
 const srt = '1\n00:00:01,000 --> 00:00:02,000\n████████\n\n2\n00:00:03,000 --> 00:00:03,500\nBye\n';
@@ -26,8 +26,6 @@ test('opens subtitles and draws them into the video at the right times', async (
   await openSrt(page);
   await expect(page.getByLabel('Text of subtitle 1')).toHaveValue('████████');
   expect((await page.locator('.options ol').boundingBox())!.height).toBeGreaterThan(150);
-  await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeInViewport();
-  await apply(page);
   const { bytes } = await save(page);
   expect(await white(page, bytes, 0.5)).toBeLessThan(0.02);
   expect(await white(page, bytes, 1.5)).toBeGreaterThan(0.1);
@@ -43,12 +41,10 @@ test('writes subtitles from nothing, and saves SRT and VTT that follow the cuts'
   await page.getByLabel('Subtitle 1 from').blur();
   await page.getByLabel('Subtitle 1 until').fill('3');
   await page.getByLabel('Subtitle 1 until').blur();
-  await apply(page);
   expect((await save(page, 'Save as SRT')).bytes.toString()).toBe('1\n00:00:02,000 --> 00:00:03,000\nHello\n');
   await tool(page, 'Trim');
   await page.getByLabel('Start', { exact: true }).first().fill('1');
   await page.getByLabel('Start', { exact: true }).first().blur();
-  await apply(page);
   await tool(page, 'Subtitles');
   const vtt = await save(page, 'Save as VTT');
   expect(vtt.name).toBe('phone.vtt');
@@ -63,7 +59,6 @@ test('moves all subtitles together, and can leave the picture alone', async ({ e
   await page.getByRole('button', { name: 'Move', exact: true }).click();
   await expect(page.getByLabel('Subtitle 1 from')).toHaveValue('0:01.5');
   await page.getByLabel('Draw them into the video').uncheck();
-  await apply(page);
   expect((await save(page)).name).toBe('phone-edited.mov'); // copied, not encoded again
 });
 

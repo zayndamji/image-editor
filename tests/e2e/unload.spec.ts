@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { apply, done, expect, open, picture, test as base, tool } from './helpers';
+import { done, expect, open, picture, test as base, tool } from './helpers';
 import { openPdfs, pages, pdfTab, textPdf } from './pdf-helpers';
 import { fixture, openVideo } from './video-helpers';
 
@@ -47,7 +47,6 @@ test('a closed photo leaves nothing behind', async ({ editor: page }) => {
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
   await expect(page.getByText('logo.png')).toBeVisible();
-  await apply(page);
   await tool(page, 'Compress and convert');
   await compress(page, 'Convert to AVIF');
   expect((await kept(page)).links).toBeGreaterThan(0);
@@ -59,11 +58,9 @@ test('a closed video leaves nothing behind', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
   await tool(page, 'Looks');
   await page.getByRole('button', { name: 'Sepia', exact: true }).click();
-  await apply(page);
   await tool(page, 'Sound');
   await page.getByLabel('Volume value').fill('6');
   await page.getByLabel('Volume value').blur();
-  await apply(page);
   await tool(page, 'Music and voice');
   await page.evaluate(() => { // one second of silence, as a WAV
     const b = new DataView(new ArrayBuffer(16_044)), list = new DataTransfer(), input = document.querySelector<HTMLInputElement>('.options input[type=file]')!;
@@ -75,7 +72,6 @@ test('a closed video leaves nothing behind', async ({ editor: page }) => {
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
   await expect(page.getByText('music.wav')).toBeVisible();
-  await apply(page);
   await page.getByRole('button', { name: 'Play' }).click();
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
   await expect.poll(async () => (await kept(page)).contexts).toBe(2); // the video's own sound, and the music
@@ -108,10 +104,8 @@ test('undo still works for the other images after one is closed, without empty s
   await open(page, { name: 'a.jpg', buffer: await picture(page, 300, 200) }, { name: 'b.jpg', buffer: await picture(page, 320, 200) });
   await tool(page, 'Looks');
   await page.getByRole('button', { name: 'Sepia', exact: true }).click();
-  await apply(page);
   await page.getByRole('button', { name: /^b\.jpg/ }).click();
   await page.getByRole('button', { name: 'Invert', exact: true }).click();
-  await apply(page);
   await page.getByRole('button', { name: 'Close a.jpg' }).click();
   const undo = page.getByRole('button', { name: 'Undo', exact: true });
   await undo.click();

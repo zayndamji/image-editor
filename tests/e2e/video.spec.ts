@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { detectFormat } from '../../src/lib/files';
-import { apply, expect, look, open, picture, save, test, tool } from './helpers';
+import { expect, look, open, picture, save, test, tool } from './helpers';
 import { fixture, hear, openVideo, red, watch } from './video-helpers';
 
 const compress = async (page: Page, button: RegExp | string = 'Compress') => {
@@ -79,15 +79,12 @@ test('trims exactly, crops and resizes together', async ({ editor: page }) => {
   await page.getByLabel('Start', { exact: true }).first().blur();
   await page.getByLabel('End', { exact: true }).first().fill('0:02.5');
   await page.getByLabel('End', { exact: true }).first().blur();
-  await apply(page);
   await tool(page, 'Crop');
   await page.getByRole('button', { name: '1:1' }).click();
-  await apply(page);
   await tool(page, 'Resize');
   await page.getByLabel('Resize by').selectOption('width');
   await page.getByLabel('Pixels').fill('120');
   await page.getByLabel('Pixels').blur();
-  await apply(page);
   const out = await save(page), seen = await watch(page, out.bytes, 0.2, [0.2, 0.5], [0.8, 0.5]);
   expect(seen).toMatchObject({ w: 120, h: 120, sound: true });
   expect(Math.abs(seen.duration - 1.2)).toBeLessThan(0.08);
@@ -101,7 +98,6 @@ test('a fast trim keeps the original quality and leaves nothing hidden from outs
   await page.getByLabel('Start', { exact: true }).first().fill('1.3');
   await page.getByLabel('Start', { exact: true }).first().blur();
   await page.getByLabel('Fast, without losing quality').check();
-  await apply(page);
   const out = await save(page), seen = await watch(page, out.bytes);
   expect(out.name).toBe('phone-edited.mov');
   expect(seen.duration).toBeLessThan(2.1); // the first clean cut after 1.3 s is at 2 s, for the sound too
@@ -113,7 +109,6 @@ test('removes the sound without touching the picture', async ({ editor: page }) 
   await openVideo(page, 'phone.mov');
   await tool(page, 'Sound');
   await page.getByLabel('Remove the sound').check();
-  await apply(page);
   const seen = await watch(page, (await save(page)).bytes);
   expect(seen).toMatchObject({ w: 240, h: 320, sound: false });
 });
@@ -124,7 +119,6 @@ test('plays faster and slower, with sound that keeps up', async ({ editor: page 
   await page.getByLabel('Speed value').fill('200');
   await page.getByLabel('Speed value').blur();
   await expect(page.getByText('0:04.0 becomes 0:02.0')).toBeVisible();
-  await apply(page);
   const fast = await save(page), seen = await watch(page, fast.bytes, 0.5, [0.2, 0.5]);
   expect(seen).toMatchObject({ w: 240, h: 320, sound: true });
   expect(Math.abs(seen.duration - 2)).toBeLessThan(0.1);
@@ -132,7 +126,6 @@ test('plays faster and slower, with sound that keeps up', async ({ editor: page 
   expect(Math.abs((await hear(page, fast.bytes)).seconds - 2)).toBeLessThan(0.1);
   await page.getByLabel('Speed value').fill('50');
   await page.getByLabel('Speed value').blur();
-  await apply(page);
   await tool(page, 'Compress and convert');
   await compress(page);
   expect(Math.abs((await watch(page, (await save(page)).bytes)).duration - 8)).toBeLessThan(0.15);
@@ -146,7 +139,6 @@ test('fits a video into an exact size with bars', async ({ editor: page }) => {
   await page.getByLabel('Height', { exact: true }).fill('320');
   await page.getByLabel('If the shape differs').selectOption('contain');
   await page.getByLabel('Space color').fill('#0000ff');
-  await apply(page);
   const seen = await watch(page, (await save(page)).bytes, 0.5, [0.05, 0.5], [0.3, 0.5]);
   expect(seen).toMatchObject({ w: 320, h: 320 });
   expect(seen.at[0][2]).toBeGreaterThan(200);
@@ -159,7 +151,6 @@ test('changes the volume without touching the picture', async ({ editor: page })
   await tool(page, 'Sound');
   await page.getByLabel('Volume value').fill('-6');
   await page.getByLabel('Volume value').blur();
-  await apply(page);
   const out = await save(page), after = await hear(page, out.bytes);
   expect(out.name).toBe('phone-edited.mov');
   expect(after.level / before.level).toBeCloseTo(0.5, 1);
@@ -172,7 +163,6 @@ test('joins clips of different kinds in order, each with its own edits', async (
   await tool(page, 'Trim');
   await page.getByLabel('End', { exact: true }).first().fill('1');
   await page.getByLabel('End', { exact: true }).first().blur();
-  await apply(page);
   await tool(page, 'Details');
   await page.getByRole('button', { name: /^clip\.webm/ }).click();
   const second = Number((await page.locator('dd', { hasText: /^0:\d/ }).first().innerText()).split(':')[1]);
@@ -192,7 +182,6 @@ test("opens a video's sound in the Audio tab, with the same trim", async ({ edit
   await tool(page, 'Trim');
   await page.getByLabel('Start', { exact: true }).first().fill('1');
   await page.getByLabel('Start', { exact: true }).first().blur();
-  await apply(page);
   await tool(page, 'Sound');
   await page.getByRole('button', { name: 'Open the sound in Audio' }).click();
   await expect(page.getByRole('tab', { name: 'Audio 1' })).toHaveAttribute('aria-selected', 'true');

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { apply, expect, open, save, test, tool } from './helpers';
+import { expect, open, save, test, tool } from './helpers';
 import { hear, watch } from './video-helpers';
 
 const plain = async (page: Page, w: number, h: number, color: string) => Buffer.from(await page.evaluate(async ({ w, h, color }) => {
@@ -12,7 +12,6 @@ test('makes a video of photos with their edits, fades and music', async ({ edito
   await open(page, { name: 'a.png', buffer: await plain(page, 600, 300, '#0000ff') }, { name: 'b.png', buffer: await plain(page, 300, 600, '#00ff00') });
   await tool(page, 'Looks');
   await page.getByRole('button', { name: 'Invert', exact: true }).click(); // only the first, which turns yellow
-  await apply(page);
   await tool(page, 'Slideshow');
   for (const [name, value] of [['Time per image', '1.5'], ['Fade length', '0.5']]) { await page.getByLabel(`${name} value`).fill(value); await page.getByLabel(`${name} value`).blur(); }
   await page.getByLabel(/^Size/).selectOption('1080x1080');

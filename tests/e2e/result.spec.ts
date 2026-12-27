@@ -1,5 +1,5 @@
 import { detectFormat } from '../../src/lib/files';
-import { apply, compress, expect, open, picture, save, test, tool } from './helpers';
+import { compress, expect, open, picture, save, test, tool } from './helpers';
 
 test('says when the options no longer match the file made, and saves what they show', async ({ editor: page }) => {
   await open(page, { name: 'photo.jpg', buffer: await picture(page, 600, 400) });
@@ -21,7 +21,6 @@ test('does not call an enlarged image a number of percent larger', async ({ edit
   await page.getByLabel('Resize by').selectOption('percent');
   await page.getByLabel('Percent value').fill('400');
   await page.getByLabel('Percent value').press('Tab');
-  await apply(page);
   await tool(page, 'Compress and convert');
   await compress(page, 'png');
   await expect(page.locator('.document').getByText('800 × 600')).toBeVisible();

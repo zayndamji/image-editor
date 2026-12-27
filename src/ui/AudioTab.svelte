@@ -23,7 +23,7 @@
   // The options are those of the sound on screen, or of what stands in for one until it is open.
   const sound = $derived(sounds.subject), empty = $derived(sound.blank), s = $derived(sound.settings), setup = $derived(soundSetups.find((p) => p.format === s.format)!);
   const made = $derived(sound.current), part = $derived(sound.selection);
-  const draft = $derived(sound.draft);
+  const draft = $derived(sound.draft), trying = $derived(!!draft && !sound.nothingToCut);
   const db = $derived(draft?.type === 'volume' ? draft.db : 0), percent = $derived(draft?.type === 'speed' ? draft.percent : 100);
   const fade = $derived(draft?.type === 'fade' ? draft : { in: 0, out: 0 });
   const done = $derived(!!made && !!sound.state.output && JSON.stringify(sound.state.output) === JSON.stringify(s));
@@ -57,7 +57,7 @@
     sounds.paste();
   }
   const find = (id: string) => sounds.items.find((i) => i.id === id)!;
-  const note = (i: Sound) => (i.error ? 'Failed' : i.working ? `Working… ${Math.round(i.progress * 100)}%` : i.current ? `${fileSize(i.current.blob.size)}${i.built ? '' : `, ${savedText(i.size, i.current.blob.size)}`}` : `${timeText(i.seconds)}${i.changed ? ', edited' : ''}`);
+  const note = (i: Sound) => (i.error ? 'Failed' : i.working ? `Working… ${Math.round(i.progress * 100)}%` : i.current ? `${fileSize(i.current.blob.size)}${i.built ? '' : `, ${savedText(i.size, i.current.blob.size)}`}` : `${timeText(i.seconds)}${i.changed || (i === sound && trying) ? ', edited' : ''}`);
   function edge(name: 'from' | 'to', time: number | null) {
     if (empty || time === null) return;
     const next = { from: 0, to: sound.seconds, ...part, [name]: Math.min(sound.seconds, Math.max(0, time)) };
@@ -69,7 +69,7 @@
 </script>
 
 <svelte:window onkeydown={keys} onpaste={paste} />
-<Shell waiting={sounds.chosen || sounds.long.length || sounds.tool === 'record' ? undefined : 'Open a sound'} label="Sound" tools={soundTools} bind:tool={sounds.tool} used={(id) => !!sounds.chosen?.state.ops.some((o) => usedBy[o.type] === id)}
+<Shell waiting={sounds.chosen || sounds.long.length || sounds.tool === 'record' ? undefined : 'Open a sound'} label="Sound" tools={soundTools} bind:tool={sounds.tool} used={(id) => (trying && usedBy[draft!.type] === id) || !!sounds.chosen?.state.ops.some((o) => usedBy[o.type] === id)}
   files={sounds.items.map((i) => ({ id: i.id, name: i.name, note: note(i) }))} chosen={sounds.chosen?.id ?? null}
   onselect={(id) => (sounds.chosen = find(id))} onclose={(id) => close(find(id))}
   more="Add sounds" onmore={choose} bar={sounds.chosen && !sounds.long.length ? bar : undefined}>
@@ -83,6 +83,7 @@
       </Start>
     {/if}
   {/snippet}
+  {#snippet action()}{#if draft}<button onclick={() => sound.try(null)}>Reset</button>{/if}{/snippet}
   {#snippet options()}
     {#if sounds.long.length}<p class="soft">Save or close the long sound first.</p>
     {:else if sounds.tool === 'record'}<SoundRecord />
@@ -135,7 +136,7 @@
       <Slider label="Change volume" value={db} min={-30} max={30} step={0.5} unit="dB" onchange={(v) => sound.try(v ? { type: 'volume', db: v } : null)} />
       {#if db > 0 && loudest >= 0.999}<p>The loudest parts will sound distorted. Lower it, or use the button below.</p>{/if}
       <p class="soft">6 dB more is twice the level.</p>
-      <button onclick={() => sound.apply({ type: 'level' })} disabled={empty || !!draft}>As loud as possible, undistorted</button>
+      <button onclick={() => sound.apply({ type: 'level' })} disabled={empty}>As loud as possible, undistorted</button>
     {:else if sounds.tool === 'loudness'}
       {#if !empty}<p data-testid="measured" role="status">{#if !measured}Measuring…{:else if measured.lufs === -Infinity}This is silent.{:else}{draft ? 'With this change' : 'Now'}: <b>{inDb(measured.lufs)} LUFS</b>, true peak {inDb(measured.peak)} dB.{/if}</p>{/if}
       <fieldset class="targets"><legend>Target level</legend>
@@ -162,12 +163,6 @@
       <label class="field">Times in all<input type="number" min="2" max="100" bind:value={sounds.times}></label>
       <button onclick={() => sound.apply({ type: 'repeat', times: Math.min(100, Math.max(2, Math.round(sounds.times || 2))) })} disabled={empty || sound.seconds * Math.min(100, sounds.times || 2) > mostSeconds}>Repeat the sound</button>
     {/if}
-    {#if ['volume', 'loudness', 'fade', 'speed', 'pitch', 'eq', 'echo', 'compress', 'silence', 'noise'].includes(sounds.tool)}
-      <div class="apply">
-        <button class="main wide" onclick={() => sound.apply()} disabled={!draft || sound.nothingToCut}>Apply</button>
-        {#if draft}<button class="wide" onclick={() => sound.try(null)}>Discard</button>{/if}
-      </div>
-    {/if}
   {/snippet}
 </Shell>
 {#snippet span()}
@@ -183,11 +178,11 @@
   <p class="name">{sound.name}</p>
   {#if sound.working}<div class="busy soft">Working… {Math.round(sound.progress * 100)}%<progress value={sound.progress} aria-label="Progress"></progress></div>
   {:else if made}<p class="result"><b>{fileSize(made.blob.size)}</b> {sound.built ? '' : `${savedText(sound.size, made.blob.size)} `}<span class="soft">{made.name}</span></p>
-  {:else}<p class="result"><b>{timeText(sound.seconds)}</b> {sound.edited ? 'edited ' : sound.built ? 'new ' : 'original '}<span class="soft">{formatName[sound.format]}{sound.built ? '' : `, ${fileSize(sound.size)}`}</span></p>{/if}
+  {:else}<p class="result"><b>{timeText(sound.seconds)}</b> {sound.edited || trying ? 'edited ' : sound.built ? 'new ' : 'original '}<span class="soft">{formatName[sound.format]}{sound.built ? '' : `, ${fileSize(sound.size)}`}</span></p>{/if}
 {/snippet}
 {#snippet actions()}
   {#if sounds.items.length > 1 && changed && !sounds.batch}<button class="all" onclick={() => sounds.saveAll()}>Save all {changed} as zip</button>{/if}
-  <button class="main" title={sound.changed || draft ? '' : 'Nothing to save yet.'} onclick={() => sound.save()} disabled={!(sound.changed || draft) || sound.working}>Save</button>
+  <button class="main" title={sound.changed || trying ? '' : 'Nothing to save yet.'} onclick={() => sound.save()} disabled={!(sound.changed || trying) || sound.working}>Save</button>
 {/snippet}
 {#snippet notes()}
   {#if sound.error}<p role="alert">{sound.error}</p>{/if}

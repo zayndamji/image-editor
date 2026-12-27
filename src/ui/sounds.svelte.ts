@@ -80,7 +80,7 @@ export class Sound {
   get nothingToCut() { return this.draft?.type === 'shorten' && this.drawn === this.draft && this.shorter < 0.01; }
   get current() { return this.result?.state === this.state ? this.result : null; }
   get canUndo() { return !!this.draft || this.past.length > 0; }
-  get canRedo() { return !this.draft && this.future.length > 0; }
+  get canRedo() { return !!this.undone || (!this.draft && this.future.length > 0); }
 
   /** Works out the sound again after a change. */
   draw(wait = 0): Promise<void> {
@@ -115,10 +115,14 @@ export class Sound {
   private change(state: State) {
     this.past = [...this.past.slice(-99), this.state];
     this.future = [];
+    this.undone = null;
     this.set(state);
   }
+  /** A change that was undone while its tool is still open, to redo. */
+  private undone = $state.raw<SoundOp | null>(null);
   try(op: SoundOp | null) {
     this.draft = op;
+    this.undone = null;
     if (this.blank) return;
     if (!op) void this.draw();
     // A long sound takes too long to work out at each step of a slider, so it waits until the slider rests.
@@ -149,7 +153,8 @@ export class Sound {
     else { this.wanted++; this.view = null; }
   }
   undo() {
-    if (this.draft) return this.try(null);
+    const { draft } = this;
+    if (draft) { this.try(null); this.undone = draft; return; }
     const last = this.past.at(-1);
     if (!last) return;
     this.future = [...this.future, this.state];
@@ -159,6 +164,7 @@ export class Sound {
     void this.draw();
   }
   redo() {
+    if (this.undone) return this.try(this.undone);
     const next = this.future.at(-1);
     if (this.draft || !next) return;
     this.past = [...this.past, this.state];
@@ -433,16 +439,20 @@ class Sounds {
   }
   clipboard = $state.raw<Clipboard | null>(null);
   async copy() {
-    const sound = this.shown, part = sound?.selection;
-    if (!sound || !part || sound.draft) return;
+    const sound = this.shown;
+    sound?.apply(); // the times of a selection are those of what is heard
+    const part = sound?.selection;
+    if (!sound || !part) return;
     const clip = crypto.randomUUID();
     await (await engine()).copyPart(clip, sound.id, sound.state.ops, part.from, part.to);
     this.clipboard = { clip, seconds: part.to - part.from, from: sound.id };
     await this.tidyClips();
   }
   async cut() {
-    const sound = this.shown, part = sound?.selection;
-    if (!sound || !part || sound.draft || (part.from <= 0 && part.to >= sound.seconds)) return;
+    const sound = this.shown;
+    sound?.apply();
+    const part = sound?.selection;
+    if (!sound || !part || (part.from <= 0 && part.to >= sound.seconds)) return;
     await this.copy();
     sound.apply({ type: 'remove', ...part });
   }
@@ -453,7 +463,8 @@ class Sounds {
   /** Over the selected part, or else at the position. */
   paste() {
     const sound = this.shown, clip = this.clipboard;
-    if (!sound || !clip || sound.draft) return;
+    if (!sound || !clip) return;
+    sound.apply();
     const { from, to } = sound.selection ?? { from: sound.time, to: sound.time };
     sound.apply({ type: 'paste', from, to, clip: clip.clip });
   }

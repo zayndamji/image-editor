@@ -12,7 +12,7 @@
     ['Everywhere', [[`${cmd} O`, 'Open files'], [`${cmd} S`, 'Save'], [`${cmd} Z`, 'Undo'], [mac ? '⌘ Shift Z' : 'Ctrl Y', 'Redo'], ['/', 'Find a tool'], ['?', 'This list']]],
     ['On the picture', [['Delete', 'Remove what is selected'], ['Esc', 'Deselect'], ['← → ↑ ↓', 'Nudge it, further with Shift'], [`${cmd} D`, 'Duplicate it'], [mac ? 'Option drag' : 'Alt drag', 'Drag out a copy'], ['Enter', 'Type in a text, or add a drawing or covered area'], ['Shift', 'Turn in steps of 15°']]],
     ['Zoom', [[`${cmd} + −`, 'Zoom in and out'], [`${cmd} 0`, 'Fit the picture'], [`${cmd} 1`, 'Actual size'], ['Space drag', 'Move the view']]],
-    ['Crop', [['Enter', 'Apply, or double-click'], ['Esc', 'Cancel'], ['Shift', 'Keep the shape while dragging']]],
+    ['Crop', [['Enter', 'Keep the crop as one step to undo, or double-click'], ['Esc', 'Cancel'], ['Shift', 'Keep the shape while dragging']]],
     ['Photos', [[`${cmd} V`, 'Open a copied picture'], [`${cmd} C`, 'Copy the picture'], ['B', 'Hold to see the original'], ['← → ↑ ↓', 'Move the brush, or the corner that is in focus'], ['Space, S', 'Paint, or take the source, with the brush']]],
     ['Video and sound', [['Space', 'Play or pause'], ['← →', 'One frame or step back or forward'], ['J, K, L', 'A second back, pause and play, for videos'], [`S or ${cmd} K`, 'Split, in Cut and split'], ['Delete', 'Leave out the part clicked on the timeline'], ['Shift ← →', 'One second back or forward'], ['Home, End', 'To the start or end'], ['I, O', 'Start and end of a trim, for videos']]],
   ]);

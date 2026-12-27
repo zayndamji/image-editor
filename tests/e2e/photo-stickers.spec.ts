@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { apply, expect, look, open, picture, save, test, tool } from './helpers';
+import { expect, look, open, picture, save, test, tool } from './helpers';
 
 async function start(page: Page, name: string) {
   await open(page, { name: 'a.png', buffer: await picture(page, 400, 400, 'image/png', true) });
@@ -9,7 +9,7 @@ const click = async (page: Page, x: number, y: number) => {
   const box = (await page.getByLabel(/^Preview of/).boundingBox())!;
   await page.mouse.click(box.x + x * box.width, box.y + y * box.height);
 };
-const file = async (page: Page, ...points: [number, number][]) => { await apply(page); return (await look(page, (await save(page)).bytes, ...points)).at; };
+const file = async (page: Page, ...points: [number, number][]) => { return (await look(page, (await save(page)).bytes, ...points)).at; };
 
 test('places numbered markers that count up', async ({ editor: page }) => {
   await start(page, 'Draw and annotate');

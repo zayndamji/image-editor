@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { apply, drag, expect, look, open, save, test, tool } from './helpers';
+import { drag, expect, look, open, save, test, tool } from './helpers';
 
 /** Two flat halves with the same grain on every run. */
 async function grainy(page: Page) {
@@ -49,11 +49,9 @@ test('blurs along the chosen direction', async ({ editor: page }) => {
   await page.getByRole('button', { name: 'Motion', exact: true }).click();
   await fill(page, 'Strength', '100');
   await fill(page, 'Direction', '90');
-  await apply(page);
   let { at } = await look(page, (await save(page)).bytes, [0.51, 0.5]);
   expect(at[0][0]).toBe(255); // up and down leaves the upright edge alone
   await fill(page, 'Direction', '0');
-  await apply(page);
   ({ at } = await look(page, (await save(page)).bytes, [0.51, 0.5]));
   expect(at[0][0]).toBeGreaterThan(120);
   expect(at[0][0]).toBeLessThan(180);
@@ -65,12 +63,10 @@ test('zooms and spins around a clicked point', async ({ editor: page }) => {
   await fill(page, 'Strength', '100');
   await drag(page, [0.25, 0.5]);
   await expect(page.getByLabel('Center across value')).toHaveValue(/^2[45]/);
-  await apply(page);
   let { at } = await look(page, (await save(page)).bytes, [0.255, 0.502], [0.9, 0.5]);
   expect(Math.abs(at[0][0] - 127)).toBeGreaterThan(80);
   expect(Math.abs(at[1][0] - 127)).toBeLessThan(70);
   await page.getByRole('button', { name: 'Spin' }).click();
-  await apply(page);
   ({ at } = await look(page, (await save(page)).bytes, [0.255, 0.502], [0.9, 0.502]));
   expect(Math.abs(at[0][0] - 127)).toBeGreaterThan(80);
 });
@@ -79,7 +75,6 @@ test('blurs around a drawn part only', async ({ editor: page }) => {
   await start(page, 'Background blur', await stripes(page));
   await drag(page, [0.3, 0.3], [0.7, 0.7]);
   await fill(page, 'Blur', '60');
-  await apply(page);
   const { at } = await look(page, (await save(page)).bytes, [0.503, 0.5], [0.513, 0.5], [0.103, 0.1], [0.113, 0.1]);
   expect(Math.abs(at[0][0] - at[1][0])).toBe(255);
   expect(Math.abs(at[2][0] - at[3][0])).toBeLessThan(40);
@@ -88,10 +83,8 @@ test('blurs around a drawn part only', async ({ editor: page }) => {
 test('blurs the background of the selected area, which it can take over', async ({ editor: page }) => {
   await start(page, 'Select an area', await stripes(page));
   await page.getByRole('button', { name: 'Start in the middle' }).click();
-  await apply(page);
   await tool(page, 'Background blur');
   await page.getByRole('button', { name: 'Keep the selected area sharp' }).click();
-  await apply(page);
   const { at } = await look(page, (await save(page)).bytes, [0.503, 0.5], [0.513, 0.5], [0.103, 0.1], [0.113, 0.1]);
   expect(Math.abs(at[0][0] - at[1][0])).toBe(255);
   expect(Math.abs(at[2][0] - at[3][0])).toBeLessThan(120);
@@ -100,7 +93,6 @@ test('blurs the background of the selected area, which it can take over', async 
 test('takes grain out and keeps the edge', async ({ editor: page }) => {
   await start(page, 'Reduce noise', await grainy(page));
   await fill(page, 'Strength', '80');
-  await apply(page);
   const points = Array.from({ length: 12 }, (_, i): [number, number] => [0.1 + i * 0.011, 0.3]);
   const { at } = await look(page, (await save(page)).bytes, ...points, [0.49, 0.5], [0.51, 0.5]);
   const flat = at.slice(0, 12).map((p) => p[0]);

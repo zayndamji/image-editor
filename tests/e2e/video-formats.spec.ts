@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { detectFormat } from '../../src/lib/files';
-import { apply, expect, save, test, tool } from './helpers';
+import { expect, save, test, tool } from './helpers';
 import { fixture, openVideo, red, watch } from './video-helpers';
 
 const press = async (page: Page, name: string) => { await page.getByRole('button', { name, exact: true }).click(); await expect(page.locator('.document')).toContainText(/smaller|larger|size|kept/i, { timeout: 25_000 }); };
@@ -26,7 +26,6 @@ test('says why it cannot copy when the picture was edited', async ({ editor: pag
   await openVideo(page, 'phone.mov');
   await tool(page, 'Looks');
   await page.getByRole('button', { name: 'Sepia', exact: true }).click();
-  await apply(page);
   await tool(page, 'Compress and convert');
   await page.getByLabel('No loss, only a new file type').check();
   await expect(page.getByText('so it has to be made again')).toBeVisible();

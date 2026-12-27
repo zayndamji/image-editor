@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { apply, expect, save, test, tool } from './helpers';
+import { expect, save, test, tool } from './helpers';
 import { openVideo, watch } from './video-helpers';
 
 /** How far two pictures are apart: the average difference, and the part of the pixels that differ clearly. */
@@ -36,12 +36,10 @@ test.describe('looks the same on a video as on a photo', () => {
     await expect(page.locator('.document')).toContainText('PNG, 240 × 320');
     await tool(page, name);
     await change(page);
-    await apply(page);
     const photo = (await save(page)).bytes;
     await page.getByRole('tab', { name: /Video/ }).click();
     await tool(page, name);
     await change(page);
-    await apply(page);
     await tool(page, 'Save frames');
     const video = (await save(page, 'Save this frame')).bytes, d = await compare(page, photo, video);
     expect(d.same).toBe(true);
@@ -58,13 +56,10 @@ test('a curve and a look reach the saved video, and the space around it stays cl
   await page.getByLabel('Height', { exact: true }).fill('320');
   await page.getByLabel('If the shape differs').selectOption('contain');
   await page.getByLabel('Space color').fill('#ff0000');
-  await apply(page);
   await tool(page, 'Looks');
   await page.getByRole('button', { name: 'Grayscale', exact: true }).click();
-  await apply(page);
   await tool(page, 'Blur and sharpen');
   await slide(page, 'Blur', 50);
-  await apply(page);
   const { at } = await watch(page, (await save(page)).bytes, 1, [0.03, 0.5], [0.3, 0.5]);
   expect(at[0][0]).toBeGreaterThan(200);
   expect(at[0][1]).toBeLessThan(60);
@@ -75,7 +70,6 @@ test('grain changes from frame to frame', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
   await tool(page, 'Blur and sharpen');
   await slide(page, 'Grain', 80);
-  await apply(page);
   await tool(page, 'Save frames');
   const one = (await save(page, 'Save this frame')).bytes;
   await page.getByRole('slider', { name: 'Position' }).focus();

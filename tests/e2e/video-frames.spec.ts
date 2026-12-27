@@ -1,6 +1,6 @@
 import { unzipSync } from 'fflate';
 import { detectFormat } from '../../src/lib/files';
-import { apply, expect, look, save, test, tool } from './helpers';
+import { expect, look, save, test, tool } from './helpers';
 import { openVideo, red } from './video-helpers';
 
 // phone.mov is 240 x 320, 4 seconds long, and red on the left.
@@ -8,7 +8,6 @@ test('saves many frames in a zip, with the edits', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
   await tool(page, 'Crop');
   await page.getByRole('button', { name: '1:1' }).click();
-  await apply(page);
   await tool(page, 'Save frames');
   await page.getByLabel('Image format').selectOption('jpeg');
   await page.getByLabel('Seconds between frames').fill('0.5');

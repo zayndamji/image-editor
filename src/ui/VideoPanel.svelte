@@ -174,7 +174,7 @@
     <label class="check"><input type="checkbox" checked={clip.mute} onchange={(e) => { setAll({ mute: e.currentTarget.checked }); }}> Remove the sound</label>
     {#if !clip.mute}<Slider label="Volume" normal={0} value={clip.volume} min={-30} max={20} step={0.5} unit="dB" onchange={(volume) => setAll({ volume })} />{/if}
     <p class="soft">On its own, this keeps the picture exactly as it is.{clip.volume > 0 ? ' Parts that were already loud can sound distorted.' : ''}</p>
-    <button onclick={openSound} disabled={busy || !!editor.draft || item.blank}>{busy ? 'Opening…' : 'Open the sound in Audio'}</button>
+    <button onclick={openSound} disabled={busy || item.blank}>{busy ? 'Opening…' : 'Open the sound in Audio'}</button>
     <p class="soft">There you can cut it, or save it as MP3. It keeps this video's cuts, speed and volume.</p>
     {#if note}<p role="alert">{note}</p>{/if}
   {:else}<p>This video has no sound.</p>{/if}

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
-import { apply, compress, expect, look, open, picture, save, test, tool } from './helpers';
+import { applyToAll, compress, expect, look, open, picture, save, test, tool } from './helpers';
 
 const fixture = (name: string) => readFile(new URL(`../fixtures/${name}`, import.meta.url));
 const upscaled = (page: Page) => expect(page.getByText(/^Upscaling…/)).toHaveCount(0, { timeout: 25_000 });
@@ -20,7 +20,7 @@ test("upscales exactly as the model author's version does", async ({ editor: pag
   await tool(page, 'AI upscaler');
   await page.getByRole('button', { name: '4×' }).click();
   await expect(page.getByText('90 × 60 becomes 360 × 240 px')).toBeVisible();
-  await apply(page);
+  await page.getByRole('button', { name: 'Upscale', exact: true }).click();
   await upscaled(page);
   expect(await difference(page, (await save(page)).bytes, await fixture('upscale-expected.png'))).toBeLessThanOrEqual(4);
 });
@@ -31,20 +31,17 @@ test('upscales a crop, then resizes and recolours it', async ({ editor: page }) 
   await page.getByRole('button', { name: '1:1' }).click();
   await page.getByLabel('Width').fill('200');
   await page.getByLabel('Width').press('Tab');
-  await apply(page);
   await tool(page, 'AI upscaler');
   await page.getByRole('button', { name: '2×' }).click();
-  await apply(page);
+  await page.getByRole('button', { name: 'Upscale', exact: true }).click();
   await upscaled(page);
   expect(await look(page, (await save(page)).bytes)).toMatchObject({ w: 400, h: 400 });
   await tool(page, 'Rotate');
   await page.getByRole('button', { name: 'Turn right' }).click();
-  await apply(page);
   await tool(page, 'Resize');
   await page.getByLabel('Resize by').selectOption('width');
   await page.getByLabel('Pixels').fill('300');
   await page.getByLabel('Pixels').press('Tab');
-  await apply(page);
   await tool(page, 'Compress');
   await compress(page, 'jpeg');
   expect(await look(page, (await save(page)).bytes)).toMatchObject({ w: 300, h: 300 });
@@ -59,7 +56,7 @@ test('keeps clear areas clear', async ({ editor: page }) => {
   await open(page, { name: 'half.png', buffer: await picture(page, 80, 60, 'image/png', true) });
   await tool(page, 'AI upscaler');
   await page.getByRole('button', { name: '2×' }).click();
-  await apply(page);
+  await page.getByRole('button', { name: 'Upscale', exact: true }).click();
   await upscaled(page);
   const { w, h, at } = await look(page, (await save(page)).bytes, [0.2, 0.5], [0.8, 0.5], [0.48, 0.5]);
   expect([w, h]).toEqual([160, 120]);
@@ -73,7 +70,7 @@ test('upscales every image in a zip', async ({ editor: page }) => {
   await open(page, { name: 'a.png', buffer }, { name: 'b.png', buffer });
   await tool(page, 'AI upscaler');
   await page.getByRole('button', { name: '2×' }).click();
-  await apply(page, true);
+  await applyToAll(page);
   await upscaled(page);
   const { unzipSync } = await import('fflate');
   const files = unzipSync((await save(page, 'Save all 2 as a zip')).bytes);
@@ -85,7 +82,7 @@ test('stops when asked', async ({ editor: page }) => {
   await open(page, { name: 'photo.jpg', buffer: await picture(page, 2400, 1600) });
   await tool(page, 'AI upscaler');
   await page.getByRole('button', { name: '2×' }).click();
-  await apply(page);
+  await page.getByRole('button', { name: 'Upscale', exact: true }).click();
   await page.getByRole('button', { name: 'Stop' }).click();
   await upscaled(page);
   await expect(page.getByText(/2400 × 1600 px/)).toBeVisible();

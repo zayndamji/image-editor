@@ -17,7 +17,6 @@ test('tries three seconds before all of it', async ({ editor: page }) => {
   await tool(page, 'Speed and direction');
   await page.getByLabel('Speed value').fill('50');
   await page.getByLabel('Speed value').blur();
-  await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await tool(page, 'Compress and convert');
   await page.getByRole('button', { name: 'Try 3 seconds from here' }).click();
   await expect(page.getByText(/^These 3 seconds are .* so the whole would be about/)).toBeVisible({ timeout: 20_000 });
@@ -39,7 +38,6 @@ test('sets the trim with I and O', async ({ editor: page }) => {
   await page.keyboard.press('Shift+ArrowRight');
   await page.keyboard.press('o');
   await expect(page.getByText('0:01.0 will be kept')).toBeVisible();
-  await page.getByRole('button', { name: 'Apply', exact: true }).click();
   expect(Math.abs((await watch(page, (await save(page)).bytes)).duration - 1)).toBeLessThan(0.1);
 });
 

@@ -45,10 +45,8 @@ export async function open(page: Page, ...files: { name: string; buffer: Buffer 
 export async function done(page: Page) {
   await expect(page.getByText(/^(Working|Opening)…/)).toHaveCount(0, { timeout: 45_000 });
 }
-/** Makes the open tool's changes real, for this image or all of them. */
-export async function apply(page: Page, all = false) {
-  await page.getByRole('button', all ? { name: /^Apply to all/ } : { name: 'Apply', exact: true }).click();
-}
+/** Does what the open tool changed to all open files. For the one on screen, a change needs nothing more. */
+export async function applyToAll(page: Page) { await page.getByRole('button', { name: /^Apply to all/ }).click(); }
 export async function compress(page: Page, format?: string) {
   if (format) await page.getByLabel('Format').selectOption(format);
   await page.locator('.apply').getByRole('button', { name: /^(Compress|Convert to [\w ]+)$/ }).click(); // only the file on screen

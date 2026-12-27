@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { apply, expect, save, test, tool } from './helpers';
+import { expect, save, test, tool } from './helpers';
 import { hear, openVideo, watch } from './video-helpers';
 
 /** A WAV of a steady tone. */
@@ -25,7 +25,6 @@ test('adds music from a chosen moment, and leaves the picture as it is', async (
   await tool(page, 'Music and voice');
   await add(page, 3000, 1);
   await fill(page, 'Starts at', '1.5');
-  await apply(page);
   const out = await save(page);
   expect(out.name).toBe('phone-edited.mov');
   expect(await watch(page, out.bytes)).toMatchObject({ w: 240, h: 320, sound: true });
@@ -40,14 +39,12 @@ test('repeats music under a silent, cut video, quieter and faded', async ({ edit
   await tool(page, 'Trim');
   await page.getByLabel('Start', { exact: true }).first().fill('1');
   await page.getByLabel('Start', { exact: true }).first().blur();
-  await apply(page);
   await tool(page, 'Music and voice');
   await add(page, 2000, 0.7);
   await page.getByLabel('Repeat until the end').check();
   await fill(page, 'Volume value', '-6');
   await fill(page, 'Fade out value', '1');
   await page.getByLabel("Remove the video's own sound").check();
-  await apply(page);
   const { bytes } = await save(page);
   expect(Math.abs((await hear(page, bytes)).seconds - 3)).toBeLessThan(0.1);
   const loud = await pitch(page, bytes, 2000, 0.8, 1.3);
@@ -60,7 +57,6 @@ test('compresses a video with music, to WebM', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
   await tool(page, 'Music and voice');
   await add(page, 3000, 10);
-  await apply(page);
   await tool(page, 'Compress and convert');
   await page.getByRole('button', { name: 'Compress', exact: true }).click();
   await expect(page.locator('.document')).toContainText('WebM', { timeout: 25_000 });

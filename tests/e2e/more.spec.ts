@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { unzipSync } from 'fflate';
 import { detectFormat } from '../../src/lib/files';
-import { apply, compress, done, expect, look, open, picture, save, test, tool } from './helpers';
+import { applyToAll, compress, done, expect, look, open, picture, save, test, tool } from './helpers';
 
 const fixture = (name: string) => ({ name, buffer: readFileSync(new URL(`../fixtures/${name}`, import.meta.url)) });
 const near = (a: number[], b: number[], by: number) => a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= by);
@@ -77,7 +77,6 @@ test('makes an animation, then edits it without losing its frames', async ({ edi
   await open(page, { name: 'a.png', buffer: await picture(page, 200, 100, 'image/png') }, { name: 'b.png', buffer: await picture(page, 200, 100, 'image/png', true) });
   await tool(page, 'Rotate and flip'); // so the two frames differ
   await page.getByRole('button', { name: 'Flip across' }).click();
-  await apply(page);
   await tool(page, 'Join images');
   await page.getByLabel('Arrange as').selectOption('animation');
   await page.getByRole('button', { name: 'Join 2 images' }).click();
@@ -86,10 +85,8 @@ test('makes an animation, then edits it without losing its frames', async ({ edi
   await tool(page, 'Animation');
   await page.getByLabel('Speed', { exact: true }).fill('200');
   await page.getByLabel('Play backwards').check();
-  await apply(page);
   await tool(page, 'Resize');
   await page.getByLabel('Resize by').selectOption('percent');
-  await apply(page);
   const f = await frames(page, (await save(page)).bytes);
   expect(f.map(({ ms, w, h }) => [ms, w, h])).toEqual([[250, 100, 50], [250, 100, 50]]);
   expect(near(f[0].at, [221, 0, 0], 12)).toBe(true); // backwards: b, whose left side is red, comes first
@@ -104,7 +101,7 @@ test('puts a picture on every image and can undo it', async ({ editor: page }) =
   await tool(page, 'Picture on top');
   const logo = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="#fff"/></svg>');
   await page.getByLabel('Add a picture').setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: logo });
-  await apply(page, true);
+  await applyToAll(page);
   const zip = unzipSync(new Uint8Array((await save(page, 'Save all 2 as a zip')).bytes));
   for (const file of Object.values(zip)) expect((await look(page, Buffer.from(file), [0.45, 0.5])).at[0]).toEqual([255, 255, 255, 255]);
   await page.keyboard.press('ControlOrMeta+z');
@@ -157,7 +154,6 @@ test('works on each photo separately: its edits, its format and its compression'
   await format.selectOption('jpeg');
   await tool(page, 'Rotate and flip');
   await page.getByRole('button', { name: 'Turn right' }).click();
-  await apply(page);
   await expect(page.locator('.document')).toContainText('200 × 300 px, edited');
   await show('one');
   await expect(page.locator('.document')).toContainText('WebP, 300 × 200');

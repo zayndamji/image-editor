@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { detectFormat } from '../../src/lib/files';
-import { apply, compress, done, expect, look, open, picture, save, test, tool } from './helpers';
+import { compress, done, expect, look, open, picture, save, test, tool } from './helpers';
 
 const folder = () => mkdtempSync(join(tmpdir(), 'fmt-'));
 const near = (a: number[], b: number[], by = 8) => a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= by);
@@ -30,7 +30,6 @@ test('saves TIFF without loss, with transparency and chosen details, and opens i
   await page.getByLabel('Author', { exact: true }).fill('Ada');
   await page.getByLabel('DPI, for printing').fill('300');
   await page.getByLabel('DPI, for printing').press('Tab');
-  await apply(page);
   await tool(page, 'Compress and convert');
   await compress(page, 'tiff');
   await expect(page.getByText('This browser can’t show it')).toBeVisible();

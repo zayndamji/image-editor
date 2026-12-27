@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { unzipSync } from 'fflate';
 import type { Page } from '@playwright/test';
 import { photos } from '../photos/fetch.mjs';
-import { apply, expect, save, test, tool } from './helpers';
+import { applyToAll, expect, save, test, tool } from './helpers';
 
 // Real photos, all 20 open at once. Skipped until `npm run photos` has downloaded them.
 const file = (name: string) => new URL(`../photos/${name}`, import.meta.url);
@@ -59,14 +59,14 @@ test('crops, resizes and recolours 20 photos together', async ({ editor: page })
   await openAll(page);
   await tool(page, 'Crop');
   await page.getByRole('button', { name: '1:1' }).click();
-  await apply(page, true);
+  await applyToAll(page);
   await tool(page, 'Resize');
   await page.getByLabel('Resize by').selectOption('width');
   await page.getByLabel('Pixels').fill('600');
   await page.getByLabel('Pixels').press('Tab');
-  await apply(page, true);
+  await applyToAll(page);
   await tool(page, 'Looks');
   await page.getByRole('button', { name: 'Sepia' }).click();
-  await apply(page, true);
+  await applyToAll(page);
   expect(await sizes(page, await saveAll(page))).toEqual(photos.map(() => ({ w: 600, h: 600 })));
 });

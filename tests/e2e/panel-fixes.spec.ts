@@ -8,7 +8,6 @@ test('calls taking a tool’s edits off Reset', async ({ editor: page }) => {
   await tool(page, 'Blur and sharpen');
   await page.getByLabel('Grain value').fill('30');
   await page.getByLabel('Grain value').press('Tab');
-  await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await page.getByRole('complementary', { name: 'Options' }).getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(page.getByLabel('Grain value')).toHaveValue('0');
 });
@@ -74,7 +73,6 @@ test('puts new text beside the last one, not on it', async ({ editor: page }) =>
   await open(page, await small(page));
   await tool(page, 'Text');
   for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Add text' }).click();
-  await page.getByRole('button', { name: 'Apply', exact: true }).click();
   const bytes = (await save(page)).bytes;
   expect(bytes.length).toBeGreaterThan(0);
 });
@@ -93,7 +91,6 @@ test('keeps the rarer color sliders under More, open once one is in use', async 
   await expect(tint).toBeHidden();
   await page.getByText('More', { exact: true }).click();
   await tint.fill('20');
-  await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await tool(page, 'Crop');
   await tool(page, 'Adjust color');
   await expect(tint).toBeVisible();

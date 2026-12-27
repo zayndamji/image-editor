@@ -6,7 +6,7 @@
   import { editor, videoEngine, type Item } from './store.svelte';
 
   let { item }: { item: Item } = $props();
-  const duration = $derived(item.video!.info.duration), clip = $derived(editor.view(item).clip), parts = $derived(clip.parts), apart = $derived(keptParts(item.doc.clip, duration, true));
+  const duration = $derived(item.video!.info.duration), clip = $derived(editor.view(item).clip), parts = $derived(clip.parts), apart = $derived(keptParts(clip, duration, true));
   let count = $state(2), note = $state(''), busy = $state(''), threshold = $state(-40), pause = $state(0.6), sensitivity = $state(50), finding = $state(false), progress = $state(0), stop: AbortController | null = null;
   const set = (label: string, next: VideoPart[]) => editor.edit(`parts-${label}`, (d, i) => (i === item ? { ...d, clip: { ...d.clip, parts: next } } : d));
   function split() {
@@ -32,11 +32,11 @@
     note = '';
     progress = 0;
     stop = new AbortController();
-    const list = apart, base = item.name.replace(/\.[^.]+$/, ''), files: { name: string; data: Uint8Array }[] = [];
+    const list = apart, edits = editor.view(item), base = item.name.replace(/\.[^.]+$/, ''), files: { name: string; data: Uint8Array }[] = [];
     try {
       const { convertVideo } = await videoEngine();
       for (const [n, { start, end }] of list.entries()) {
-        const doc = { ...item.doc, clip: { ...item.doc.clip, start, end, parts: [], fast: false } };
+        const doc = { ...edits, clip: { ...edits.clip, start, end, parts: [], fast: false } };
         const made = await convertVideo(item.original, doc, item.video!.info, item.output, (p) => { progress = (n + p) / list.length; }, stop.signal);
         files.push({ name: `${base}-${n + 1}.${made.to}`, data: new Uint8Array(await made.blob.arrayBuffer()) });
         if (files.reduce((sum, f) => sum + f.data.length, 0) > 1.5e9) throw new Error('These parts are too large for one zip. Compress the video first, or save fewer parts.');
@@ -87,7 +87,7 @@
   <p class="soft">{busy}… {Math.round(progress * 100)}%</p>
   <progress value={progress} aria-label="Progress"></progress>
   <button onclick={() => stop?.abort()}>Stop</button>
-{:else if apart.length > 1}<button onclick={saveApart} disabled={!!editor.draft}>Save {apart.length} parts as separate files</button>{/if}
+{:else if apart.length > 1}<button onclick={saveApart}>Save {apart.length} parts as separate files</button>{/if}
 
 <style>
   .at { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-items: end; }

@@ -43,7 +43,6 @@ test('copies the picture with its edits', async ({ editor: page, context }) => {
   await page.getByLabel('Resize by').selectOption('width');
   await page.getByLabel('Pixels').fill('150');
   await page.getByLabel('Pixels').blur();
-  await page.getByRole('button', { name: 'Apply', exact: true }).click();
   await page.getByRole('button', { name: 'Copy', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible();
   const size = await page.evaluate(async () => { const [i] = await navigator.clipboard.read(), b = await createImageBitmap(await i.getType('image/png')); return [b.width, b.height]; });

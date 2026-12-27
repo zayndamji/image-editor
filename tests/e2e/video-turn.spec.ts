@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { apply, expect, open, save, test, tool } from './helpers';
+import { expect, open, save, test, tool } from './helpers';
 import { fixture, hear, watch } from './video-helpers';
 
 /** Two clips of one color each, from phone.mov: 1 second of red covered in blue, and 1 of green. */
@@ -16,11 +16,9 @@ async function twoClips(page: Page) {
     await page.mouse.move(r.x + r.width - 1, r.y + r.height - 1, { steps: 3 });
     await page.mouse.up();
     await page.getByLabel('Color', { exact: true }).fill(color);
-    await apply(page);
     await tool(page, 'Trim');
     await page.getByLabel('End', { exact: true }).first().fill('2');
     await page.getByLabel('End', { exact: true }).first().blur();
-    await apply(page);
   }
   await tool(page, 'Join clips');
 }

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { apply, compress, expect, open, save, test, tool } from './helpers';
+import { compress, expect, open, save, test, tool } from './helpers';
 
 const folder = () => mkdtempSync(join(tmpdir(), 'meta-'));
 /** A sideways JPEG with camera, date, author, place, comment and 72 DPI, made by Pillow. */
@@ -58,7 +58,6 @@ test('keeps and edits what is chosen without touching the pixels, and undoes it'
   await page.getByLabel('Date and time taken').fill('2020-01-02T03:04:05');
   await page.getByLabel('DPI, for printing').fill('300');
   await page.getByLabel('DPI, for printing').press('Tab');
-  await apply(page);
   const saved = await save(page), out = read(saved.bytes, 'o.jpg');
   expect(out).toMatchObject({ make: 'Acme', artist: 'Grace Hopper', date: '2020:01:02 03:04:05', copyright: null, software: null, place: null, dpi: 300, turn: 6 });
   expect(saved.bytes.includes('hidden words')).toBe(false);
@@ -74,7 +73,6 @@ test('writes the kept details into other formats, turned the right way, and says
   await tool(page, 'Metadata');
   await page.getByLabel('Author and copyright').check();
   await page.getByLabel('Location').check();
-  await apply(page);
   await tool(page, 'Compress and convert');
   for (const format of ['png', 'webp', 'jpeg']) {
     await compress(page, format);

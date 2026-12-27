@@ -32,7 +32,7 @@
       {:else if big(doc, 4)}<p class="soft">4× would be too large. Crop the image first to use it.</p>{/if}
       {#if doc.upscale.scale > 1 && !item.blank}<p>{size.crop.w} × {size.crop.h} becomes {size.crop.w * doc.upscale.scale} × {size.crop.h * doc.upscale.scale} px</p>{/if}
       {#if left}<p class="soft">Apply to all leaves out {left} of the open files, because they are videos, animations or too large.</p>{/if}
-      <p class="soft">Runs on this computer when you apply it, and larger images take longer. Until then the preview is an ordinary enlargement.</p>
+      <p class="soft">Runs on this computer when you press Upscale, and larger images take longer. Until then the preview is an ordinary enlargement.</p>
       <p class="soft">It is made for photos. Added detail is a guess, so check small text and faces.</p>
     {/if}
   {/await}

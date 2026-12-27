@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { apply, expect, open, picture, test, tool } from './helpers';
+import { expect, open, picture, test, tool } from './helpers';
 
 async function start(page: Page) {
   await open(page, { name: 'a.png', buffer: await picture(page, 300, 200, 'image/png') });
@@ -32,7 +32,6 @@ test('shows the original while a button or a key is held', async ({ editor: page
 
 test('splits the view into before and after, in any tool, after applying too', async ({ editor: page }) => {
   await start(page);
-  await apply(page);
   await page.getByRole('button', { name: 'Split view' }).click();
   await expect(page.getByLabel('Original picture')).toBeVisible();
   await expect(page.getByRole('slider', { name: 'Before and after position' })).toBeVisible();

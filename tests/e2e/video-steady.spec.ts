@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { apply, expect, save, test, tool } from './helpers';
+import { expect, save, test, tool } from './helpers';
 import { fixture } from './video-helpers';
 
 /** How far the red mark jumps from frame to frame, in shares of the width. */
@@ -30,7 +30,6 @@ test('takes the shaking out of a video', async ({ editor: page }) => {
   await tool(page, 'Steady the picture');
   await page.getByRole('button', { name: 'Measure the shaking' }).click();
   await expect(page.getByLabel('Smoothness value')).toBeVisible({ timeout: 20_000 });
-  await apply(page);
   await tool(page, 'Compress and convert');
   await page.getByLabel('Format').selectOption('webm');
   await page.getByLabel('Quality value').fill('90');

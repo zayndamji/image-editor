@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { apply, expect, look, open, picture, save, test, tool } from './helpers';
+import { expect, look, open, picture, save, test, tool } from './helpers';
 
 /** White and black halves over a clear bottom half. */
 const two = async (page: Page) => Buffer.from(await page.evaluate(async () => {
@@ -9,7 +9,7 @@ const two = async (page: Page) => Buffer.from(await page.evaluate(async () => {
   x.fillStyle = '#d00'; x.fillRect(50, 25, 100, 50);
   return [...new Uint8Array(await (await c.convertToBlob()).arrayBuffer())];
 }));
-const file = async (page: Page, ...points: [number, number][]) => { await apply(page); return (await look(page, (await save(page)).bytes, ...points)).at; };
+const file = async (page: Page, ...points: [number, number][]) => { return (await look(page, (await save(page)).bytes, ...points)).at; };
 
 test('replaces one color with another', async ({ editor: page }) => {
   await open(page, { name: 'a.png', buffer: await two(page) });
