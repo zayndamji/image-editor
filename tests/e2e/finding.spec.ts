@@ -75,3 +75,10 @@ test('closing a file moves the keyboard to the next one, then to the button that
   await page.getByRole('button', { name: 'Close two.png' }).press('Enter');
   await expect(page.getByRole('button', { name: 'Choose files' })).toBeFocused();
 });
+
+test('on a phone with nothing open, the only button under the options opens a file', async ({ editor: page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await tool(page, 'Adjust color');
+  await expect(page.getByRole('button', { name: 'Open an image' })).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeHidden();
+});

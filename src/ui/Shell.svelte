@@ -184,7 +184,7 @@
     .finder { display: none; } .finder, .tools, aside { border-right: 0; }
     .tiles { display: flex; overflow-x: auto; scrollbar-width: none; padding: 0 4px; border: 0; border-top: 1px solid var(--line); } .tile { flex: 1 0 76px; padding: 7px 0 6px; }
     .shell.all { grid-template: 'finder' auto 'tools' minmax(0, 1fr) 'rail' auto / minmax(0, 1fr); } .all .finder { display: block; } .all .tools { grid-area: tools; } .all aside, .all .work { display: none; } .row { padding-block: 11px; }
-    aside { border-top: 1px solid var(--line); } aside header { min-height: 36px; padding-top: 6px; } .options { padding: 6px 16px 12px; } .options :global(.apply), .open { padding: 8px 0 12px; margin-bottom: -12px; bottom: -12px; } .options :global(.apply) { display: flex; } .options :global(.apply button) { flex: 1; }
+    aside { border-top: 1px solid var(--line); } aside header { min-height: 36px; padding-top: 6px; } .options { padding: 6px 16px 12px; } .options :global(.apply), .open { padding: 8px 0 12px; margin-bottom: -12px; bottom: -12px; } .options:not(.waiting) :global(.apply) { display: flex; } .open p { display: none; } .options :global(.apply button) { flex: 1; }
     .document :global(.line) { padding: 4px 8px; gap: 4px; min-height: 46px; } .document :global(.main) { min-width: 64px; }
     .files:not(:has(.file + .file)) .show { padding-block: 4px; } .files:not(:has(.file + .file)) .show img { display: none; } .files:not(:has(.file + .file)) .show span { width: 190px; }
   }
