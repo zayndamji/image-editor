@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Doc } from '../lib/doc';
-  import { perspectiveRect, shapeAround, type Distort } from '../lib/warp';
+  import { perspectiveRect, withPerspective, type Distort } from '../lib/warp';
   import Slider from './Slider.svelte';
   import { editor, type Item } from './store.svelte';
 
@@ -9,10 +9,7 @@
   const set = (change: Partial<Distort>) => editor.edit(`distort-${Object.keys(change)}`, (d) => ({ ...d, distort: { ...d.distort, ...change } }));
   const sliders = [['skewX', 'Skew across', -100], ['skewY', 'Skew down', -100], ['swirl', 'Swirl', -100], ['wave', 'Wave', 0]] as const;
   function keepOnly(only: boolean) {
-    editor.edit('perspective-only', (d, i) => {
-      if (!d.perspective) return d;
-      return { ...d, perspective: { ...d.perspective, only }, shape: only ? shapeAround(d.shape, perspectiveRect(d.perspective.corners, i.w, i.h), i.w, i.h) : { ...d.shape, crop: null } };
-    });
+    editor.edit('perspective-only', (d, i) => (d.perspective ? { ...d, ...withPerspective(d, d.perspective.corners, only, i.w, i.h) } : d));
   }
 </script>
 

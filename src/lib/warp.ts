@@ -5,8 +5,8 @@ import { apply, matrix, orientedSize, type Edits, type Rect } from './geometry';
 
 /** Top left, top right, bottom right, bottom left. */
 export type Corners = [[number, number], [number, number], [number, number], [number, number]];
-/** `only` also crops to the straightened rectangle. */
-export interface Perspective { corners: Corners; only: boolean }
+/** `only` also crops to the straightened rectangle. `was` is the shape before, for when it is taken away again. */
+export interface Perspective { corners: Corners; only: boolean; was?: Edits }
 /** All from -100 to 100, apart from `wave` (0 to 100) and its `length`, a percentage of the shorter side. */
 export interface Distort { skewX: number; skewY: number; swirl: number; wave: number; length: number; lens: number }
 export const noDistort: Distort = { skewX: 0, skewY: 0, swirl: 0, wave: 0, length: 20, lens: 0 };
@@ -29,6 +29,19 @@ export function shapeAround(e: Edits, r: Rect, W: number, H: number): Edits {
   const a = apply(m, r.x, r.y), b = apply(m, r.x + r.w, r.y + r.h);
   return { ...e, angle: 0, crop: { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) } };
 }
+
+type Shaped = { perspective: Perspective | null; shape: Edits };
+/** The crop and angle from before perspective was straightened, unless the picture was turned or flipped since. */
+const shapeBefore = ({ perspective: p, shape: s }: Shaped): Edits => {
+  if (!p) return s;
+  const was = p.was, same = was && was.turns === s.turns && was.flipH === s.flipH && was.flipV === s.flipV;
+  return same ? was : { ...s, crop: null };
+};
+export function withPerspective(d: Shaped, corners: Corners, only: boolean, W: number, H: number): Shaped {
+  const was = d.perspective?.was ?? d.shape;
+  return { perspective: { corners, only, was }, shape: only ? shapeAround(d.shape, perspectiveRect(corners, W, H), W, H) : { ...shapeBefore(d), angle: 0 } };
+}
+export const withoutPerspective = (d: Shaped): Shaped => ({ perspective: null, shape: shapeBefore(d) });
 
 /** The transform that takes the four corners of one shape to those of another (a homography). */
 function projection(from: number[][], to: number[][]): (x: number, y: number) => [number, number] {

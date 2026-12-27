@@ -22,6 +22,7 @@
     "@mediabunny/aac-encoder": "^1.66.8",
     "@mediabunny/flac-encoder": "^1.66.8",
     "@mediabunny/mp3-encoder": "^1.66.8",
+    "ag-psd": "34.2.6",
     "fflate": "^0.8.4",
     "gifenc": "^1.0.3",
     "lean-qr": "2.7.4",

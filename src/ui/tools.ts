@@ -1,6 +1,7 @@
 import { defaultDoc, type Doc, type Effects } from '../lib/doc';
+import { withoutPerspective } from '../lib/warp';
 
-export type ToolId = 'area' | 'retouch' | 'perspective' | 'distort' | 'motion' | 'bokeh' | 'denoise' | 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'green' | 'steady' | 'slideshow' | 'fade' | 'record' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips' | 'recolor' | 'code' | 'collage' | 'zip' | 'meta';
+export type ToolId = 'area' | 'retouch' | 'perspective' | 'distort' | 'motion' | 'bokeh' | 'denoise' | 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'green' | 'steady' | 'slideshow' | 'fade' | 'record' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips' | 'recolor' | 'code' | 'collage' | 'zip' | 'meta' | 'pages' | 'svg';
 export interface Tool { id: ToolId; name: string; group: string; words: string[]; for?: 'video' | 'both' }
 
 /** `words` are the things people look for. Search shows the matching one next to the tool. */
@@ -8,6 +9,8 @@ export const tools: Tool[] = [
   { id: 'compress', name: 'Compress and convert', for: 'both', group: 'File', words: ['MP4', 'video to GIF', 'video to animated WebP', 'MOV to MP4', 'MP4 to WebM', 'WebM to MP4', 'target size in MB', 'optimize', 'reduce file size', 'quality', 'target size in KB', 'PNG to JPG', 'JPG to PNG', 'WebP to JPG', 'WebP to PNG', 'JPG to WebP', 'PNG to WebP', 'AVIF to JPG', 'AVIF to PNG', 'JPG to AVIF', 'PNG to AVIF', 'SVG to PNG', 'BMP to PNG', 'GIF to PNG', 'PNG to GIF', 'JPG to GIF', 'WebP to GIF', 'HEIC to JPG', 'TIFF to JPG', 'PNG to BMP', 'JPG to BMP', 'PNG to ICO', 'favicon', 'icon', 'web manifest', 'apple touch icon', 'remove metadata', 'remove EXIF', 'remove location', 'number of colors'] },
   { id: 'details', name: 'Details', for: 'both', group: 'File', words: ['dimensions', 'file size', 'color palette', 'top colors', 'Base64', 'data URI', 'file type', 'aspect ratio', 'info'] },
   { id: 'meta', name: 'Metadata', group: 'File', words: ['EXIF', 'camera', 'date taken', 'GPS', 'location', 'author', 'copyright', 'DPI', 'PPI', 'print resolution', 'privacy', 'edit date', 'keep EXIF', 'photo information', 'software'] },
+  { id: 'pages', name: 'Pages and layers', group: 'File', words: ['TIFF pages', 'multi-page TIFF', 'HEIC burst', 'several pictures', 'PSD layers', 'Photoshop', 'PSD to PNG', 'TIFF to PNG'] },
+  { id: 'svg', name: 'Edit SVG', group: 'File', words: ['SVG editor', 'recolor SVG', 'resize SVG', 'clean SVG', 'minify SVG', 'optimize SVG', 'vector', 'remove scripts', 'icon color'] },
   { id: 'zip', name: 'ZIP files', for: 'both', group: 'File', words: ['unzip', 'open a ZIP', 'extract from ZIP', 'archive', 'compressed folder', 'CBZ'] },
   { id: 'trim', name: 'Trim', for: 'video', group: 'Video', words: ['cut', 'shorten', 'start', 'end', 'length', 'clip'] },
   { id: 'parts', name: 'Cut and split', for: 'video', group: 'Video', words: ['remove the middle', 'cut out a part', 'delete a section', 'split into parts', 'separate files', 'keep parts', 'divide', 'segments', 'scissors', 'cut silence', 'remove silent parts', 'jump cuts', 'scene detection', 'split at scenes'] },
@@ -100,7 +103,7 @@ export function inUse(id: ToolId, d: Doc) {
 export function resetTool(id: ToolId, d: Doc): Doc {
   switch (id) {
     case 'crop': return { ...d, shape: { ...d.shape, crop: null, circle: false } };
-    case 'perspective': return { ...d, perspective: null, shape: d.perspective?.only ? { ...d.shape, crop: null } : d.shape };
+    case 'perspective': return { ...d, ...withoutPerspective(d) };
     case 'rotate': return { ...d, shape: defaultDoc.shape };
     case 'looks': return { ...d, effects: { ...d.effects, ...looks(defaultDoc.effects) } };
     case 'effects': return { ...d, effects: { ...defaultDoc.effects, ...looks(d.effects) } };

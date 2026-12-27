@@ -4,7 +4,7 @@ An editor for photos, videos, sound, text and PDF on one page, with a tab for ea
 
 ## What it does
 
-- Open JPG, PNG, WebP, AVIF, GIF, BMP, SVG, ICO, HEIC and TIFF, the preview picture in camera RAW files, or an image as Base64 text. Open a ZIP and take files out of it.
+- Open JPG, PNG, WebP, AVIF, GIF, BMP, SVG, ICO, HEIC and TIFF, the preview picture in camera RAW files, or an image as Base64 text. Open a ZIP and take files out of it, or choose pages and layers from TIFF, HEIC and Photoshop files. Clean, recolor and resize an SVG and keep it an SVG.
 - Open MP4, MOV, WebM and MKV videos. Play, trim, crop, rotate and resize them, change their speed or volume, or remove the sound.
 - Put text, a logo or drawings on a video, and cover or blur areas, for all of it or only between two times.
 - Take the shaking out of a video.
@@ -29,6 +29,8 @@ An editor for photos, videos, sound, text and PDF on one page, with a tab for ea
 - Turn photos into a video slideshow with fades, a slow zoom and music.
 - Make or edit an animated GIF, WebP or PNG: add, remove, reorder and time its frames, or save them.
 - See a photo's metadata, choose what to keep, and set its date, author, copyright and print resolution.
+- Straighten perspective by four corners, or skew, swirl, wave and correct fisheye.
+- Clone, heal, lighten, darken and erase with a brush.
 - Limit color, looks, blur and sharpening to an area you select. Blur the background, add motion blur, or take out noise.
 - Make a free-form collage, or a QR code or barcode, and read the codes in a picture.
 - See dimensions and main colors, or copy an image as Base64.

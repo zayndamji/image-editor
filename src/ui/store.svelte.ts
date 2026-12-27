@@ -10,12 +10,14 @@ import { detectFormat, formatName, isVideo, outputName, sameFormat, uniqueNames,
 import type { Area } from '../lib/area';
 import type { Pieces } from '../lib/cuts';
 import type { Stroke } from '../lib/retouch';
+import { movePlaces } from '../lib/places';
 import type { Histogram } from '../lib/histogram';
 import { covers, noUpscale, tooLarge, wanted, type Wanted } from '../lib/upscale';
 import { onlySound } from '../engine/video-protocol';
 import { defaultVideoSettings, type VideoInfo } from '../lib/video';
 import { remember } from './remember.svelte';
 import { tabs } from './tabs.svelte';
+import { codes } from './codes-state.svelte';
 import { findPreview, withOrientation } from '../lib/raw';
 import type { ToolId } from './tools';
 
@@ -43,6 +45,8 @@ export class Item {
   get tried() { const t = this.trial; return t && t.doc === this.doc && t.settings === JSON.stringify(editor.settings) ? t : null; }
   /** Where a video is paused or playing, in seconds. */
   time = $state(0);
+  /** How many pages, pictures or layers the file holds, when known. */
+  several = 0;
   /** Made here, for example by joining, so it can be saved without further edits. */
   fresh = $state(false);
   private job: { doc: Doc; output: Settings | null; promise: Promise<Result | null>; stop: () => void } | null = null;
@@ -252,6 +256,7 @@ class Editor {
       try {
         const item = await read(file);
         if (item.format === 'raw' && item.w * item.h < 2e6) failed.push(`${file.name} holds only a small preview, ${item.w} × ${item.h} px.`);
+        if (item.several > 1 && item.format !== 'psd') failed.push(`${file.name} holds ${item.several} ${item.format === 'tiff' ? 'pages' : 'pictures'}. Choose others in Pages and layers.`);
         const kind = item.video ? 'video' : 'photo', room = rooms[kind];
         if (rooms !== this.rooms) { discard(item); continue; } // everything was closed meanwhile
         room.items = [...room.items, item];
@@ -323,7 +328,7 @@ class Editor {
     if (!draft || !this.chosen) return;
     const only = this.chosen;
     this.discard();
-    this.change(() => { for (const i of all ? this.items : [only]) i.doc = draft.get(i.id) ?? i.doc; });
+    this.change(() => { for (const i of all ? this.items : [only]) { const next = draft.get(i.id); if (next) i.doc = i === only || i.video ? next : movePlaces(i.doc, next, only, i); } });
   }
   /** Applies the draft that was left behind. */
   applyLeft() {
@@ -452,6 +457,7 @@ function discard(item: Item) {
   for (const url of [item.thumb, item.video?.url, item.result?.url]) if (url) URL.revokeObjectURL(url);
   item.result = item.made = null;
   item.setTrial(null);
+  if (codes.read?.id === item.id) codes.read = null;
 }
 
 export function download(url: string, name: string) {
@@ -465,19 +471,35 @@ async function read(file: File): Promise<Item> {
   const format = detectFormat(new Uint8Array(await file.slice(0, 1024).arrayBuffer()));
   if (isVideo(format)) return readVideo(file, format);
   if (format === 'raw' || (format === 'tiff' && /\.(nef|arw|dng)$/i.test(file.name))) return readRaw(file);
+  if (format === 'psd') return readPsdFile(file);
   let source: Blob = file;
   if (format === 'svg') source = await drawSvg(file);
   let bitmap: ImageBitmap;
   try { bitmap = await createImageBitmap(source); } catch {
     if (format === 'heic' || format === 'tiff') {
-      try { source = await convertRare(file, format); } catch (e) { throw new Error(`${file.name}: ${(e as Error).message}`); }
-      return finish(file, format, source, await createImageBitmap(source));
+      let count: number;
+      try { ({ source, count } = await convertRare(file, format)); } catch (e) { throw new Error(`${file.name}: ${(e as Error).message}`); }
+      const item = await finish(file, format, source, await createImageBitmap(source));
+      item.several = count;
+      return item;
     }
     throw new Error(format === 'other' ? `${file.name} is not an image or video this editor can open.`
       : format === 'jxl' ? `This browser can't open ${formatName[format]} files (${file.name}). Safari can.`
       : `${file.name} is damaged or too large to open.`);
   }
   return finish(file, format, source, bitmap);
+}
+
+/** A PSD opens flattened. Its layers are chosen in Pages and layers. */
+async function readPsdFile(file: File): Promise<Item> {
+  try {
+    const { openSeveral } = await import('../engine/several'), psd = await openSeveral('psd', file);
+    try {
+      const source = await psd.png(-1), item = await finish(file, 'psd', source, await createImageBitmap(source));
+      item.several = psd.parts.length;
+      return item;
+    } finally { psd.close(); }
+  } catch (e) { throw new Error(`${file.name}: ${(e as Error).message}`); }
 }
 
 /** A RAW file opens as the picture the camera stored in it. */
@@ -514,10 +536,10 @@ async function finish(file: File, format: Format, source: Blob, bitmap: ImageBit
 }
 
 /** Turns a file most browsers can't show into a PNG they can. */
-async function convertRare(file: File, format: 'heic' | 'tiff'): Promise<Blob> {
-  const { data, width, height, wide } = await readRare(format, await file.arrayBuffer()), c = new OffscreenCanvas(width, height);
+async function convertRare(file: File, format: 'heic' | 'tiff'): Promise<{ source: Blob; count: number }> {
+  const { data, width, height, wide, count = 1 } = await readRare(format, await file.arrayBuffer()), c = new OffscreenCanvas(width, height);
   c.getContext('2d')!.putImageData(new ImageData(data, width, height, { colorSpace: wide ? 'display-p3' : 'srgb' }), 0, 0);
-  return pictureFile(c, 'The image is too large to open.');
+  return { source: await pictureFile(c, 'The image is too large to open.'), count };
 }
 
 /** Workers can't draw SVG, so it becomes pixels here, at least 1024 on its longest side. */

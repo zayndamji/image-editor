@@ -12,7 +12,7 @@
   const cmd = $derived(mac ? '⌘' : 'Ctrl');
   const keys = $derived<[string, [string, string][]][]>([
     ['Everywhere', [[`${cmd} O`, 'Open files'], [`${cmd} S`, 'Save'], [`${cmd} Z`, 'Undo'], [mac ? '⌘ Shift Z' : 'Ctrl Y', 'Redo'], ['/', 'Find a tool'], ['?', 'This list']]],
-    ['Photos', [[`${cmd} V`, 'Open a copied picture'], [`${cmd} C`, 'Copy the picture'], ['Delete', 'Remove what is selected while drawing']]],
+    ['Photos', [[`${cmd} V`, 'Open a copied picture'], [`${cmd} C`, 'Copy the picture'], ['Delete', 'Remove what is selected while drawing'], ['B', 'Hold to see the original'], ['← → ↑ ↓', 'Move the brush, or the corner that is in focus'], ['Space, S', 'Paint, or take the source, with the brush']]],
     ['Video and sound', [['Space', 'Play or pause'], ['← →', 'One step back or forward, on the position'], ['Shift ← →', 'One second back or forward'], ['Home, End', 'To the start or end'], ['I, O', 'Start and end of a trim, for videos']]],
   ]);
   function reset() {

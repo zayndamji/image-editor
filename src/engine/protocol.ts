@@ -39,7 +39,7 @@ export interface Made {
   clean: boolean;
 }
 export type EncodeResult = Omit<Made, 'bytes'> & { blob: Blob };
-export interface RawPixels { data: Uint8ClampedArray<ArrayBuffer>; width: number; height: number; wide: boolean }
+export interface RawPixels { data: Uint8ClampedArray<ArrayBuffer>; width: number; height: number; wide: boolean; /** How many pictures the file holds. */ count?: number }
 export type Reply =
   | { id: number; ok: true; encoded: Made }
   | { id: number; ok: true; preview: ImageBitmap }

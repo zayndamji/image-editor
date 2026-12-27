@@ -37,7 +37,7 @@ export function pdfAssets(): Plugin {
 
 /** The licences of everything that ends up in the build, which most of them require us to include. */
 function licences(): string {
-  const names = ['@jsquash/avif', '@jsquash/jpeg', '@jsquash/oxipng', '@jsquash/webp', 'libheif-js', 'mediabunny', '@mediabunny/aac-encoder', '@mediabunny/flac-encoder', '@mediabunny/mp3-encoder', 'utif2', 'pako', 'gifenc', 'fflate', '@cantoo/pdf-lib', 'culori', 'node-html-better-parser', 'html-entities', 'tslib', 'pdfjs-dist', 'svelte', 'lean-qr', 'zxing-wasm'];
+  const names = ['@jsquash/avif', '@jsquash/jpeg', '@jsquash/oxipng', '@jsquash/webp', 'libheif-js', 'mediabunny', '@mediabunny/aac-encoder', '@mediabunny/flac-encoder', '@mediabunny/mp3-encoder', 'utif2', 'pako', 'gifenc', 'fflate', '@cantoo/pdf-lib', 'culori', 'node-html-better-parser', 'html-entities', 'tslib', 'pdfjs-dist', 'svelte', 'lean-qr', 'zxing-wasm', 'ag-psd', 'base64-js'];
   return names.map((name) => {
     const dir = join('node_modules', name), about = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
     const folders = [dir, join(dir, 'codec'), join(dir, 'libheif-wasm'), join(dir, 'licenses/ffmpeg'), join(dir, 'licenses/lame'), join(dir, 'licenses/libflac'), join(dir, 'cmaps'), join(dir, 'standard_fonts'), join(dir, 'wasm')].filter((d) => existsSync(d));

@@ -14,7 +14,7 @@
   import { hasCorners, markPath, moveMark, setCorner } from '../lib/marks';
   import { brushRadius, pickSource, type Stroke } from '../lib/retouch';
   import BrushLayer from './BrushLayer.svelte';
-  import { distorts, mapping, perspectiveRect, shapeAround, type Corners } from '../lib/warp';
+  import { distorts, mapping, withPerspective, type Corners } from '../lib/warp';
   import PerspectiveHandles from './PerspectiveHandles.svelte';
   import { player, unloads } from './player.svelte';
   import { editor, type Item } from './store.svelte';
@@ -234,10 +234,7 @@
     ?? [[item.w * 0.1, item.h * 0.1], [item.w * 0.9, item.h * 0.1], [item.w * 0.9, item.h * 0.9], [item.w * 0.1, item.h * 0.9]]);
   function putCorner(label: string, i: number, x: number, y: number) {
     const next = quad.map((c, k) => (k === i ? [Math.round(Math.min(item.w, Math.max(0, x))), Math.round(Math.min(item.h, Math.max(0, y)))] : c)) as Corners;
-    editor.edit(label, (d, of) => {
-      const only = d.perspective?.only ?? true;
-      return { ...d, perspective: { corners: next, only }, shape: only ? shapeAround(d.shape, perspectiveRect(next, of.w, of.h), of.w, of.h) : { ...d.shape, angle: 0 } };
-    });
+    editor.edit(label, (d, of) => ({ ...d, ...withPerspective(d, next, d.perspective?.only ?? true, of.w, of.h) }));
   }
   function dragCorner(e: PointerEvent, i: number) {
     const a = onSource(e.clientX, e.clientY), was = quad[i], label = `corner-${Date.now()}`;
@@ -283,7 +280,7 @@
   }
   /** A spot to heal from, judged on a small copy of what is around the stroke. */
   async function nearby(points: [number, number][], radius: number) {
-    const picture = (await still(item, doc.animation.frame)).bitmap;
+    const picture = (await still(item, doc)).bitmap;
     const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]), room = radius * 6 + Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
     const x = Math.max(0, Math.floor(Math.min(...xs) - room)), y = Math.max(0, Math.floor(Math.min(...ys) - room));
     const w = Math.min(picture.width, Math.ceil(Math.max(...xs) + room)) - x, h = Math.min(picture.height, Math.ceil(Math.max(...ys) + room)) - y;
