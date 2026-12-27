@@ -1,13 +1,13 @@
-import { decodeText, encodeText, type Eol } from '../lib/text';
+import { decodeText, encodeText, lineRange, type Eol } from '../lib/text';
 import { download } from './store.svelte';
 
-export type TextTool = 'find' | 'case' | 'lines' | 'details' | 'file';
+export type TextTool = 'find' | 'case' | 'lines' | 'encode' | 'filler' | 'format' | 'markdown' | 'compare' | 'view' | 'draft' | 'details' | 'file';
 interface Step { text: string; from: number; to: number }
 /** Undo keeps whole copies, so long texts keep fewer of them. */
 const mostKept = 4e7;
 
 export class TextFile {
-  readonly id = crypto.randomUUID();
+  readonly id: string;
   text = $state.raw('');
   name = $state('');
   eol = $state<Eol>('\n');
@@ -18,11 +18,18 @@ export class TextFile {
   private last = { at: 0, kind: '' };
   /** Counts up when the text was changed by a tool, so the text box moves its cursor. */
   moved = $state(0);
-  constructor(name: string, text: string, eol: Eol) {
+  /** Whether this CSV text is shown as a table. */
+  table = $state(false);
+  /** For Compare: the id of another open text, or nothing for the pasted one. */
+  against = $state('');
+  pasted = $state.raw('');
+  /** `unsaved` marks a text that is in no file yet, such as a restored draft. */
+  constructor(name: string, text: string, eol: Eol, id: string = crypto.randomUUID(), unsaved = false) {
+    this.id = id;
     this.name = name;
     this.text = text;
     this.eol = eol;
-    this.saved = { text, name, eol };
+    this.saved = { text: unsaved ? '' : text, name, eol };
   }
   get changed() { const s = this.saved; return this.text !== s.text || this.name !== s.name || this.eol !== s.eol; }
   get size() { return encodeText(this.text, this.eol).length; }
@@ -49,6 +56,18 @@ export class TextFile {
     if (text !== this.text) { this.remember(); this.text = text; }
     this.select(from, to);
   }
+  get hasSelection() { return this.selection.to > this.selection.from; }
+  /** Runs a tool on the selection, or on everything when nothing is selected. `whole` widens to whole lines. */
+  change(run: (t: string) => string, whole = false) {
+    const { from, to } = this.selection, chosen = this.hasSelection;
+    const [a, b] = !chosen ? [0, this.text.length] : whole ? lineRange(this.text, from, to) : [from, to], made = run(this.text.slice(a, b));
+    this.replace(this.text.slice(0, a) + made + this.text.slice(b), a, chosen ? a + made.length : a);
+  }
+  /** Puts text at the cursor, or over the selection. */
+  insert(part: string) {
+    const { from, to } = this.selection;
+    this.replace(this.text.slice(0, from) + part + this.text.slice(to), from + part.length, from + part.length);
+  }
   select(from: number, to: number) { this.selection = { from, to }; this.moved++; }
   private go(from: 'past' | 'future', to: 'past' | 'future') {
     const step = this[from].at(-1);
@@ -74,10 +93,16 @@ class Texts {
   items = $state.raw<TextFile[]>([]);
   chosen = $state.raw<TextFile | null>(null);
   tool = $state<TextTool>('find');
+  ignoreSpaces = $state(false);
+  numbers = $state(false);
+  colors = $state(false);
+  /** What the Markdown tool shows. Phones start with the preview alone, which has no room to share. */
+  view = $state<'both' | 'preview' | 'text'>(matchMedia('(max-width: 800px)').matches ? 'preview' : 'both');
   private add(file: TextFile, show: boolean) {
     this.items = [...this.items, file];
     if (!this.chosen || show) this.chosen = file;
   }
+  restore(file: TextFile) { this.add(file, false); }
   create() {
     const used = this.items.map((i) => i.name);
     let name = 'untitled.txt';

@@ -44,11 +44,38 @@ export function changeLines(text: string, to: LineChange): string {
     : to === 'unique' ? [...new Set(lines)] : to === 'empty' ? lines.filter((l) => l.trim()) : lines.map((l) => l.trim());
   return next.join('\n') + end;
 }
+/** Runs on the lines, keeping the line break at the very end as it was. */
+function onLines(text: string, run: (lines: string[]) => string[], between = '\n'): string {
+  if (!text) return text;
+  const end = text.endsWith('\n') ? '\n' : '';
+  return run((end ? text.slice(0, -1) : text).split('\n')).join(between) + end;
+}
+export const numberLines = (text: string) => onLines(text, (l) => l.map((line, i) => `${i + 1}. ${line}`));
+export const joinLines = (text: string, between: string) => onLines(text, (l) => l, between);
+export const addAffixes = (text: string, before: string, after: string) => onLines(text, (l) => l.map((line) => before + line + after));
+
+const stroked: Record<string, string> = { ø: 'o', Ø: 'O', ł: 'l', Ł: 'L', đ: 'd', Đ: 'D', ħ: 'h', Ħ: 'H' };
+/** Takes accents off Latin and Greek letters. Marks in other writing systems are part of the letter, so they stay. */
+export const removeAccents = (text: string) =>
+  text.normalize('NFD').replace(/([\p{Script=Latin}\p{Script=Greek}])[\u0300-\u036f]+/gu, '$1').replace(/[øØłŁđĐħĦ]/g, (c) => stroked[c]).normalize('NFC');
+
 /** The whole lines a selection touches, without the last line break. */
 export function lineRange(text: string, from: number, to: number): [number, number] {
   if (to > from && text[to - 1] === '\n') to--;
   const end = text.indexOf('\n', to);
   return [from ? text.lastIndexOf('\n', from - 1) + 1 : 0, end < 0 ? text.length : end];
+}
+
+/** Where line `n` starts and ends, counting from 1. Past either end means the first or last line. */
+export function lineAt(text: string, n: number): [number, number] {
+  let from = 0;
+  for (let i = 1; i < n; i++) {
+    const next = text.indexOf('\n', from);
+    if (next < 0) break;
+    from = next + 1;
+  }
+  const end = text.indexOf('\n', from);
+  return [from, end < 0 ? text.length : end];
 }
 
 export const countWords = (text: string) => { let n = 0; for (const m of text.matchAll(/\S+/g)) if (/[\p{L}\p{N}]/u.test(m[0])) n++; return n; };

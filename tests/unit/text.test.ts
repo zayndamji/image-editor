@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeCase, changeLines, countText, decodeText, encodeText, findAll, isText, lineRange, replaceAll } from '../../src/lib/text';
+import { addAffixes, changeCase, changeLines, countText, decodeText, encodeText, findAll, isText, joinLines, lineRange, numberLines, removeAccents, replaceAll } from '../../src/lib/text';
 
 const bytes = (...b: number[]) => new Uint8Array(b), utf8 = (s: string) => new TextEncoder().encode(s);
 
@@ -51,5 +51,24 @@ describe('text edits', () => {
   it('counts', () => {
     expect(countText('Hi there 👋🏽\n\nbye')).toMatchObject({ words: 3, characters: 15, lines: 3, paragraphs: 2 });
     expect(countText('')).toMatchObject({ words: 0, characters: 0, lines: 0, paragraphs: 0 });
+  });
+});
+describe('more cleanup', () => {
+  it('numbers lines and keeps the last line break', () => {
+    expect(numberLines('a\n\nb\n')).toBe('1. a\n2. \n3. b\n');
+    expect(numberLines('')).toBe('');
+  });
+  it('joins lines', () => {
+    expect(joinLines('a\nb\nc\n', ', ')).toBe('a, b, c\n');
+    expect(joinLines('a\nb', '')).toBe('ab');
+  });
+  it('adds text before and after each line', () => {
+    expect(addAffixes('a\nb\n', '- ', ';')).toBe('- a;\n- b;\n');
+    expect(addAffixes('a', '$&', '')).toBe('$&a');
+  });
+  it('removes accents but leaves other writing alone', () => {
+    expect(removeAccents('Crème Brûlée, São Łódź, Ørsted')).toBe('Creme Brulee, Sao Lodz, Orsted');
+    expect(removeAccents('e\u0301')).toBe('e');
+    expect(removeAccents('ばか й हिन्दी 한글')).toBe('ばか й हिन्दी 한글');
   });
 });

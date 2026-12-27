@@ -7,11 +7,13 @@ An editor for photos, videos, sound and text on one page, with a tab for each. I
 - Open JPG, PNG, WebP, AVIF, GIF, BMP, SVG, ICO, HEIC and TIFF, or an image as Base64 text.
 - Open MP4, MOV, WebM and MKV videos. Play, trim, crop, rotate and resize them, change their speed or volume, or remove the sound.
 - Put text, a logo or drawings on a video, and cover or blur areas, for all of it or only between two times.
+- Record the screen, a webcam or both.
+- Fit a video or photo into another shape over a blurred copy of itself, with borders and rounded corners.
 - Add music or a voice recording to a video, with its own start, volume and fades.
 - Write subtitles or open SRT and VTT files, retime them, draw them into the video, and save them.
 - Split a video, leave parts out, or save the parts as separate files.
 - Join video clips, each with its own edits. Open a video's sound in the audio editor.
-- Compress a video with a ready-made setup, to a quality, or to a file size in MB. Save it as AV1 (smallest), WebM, MP4 or GIF, or save one frame as an image.
+- Compress a video with a ready-made setup, to a quality, or to a file size in MB. Save it as AV1 (smallest), WebM, MP4 or GIF, or save frames as images, one, many or on a contact sheet.
 - Compress an image with a ready-made setup (AVIF, WebP or JPG), to a quality, or to a file size in KB. Save as JPG, PNG, WebP, AVIF, GIF, BMP or ICO.
 - Crop, rotate, flip, straighten, resize by one side or to an exact size, and add borders, space or rounded corners.
 - Enlarge a photo 2 or 4 times with the AI upscaler, which adds believable detail.
@@ -21,8 +23,9 @@ An editor for photos, videos, sound and text on one page, with a tab for each. I
 - Make a color transparent, hide private areas, add text, a logo or a watermark. Pick any color from the image.
 - Edit an animated GIF and keep it moving, change its speed, or save its frames.
 - See dimensions and main colors, or copy an image as Base64.
-- Open MP3, M4A, AAC, WAV, FLAC, Ogg and Opus sounds. Trim, cut out or silence a part, change volume or speed, fade, reverse, and save as Opus, MP3, M4A or WAV.
-- Write or open plain text. Find and replace, change case, sort and clean up lines, and count words.
+- Open MP3, M4A, AAC, WAV, FLAC, Ogg and Opus sounds. Trim, cut, copy and paste parts, zoom in, change volume, speed or pitch, fade, reverse, and save as Opus, MP3, M4A, WAV or FLAC.
+- Set a sound's loudness (LUFS), use an equalizer, echo or compressor, remove pauses and steady noise. Join, mix, split or record sounds, edit their tags and cover, make ringtones, or convert many at once.
+- Write or open plain text. Find and replace, also with patterns, change case, clean up lines, compare two texts, encode and hash, and check and format JSON, XML and CSV. See Markdown as a page and save it as HTML.
 - Try an edit in the preview, then apply it. Photos and videos can be edited many at once. Undo every edit. Originals are never changed.
 
 ## How it works

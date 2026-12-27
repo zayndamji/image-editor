@@ -1,64 +1,50 @@
 <script lang="ts">
   import { fileSize } from '../lib/files';
-  import { changeCase, changeLines, countText, countWords, findAll, lineRange, replaceAll, type CaseChange, type Eol, type LineChange } from '../lib/text';
+  import { addAffixes, changeCase, changeLines, countText, countWords, joinLines, numberLines, removeAccents, type CaseChange, type Eol, type LineChange } from '../lib/text';
+  import { placeholder } from '../lib/encode';
+  import CsvTable from './CsvTable.svelte';
+  import DiffView from './DiffView.svelte';
+  import MarkdownView from './MarkdownView.svelte';
+  import TextCompare from './TextCompare.svelte';
+  import TextDraft from './TextDraft.svelte';
+  import TextEditor from './TextEditor.svelte';
+  import TextView from './TextView.svelte';
+  import TextMarkdown from './TextMarkdown.svelte';
   import Shell from './Shell.svelte';
+  import TextCheck from './TextCheck.svelte';
+  import TextEncode from './TextEncode.svelte';
+  import TextFind from './TextFind.svelte';
   import { texts, type TextFile, type TextTool } from './texts.svelte';
 
   let { choose }: { choose: () => void } = $props();
   const tools: { id: TextTool; name: string; group: string; words: string[] }[] = [
     { id: 'file', name: 'Name and format', group: 'File', words: ['rename', 'save as', 'line endings', 'extension'] },
+    { id: 'draft', name: 'Keep a draft', group: 'File', words: ['autosave', 'auto save', 'restore', 'recover', 'unsaved'] },
     { id: 'details', name: 'Details', group: 'File', words: ['word count', 'character count', 'lines', 'reading time'] },
-    { id: 'find', name: 'Find and replace', group: 'Edit', words: ['search', 'substitute'] },
+    { id: 'find', name: 'Find and replace', group: 'Edit', words: ['search', 'substitute', 'regular expression', 'regex', 'pattern'] },
     { id: 'case', name: 'Change case', group: 'Edit', words: ['uppercase', 'lowercase', 'capitalize', 'title case', 'sentence case'] },
-    { id: 'lines', name: 'Clean up lines', group: 'Edit', words: ['sort', 'remove duplicates', 'remove empty lines', 'trim spaces', 'reverse'] },
+    { id: 'lines', name: 'Clean up lines', group: 'Edit', words: ['sort', 'remove duplicates', 'remove empty lines', 'trim spaces', 'reverse', 'number lines', 'join lines', 'merge lines', 'add prefix', 'add suffix', 'before and after each line', 'remove accents', 'diacritics'] },
+    { id: 'encode', name: 'Encode and hash', group: 'Edit', words: ['Base64', 'decode', 'URL encode', 'percent encoding', 'HTML entities', 'escape', 'unescape', 'SHA-256', 'SHA-1', 'SHA-512', 'checksum'] },
+    { id: 'filler', name: 'Placeholder text', group: 'Edit', words: ['lorem ipsum', 'dummy text', 'filler', 'sample text'] },
+    { id: 'format', name: 'Check and format', group: 'Check', words: ['JSON', 'XML', 'CSV', 'TSV', 'validate', 'format', 'pretty print', 'beautify', 'minify', 'table', 'spreadsheet', 'separator', 'delimiter'] },
+    { id: 'compare', name: 'Compare', group: 'Check', words: ['diff', 'difference', 'changes', 'two files', 'side by side'] },
+    { id: 'markdown', name: 'Markdown preview', group: 'Check', words: ['md', 'render', 'export HTML', 'save as HTML', 'Markdown to HTML', 'README'] },
+    { id: 'view', name: 'Lines and colors', group: 'View', words: ['line numbers', 'go to line', 'jump to line', 'syntax highlighting', 'colors'] },
   ];
-  let area = $state<HTMLTextAreaElement>(), query = $state(''), to = $state(''), matchCase = $state(false), words = $state(false), size = $state(15), wrap = $state(true), note = $state('');
-  const file = $derived(texts.chosen), text = $derived(file?.text ?? ''), chosen = $derived(!!file && file.selection.to > file.selection.from);
-  const found = $derived(texts.tool === 'find' ? findAll(text, query, { matchCase, words }) : []);
-  const at = $derived(found.findIndex(([from, end]) => from === file?.selection.from && end === file.selection.to));
+  let area = $state<HTMLTextAreaElement>(), size = $state(15), wrap = $state(true);
+  let paragraphs = $state(3), before = $state(''), after = $state(''), between = $state(' ');
+  const file = $derived(texts.chosen), text = $derived(file?.text ?? ''), chosen = $derived(!!file?.hasSelection);
   const counts = $derived(texts.tool === 'details' ? countText(text) : null), total = $derived(countWords(text));
   const find = (id: string) => texts.items.find((i) => i.id === id)!;
 
-  // A tool or undo moved the selection, so the text box follows. Typing doesn't come through here.
-  $effect(() => {
-    if (!file || !area || !file.moved) return;
-    const { from, to } = file.selection;
-    if (area.selectionStart === from && area.selectionEnd === to) return;
-    const back = document.activeElement as HTMLElement | null;
-    area.setSelectionRange(from, to);
-    // Browsers scroll to the selection when the box gets focus.
-    area.blur();
-    area.focus();
-    if (back && back !== area && back !== document.body) back.focus({ preventScroll: true });
-  });
-  function next(step: 1 | -1) {
-    if (!file || !found.length) return;
-    const { from, to } = file.selection;
-    const i = at >= 0 ? at + step : step > 0 ? found.findIndex((f) => f[0] >= to) : found.findLastIndex((f) => f[1] <= from);
-    file.select(...found[(i < 0 && step > 0 ? 0 : i + found.length) % found.length]);
-  }
-  function replaceOne() {
-    if (!file) return;
-    if (at < 0) return next(1);
-    const [from, end] = found[at];
-    file.replace(text.slice(0, from) + to + text.slice(end), from + to.length, from + to.length);
-    const [after] = findAll(file.text, query, { matchCase, words }).filter((f) => f[0] >= from + to.length);
-    if (after) file.select(...after);
-  }
-  function replaceEvery() {
-    if (!file) return;
-    const n = found.length;
-    file.replace(replaceAll(text, query, to, { matchCase, words }), 0, 0);
-    note = `Replaced ${n}.`;
-  }
-  /** Runs a tool on the selection, or on everything when nothing is selected. */
-  function change(run: (t: string) => string, whole = false) {
-    if (!file) return;
-    const { from, to } = file.selection, [a, b] = !chosen ? [0, text.length] : whole ? lineRange(text, from, to) : [from, to], made = run(text.slice(a, b));
-    file.replace(text.slice(0, a) + made + text.slice(b), a, chosen ? a + made.length : a);
-  }
   const cases: [CaseChange, string][] = [['upper', 'UPPER CASE'], ['lower', 'lower case'], ['title', 'Title Case'], ['sentence', 'Sentence case']];
   const lines: [LineChange, string][] = [['sort', 'Sort A to Z'], ['sortDown', 'Sort Z to A'], ['reverse', 'Reverse the order'], ['unique', 'Remove repeated lines'], ['empty', 'Remove empty lines'], ['trim', 'Remove spaces at both ends']];
+  const count = $derived(Math.max(1, Math.min(100, Math.round(paragraphs) || 1)));
+  /** What the open text is compared with: another open text, or a pasted one. */
+  function against(f: TextFile) {
+    const other = texts.items.find((t) => t.id === f.against && t !== f);
+    return other ? { text: other.text, name: other.name } : f.pasted ? { text: f.pasted, name: 'the pasted text' } : null;
+  }
   function close(f: TextFile) { if (!f.changed || !f.text || confirm(`Close ${f.name} without saving?`)) texts.remove(f); }
 </script>
 
@@ -67,19 +53,24 @@
   {#snippet action()}{#if file}<button onclick={() => texts.create()}>New text</button>{/if}{/snippet}
   {#snippet work()}
     {#if file}
+      {const other = $derived(texts.tool === 'compare' ? against(file) : null)}
+      {#if other}
+        {#key file.id}<div class="views"><DiffView first={text} second={other.text} names={[file.name, other.name]} ignoreSpaces={texts.ignoreSpaces} /></div>{/key}
+      {:else if texts.tool === 'format' && file.table}
+        {#key file.id}<CsvTable {text} name={file.name} />{/key}
+      {:else}
+      <div class={['views', { both: texts.tool === 'markdown' && texts.view === 'both' }]}>
       {#key file.id}
-        <textarea class="page" bind:this={area} value={text} wrap={wrap ? 'soft' : 'off'} spellcheck="false" aria-label="Text of {file.name}" style:font-size="{size}px"
-          onbeforeinput={(e) => { if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') { e.preventDefault(); if (e.inputType === 'historyUndo') file.undo(); else file.redo(); } }}
-          oninput={(e) => file.type(e.currentTarget.value, (e as unknown as InputEvent).inputType, e.currentTarget.selectionStart, e.currentTarget.selectionEnd)}
-          onselect={(e) => { file.selection = { from: e.currentTarget.selectionStart, to: e.currentTarget.selectionEnd }; }}
-          onkeyup={(e) => { file.selection = { from: e.currentTarget.selectionStart, to: e.currentTarget.selectionEnd }; }}
-          onpointerup={(e) => { const t = e.currentTarget; setTimeout(() => { file.selection = { from: t.selectionStart, to: t.selectionEnd }; }); }}></textarea>
+        <TextEditor {file} {size} {wrap} hidden={texts.tool === 'markdown' && texts.view === 'preview'} />
       {/key}
+      {#if texts.tool === 'markdown' && texts.view !== 'text'}{#key file.id}<MarkdownView {text} />{/key}{/if}
+      </div>
       <div class="bar">
         <span class="soft">{total.toLocaleString()} {total === 1 ? 'word' : 'words'}</span>
         <label class="check"><input type="checkbox" bind:checked={wrap}> Wrap lines</label>
         <span class="zoom"><button onclick={() => (size = Math.max(10, size - 1))} aria-label="Smaller text">−</button><span class="size">{size} px</span><button onclick={() => (size = Math.min(40, size + 1))} aria-label="Larger text">+</button></span>
       </div>
+      {/if}
     {:else}
       <div class="empty">
         <h2>Write or open a text</h2>
@@ -92,21 +83,42 @@
   {#snippet options()}
     {#if !file}<p class="soft">Options appear here once a text is open.</p>
     {:else if texts.tool === 'find'}
-      <label class="field">Find<input type="text" bind:value={query} oninput={() => (note = '')} onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); next(e.shiftKey ? -1 : 1); } }}></label>
-      <label class="field">Replace with<input type="text" bind:value={to}></label>
-      <label class="check"><input type="checkbox" bind:checked={matchCase}> Match capital letters</label>
-      <label class="check"><input type="checkbox" bind:checked={words}> Whole words only</label>
-      <p class="soft" role="status">{note || (query ? (at >= 0 ? `${at + 1} of ${found.length}` : `${found.length} found`) : 'Type something to find.')}</p>
-      <div class="pair">
-        <button onclick={() => next(-1)} disabled={!found.length}>Previous</button><button onclick={() => next(1)} disabled={!found.length}>Next</button>
-        <button onclick={replaceOne} disabled={!found.length}>Replace</button><button onclick={replaceEvery} disabled={!found.length}>Replace all</button>
-      </div>
+      {#key file.id}<TextFind {file} />{/key}
     {:else if texts.tool === 'case'}
       <p class="soft">{chosen ? 'Changes the selected text.' : 'Changes everything. Select some text to change only that.'}</p>
-      {#each cases as [id, name]}<button onclick={() => change((t) => changeCase(t, id))}>{name}</button>{/each}
+      {#each cases as [id, name]}<button onclick={() => file.change((t) => changeCase(t, id))}>{name}</button>{/each}
     {:else if texts.tool === 'lines'}
       <p class="soft">{chosen ? 'Changes the selected lines.' : 'Changes every line. Select some lines to change only those.'}</p>
-      {#each lines as [id, name]}<button onclick={() => change((t) => changeLines(t, id), true)}>{name}</button>{/each}
+      {#each lines as [id, name]}<button onclick={() => file.change((t) => changeLines(t, id), true)}>{name}</button>{/each}
+      <button onclick={() => file.change(numberLines, true)}>Number the lines</button>
+      <button onclick={() => file.change(removeAccents)}>Remove accents</button>
+      <fieldset class="group">
+        <legend>Add text to every line</legend>
+        <label class="field">Before each line<input type="text" bind:value={before} spellcheck="false"></label>
+        <label class="field">After each line<input type="text" bind:value={after} spellcheck="false"></label>
+        <button onclick={() => file.change((t) => addAffixes(t, before, after), true)} disabled={!before && !after}>Add to each line</button>
+      </fieldset>
+      <fieldset class="group">
+        <legend>Join into one line</legend>
+        <label class="field">Put between joined lines<input type="text" bind:value={between} spellcheck="false"></label>
+        <button onclick={() => file.change((t) => joinLines(t, between), true)}>Join the lines</button>
+      </fieldset>
+    {:else if texts.tool === 'view'}
+      {#key file.id}<TextView {file} />{/key}
+    {:else if texts.tool === 'draft'}
+      <TextDraft />
+    {:else if texts.tool === 'format'}
+      {#key file.id}<TextCheck {file} />{/key}
+    {:else if texts.tool === 'compare'}
+      {#key file.id}<TextCompare {file} />{/key}
+    {:else if texts.tool === 'markdown'}
+      {#key file.id}<TextMarkdown {file} />{/key}
+    {:else if texts.tool === 'encode'}
+      {#key file.id}<TextEncode {file} />{/key}
+    {:else if texts.tool === 'filler'}
+      <label class="field">Paragraphs<input type="number" min="1" max="100" bind:value={paragraphs}></label>
+      <p class="soft">Made-up Latin, put where the cursor is{chosen ? ', in place of the selected text' : ''}.</p>
+      <button onclick={() => file.insert(placeholder(count))}>Insert</button>
     {:else if counts}
       <dl>
         <dt>Words</dt><dd>{counts.words.toLocaleString()}</dd>
@@ -137,12 +149,15 @@
 {/snippet}
 
 <style>
-  .page { flex: 1; min-height: 0; resize: none; border: 0; border-radius: 0; background: var(--field); padding: 24px max(24px, calc(50% - 380px)); line-height: 1.6; font-family: ui-monospace, Menlo, Consolas, monospace; tab-size: 4; }
-  .page:focus-visible { outline: none; }
+  .views { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+  .views.both { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .views.both { --side: 24px; }
+  .views.both :global(.editor) { border-right: 1px solid var(--line); }
+  @media (max-width: 800px) { .views.both { grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1fr); } .views.both :global(.editor) { border-right: 0; border-bottom: 1px solid var(--line); } }
   .bar { display: flex; align-items: center; gap: 20px; padding: 4px 12px; border-top: 1px solid var(--line); background: var(--panel); min-height: 41px; }
   .zoom { margin-left: auto; display: flex; align-items: center; } .zoom button { border-color: transparent; background: none; padding: 4px 10px; } .size { min-width: 3em; text-align: center; font-variant-numeric: tabular-nums; }
   .start { display: flex; gap: 8px; }
-  input[type='text'] { border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; }
+  :global(.options input[type='text']) { border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; }
   dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; }
   dt { color: var(--soft); } dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 </style>
