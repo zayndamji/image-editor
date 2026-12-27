@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyOps, peaks, Resampler, Stretcher, type Channels } from '../../src/lib/sound';
+import { applyOps, nearRate, outputBytes, peaks, Resampler, Stretcher, type Channels } from '../../src/lib/sound';
 
 const rate = 8000;
 const tone = (seconds: number, hz = 200, loud = 0.5): Float32Array<ArrayBuffer> => Float32Array.from({ length: seconds * rate }, (_, i) => loud * Math.sin((2 * Math.PI * hz * i) / rate));
@@ -71,5 +71,20 @@ describe('sound edits', () => {
   });
   it('finds the lowest and highest point of each slice', () => {
     expect([...peaks([Float32Array.from([0, 0.5, -1, 0]), Float32Array.from([0, 0, 0, 0.25])], 2)]).toEqual([0, 0.5, -1, 0.25]);
+  });
+});
+
+describe('output size', () => {
+  it('starts at a data rate near the source', () => {
+    expect(nearRate(160, 64_300)).toBe(64);
+    expect(nearRate(96, 100_000)).toBe(96);
+    expect(nearRate(128, 1_411_200)).toBe(128);
+    expect(nearRate(96, 8_000)).toBe(32);
+  });
+  it('estimates the size of each kind', () => {
+    const s = { format: 'mp3' as const, kbps: 128, mono: false, tags: true };
+    expect(outputBytes(s, 10, 44_100, 2)).toBe(160_000);
+    expect(outputBytes({ ...s, format: 'wav' }, 1, 44_100, 2)).toBe(176_400);
+    expect(outputBytes({ ...s, format: 'flac', mono: true }, 1, 10_000, 2)).toBe(12_000);
   });
 });

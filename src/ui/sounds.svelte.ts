@@ -3,7 +3,7 @@ import type { LongInfo } from '../engine/sound-long';
 import type { Measured } from '../engine/sound-worker';
 import { zip } from 'fflate';
 import { outputName, uniqueNames, type AudioFormat } from '../lib/files';
-import { applyOps, defaultSoundSettings, type Channels, type SoundOp, type SoundSettings } from '../lib/sound';
+import { applyOps, defaultSoundSettings, nearRate, type Channels, type SoundOp, type SoundSettings } from '../lib/sound';
 import { recorder } from './recorder.svelte';
 import { remember } from './remember.svelte';
 import { download } from './store.svelte';
@@ -20,8 +20,16 @@ interface Result { state: State; blob: Blob; name: string }
 /** A copied part: what the worker calls it, its length, and the sound it came from. */
 export interface Clipboard { clip: string; seconds: number; from: string }
 
+function savedSettings(): SoundSettings {
+  return { ...defaultSoundSettings, ...remember.read<SoundSettings>('sound') };
+}
+/** What was last chosen, which a new sound starts with. */
+let lastUsed = savedSettings();
+
 export class Sound {
   readonly id: string;
+  /** The format, data rate and the rest of this sound's own file. */
+  settings = $state.raw<SoundSettings>(lastUsed);
   state = $state.raw<State>({ ops: [], output: null });
   private past = $state.raw<State[]>([]);
   private future = $state.raw<State[]>([]);
@@ -42,7 +50,10 @@ export class Sound {
   private drawing: Promise<void> = Promise.resolve();
   private wanted = 0;
   private job: AbortController | null = null;
-  constructor(id: string, readonly name: string, readonly size: number, readonly format: AudioFormat, readonly info: SoundInfo) { this.id = id; }
+  constructor(id: string, readonly name: string, readonly size: number, readonly format: AudioFormat, readonly info: SoundInfo) {
+    this.id = id;
+    if (info.bitrate) this.settings = { ...lastUsed, kbps: nearRate(lastUsed.kbps, info.bitrate) };
+  }
 
   /** Kept apart from the sound itself, which is let go while another is on screen. */
   private length = $state<number | null>(null);
@@ -280,14 +291,15 @@ class SoundPlayer {
 }
 export const soundPlayer = new SoundPlayer();
 
-function saved(): SoundSettings {
-  return { ...defaultSoundSettings, ...remember.read<SoundSettings>('sound') };
+/** A sound too long to edit. */
+export class LongSound {
+  settings = $state.raw<SoundSettings>(lastUsed);
+  constructor(readonly file: File, readonly info: LongInfo) {}
 }
 class Sounds {
   items = $state.raw<Sound[]>([]);
   private shown = $state.raw<Sound | null>(null);
   private open_ = $state<SoundTool>('cut');
-  settings = $state.raw(saved());
 
   get chosen() { return this.shown; }
   set chosen(sound: Sound | null) { if (sound === this.shown) return; soundPlayer.pause(); this.leave(); this.shown?.rest(); this.shown = sound; if (sound && !sound.view) void sound.draw(); }
@@ -302,12 +314,26 @@ class Sounds {
   }
   private leave() { if (this.shown?.draft) this.shown.try(null); }
 
+  /** Output settings for the sound on screen, remembered for the next one. */
   setOutput(change: Partial<SoundSettings>) {
-    this.settings = { ...this.settings, ...change };
-    remember.write('sound', this.settings);
+    const to = this.long[0] ?? this.shown;
+    lastUsed = { ...lastUsed, ...change };
+    remember.write('sound', lastUsed);
+    if (to) to.settings = { ...to.settings, ...change };
+  }
+  /** A format, with its usual data rate, or less for a sound that has less to keep. */
+  setFormat({ format, kbps }: { format: SoundSettings['format']; kbps: number }) {
+    const to = this.long[0] ?? this.shown;
+    this.setOutput({ format, ...(kbps && { kbps }) });
+    if (to && kbps && to.info.bitrate) to.settings = { ...to.settings, kbps: nearRate(kbps, to.info.bitrate) };
+  }
+  /** Every sound back to the usual format and data rate. */
+  resetSettings() {
+    this.setOutput(defaultSoundSettings);
+    for (const s of [...this.items, ...this.long]) s.settings = defaultSoundSettings;
   }
   /** Sounds too long to edit, waiting to be converted. The first one is on screen. */
-  long = $state.raw<{ file: File; info: LongInfo }[]>([]);
+  long = $state.raw<LongSound[]>([]);
   /** Opens one file. Returns what went wrong, or nothing. */
   async open(file: File, format: AudioFormat, show: boolean, built = false): Promise<string> {
     try {
@@ -317,7 +343,7 @@ class Sounds {
       return '';
     } catch (e) {
       try {
-        if (e instanceof (await engine()).TooLong) { this.long = [...this.long, { file, info: await (await longEngine()).longInfo(file) }]; return ''; }
+        if (e instanceof (await engine()).TooLong) { this.long = [...this.long, new LongSound(file, await (await longEngine()).longInfo(file))]; return ''; }
       } catch { /* then it can't be read this way either */ }
       return `${file.name} could not be opened. ${(e as Error).message}`;
     }
@@ -414,8 +440,8 @@ class Sounds {
     } finally { this.batch = null; }
   }
   async convertAll() {
-    const list = this.items;
-    for (const sound of list) sound.want(this.settings);
+    const list = this.items, settings = this.shown!.settings;
+    for (const sound of list) sound.want((sound.settings = settings));
     await this.each(list);
   }
   /** Every sound that has changes, in one zip file. */

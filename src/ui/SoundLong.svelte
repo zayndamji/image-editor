@@ -1,15 +1,15 @@
 <script lang="ts">
   import { fileSize } from '../lib/files';
-  import { soundRates, soundSetups } from '../lib/sound';
+  import { outputBytes, soundRates, soundSetups } from '../lib/sound';
   import { readTime, timeText } from '../lib/video';
-  import { longEngine, sounds } from './sounds.svelte';
+  import { longEngine, sounds, type LongSound } from './sounds.svelte';
   import { download } from './store.svelte';
 
   /** A sound too long to edit, which can still be cut and converted. Gone with its file, so nothing it made stays. */
-  let { long }: { long: (typeof sounds.long)[number] } = $props();
-  const { file, info } = $derived(long), s = $derived(sounds.settings), setup = $derived(soundSetups.find((p) => p.format === s.format)!);
+  let { long }: { long: LongSound } = $props();
+  const { file, info } = $derived(long), s = $derived(long.settings), setup = $derived(soundSetups.find((p) => p.format === s.format)!);
   let from = $state(0), end = $state<number | null>(null), same = $state(false), busy = $state(false), progress = $state(0), note = $state(''), stop: AbortController | null = null;
-  const to = $derived(end ?? info.seconds), bits = $derived(same ? info.bitrate : setup.kbps ? s.kbps * 1000 : info.rate * Math.min(2, s.mono ? 1 : info.channels) * 16 * (s.format === 'flac' ? 0.6 : 1));
+  const to = $derived(end ?? info.seconds), about = $derived(same ? Math.round(((to - from) * info.bitrate) / 8) : outputBytes(s, to - from, info.rate, info.channels));
   function edge(name: 'from' | 'to', text: string) {
     const t = readTime(text);
     if (t === null) return;
@@ -42,13 +42,13 @@
   {#if info.same}<label class="check"><input type="checkbox" bind:checked={same} disabled={busy}> Only cut it, without losing quality</label>{/if}
   {#if !same}
     <div class="pair">
-      <label class="field">Format<select value={s.format} disabled={busy} onchange={(e) => { const p = soundSetups.find((x) => x.format === e.currentTarget.value)!; sounds.setOutput({ format: p.format, ...(p.kbps && { kbps: p.kbps }) }); }}>{#each soundSetups as p}<option value={p.format}>{p.name}</option>{/each}</select></label>
+      <label class="field">Format<select value={s.format} disabled={busy} onchange={(e) => { const p = soundSetups.find((x) => x.format === e.currentTarget.value)!; sounds.setFormat(p); }}>{#each soundSetups as p}<option value={p.format}>{p.name}</option>{/each}</select></label>
       {#if setup.kbps}<label class="field">Data rate<select value={s.kbps} disabled={busy} onchange={(e) => sounds.setOutput({ kbps: Number(e.currentTarget.value) })}>{#each soundRates as k}<option value={k}>{k} kbps</option>{/each}</select></label>{/if}
     </div>
     <label class="check"><input type="checkbox" checked={s.mono} disabled={busy} onchange={(e) => sounds.setOutput({ mono: e.currentTarget.checked })}> Mono (enough for speech)</label>
   {/if}
   <label class="check"><input type="checkbox" checked={s.tags} disabled={busy} onchange={(e) => sounds.setOutput({ tags: e.currentTarget.checked })}> Keep title, artist and cover</label>
-  <p class="soft">{timeText(to - from)}, about {fileSize(Math.round(((to - from) * bits) / 8))}. The original is {fileSize(file.size)}.</p>
+  <p class="soft">{timeText(to - from)}, about {fileSize(about)}. The original is {fileSize(file.size)}.</p>
   {#if busy}<progress value={progress} aria-label="Progress"></progress>{/if}
   {#if note}<p role="status">{note}</p>{/if}
   <p class="start">{#if busy}<button onclick={() => stop?.abort()}>Stop, {Math.round(progress * 100)}%</button>{:else}<button class="main" onclick={make}>Save</button>{/if}

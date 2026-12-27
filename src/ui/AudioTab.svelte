@@ -1,6 +1,6 @@
 <script lang="ts">
   import { fileSize, formatName, savedText } from '../lib/files';
-  import { mostSamples, soundRates, soundSetups, type SoundOp } from '../lib/sound';
+  import { defaultSoundSettings, mostSamples, outputBytes, soundRates, soundSetups, type SoundOp } from '../lib/sound';
   import { readTime, rateText, timeText } from '../lib/video';
   import { soundTools } from './catalog';
   import Bar from './Bar.svelte';
@@ -20,12 +20,14 @@
 
   const jobs = [{ name: 'Turn a sound into MP3', tool: 'convert' }, { name: 'Trim or cut', tool: 'cut' }, { name: 'Join sounds', tool: 'join' }, { name: 'Make it louder or even', tool: 'loudness' }, { name: 'Remove background noise', tool: 'noise' }, { name: 'Make a ringtone', tool: 'ringtone' }];
   let { choose }: { choose: () => void } = $props();
-  const sound = $derived(sounds.chosen), s = $derived(sounds.settings), setup = $derived(soundSetups.find((p) => p.format === s.format)!);
+  const sound = $derived(sounds.chosen), s = $derived(sound?.settings ?? defaultSoundSettings), setup = $derived(soundSetups.find((p) => p.format === s.format)!);
   const made = $derived(sound?.current ?? null), part = $derived(sound?.selection ?? null);
   const draft = $derived(sound?.draft ?? null);
   const db = $derived(draft?.type === 'volume' ? draft.db : 0), percent = $derived(draft?.type === 'speed' ? draft.percent : 100);
   const fade = $derived(draft?.type === 'fade' ? draft : { in: 0, out: 0 });
   const done = $derived(!!made && !!sound?.state.output && JSON.stringify(sound.state.output) === JSON.stringify(s));
+  const expected = $derived(sound ? outputBytes(s, sound.seconds, sound.info.rate, sound.info.channels) : 0);
+  const larger = $derived(!!sound && !sound.built && expected > sound.size * 1.02);
   const usedBy: Record<SoundOp['type'], SoundTool> = { keep: 'cut', remove: 'cut', silence: 'cut', paste: 'cut', insert: 'cut', repeat: 'reverse', volume: 'volume', level: 'volume', loudness: 'loudness', fade: 'fade', speed: 'speed', pitch: 'pitch', eq: 'eq', echo: 'echo', compress: 'compress', shorten: 'silence', denoise: 'noise', reverse: 'reverse' };
   const loudest = $derived.by(() => { let most = 0; for (const v of sound?.view?.blocks ?? []) most = Math.max(most, Math.abs(v)); return most; });
   const changed = $derived(sounds.items.filter((i) => i.changed).length);
@@ -79,14 +81,15 @@
     {:else if !sound}<p class="soft">Options appear here once a sound is open.</p>
     {:else if sounds.tool === 'convert'}
       <fieldset class="setups"><legend>Format</legend>
-        {#each soundSetups as p}<button aria-pressed={s.format === p.format} onclick={() => sounds.setOutput({ format: p.format, ...(p.kbps && { kbps: p.kbps }) })}>{p.name}</button>{/each}
+        {#each soundSetups as p}<button aria-pressed={s.format === p.format} onclick={() => sounds.setFormat(p)}>{p.name}</button>{/each}
       </fieldset>
       <p class="soft">{setup.note}</p>
       {#if setup.kbps}
         <label class="field">Data rate<select value={s.kbps} onchange={(e) => sounds.setOutput({ kbps: Number(e.currentTarget.value) })}>
           {#each soundRates as k}<option value={k}>{k} kbps{k === setup.kbps ? ' (recommended)' : ''}</option>{/each}</select></label>
-        <p class="soft">About {fileSize((sound.seconds * s.kbps * 1000) / 8)}. The original is {rateText(sound.info.bitrate)}, {fileSize(sound.size)}.</p>
+        <p class="soft">About {fileSize(expected)}. The original is {rateText(sound.info.bitrate)}, {fileSize(sound.size)}.</p>
       {/if}
+      {#if larger}<p role="status">The result will be larger than the original.</p>{/if}
       <label class="check"><input type="checkbox" checked={s.mono} onchange={(e) => sounds.setOutput({ mono: e.currentTarget.checked })}> Mono (enough for speech)</label>
       <label class="check"><input type="checkbox" checked={s.tags} onchange={(e) => sounds.setOutput({ tags: e.currentTarget.checked })}> Keep title, artist and cover</label>
       {#if sound.working && sound.state.output}<button onclick={() => sound.stop()}>Stop</button>

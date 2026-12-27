@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { defaultSoundSettings } from '../lib/sound';
   import { remember, type Theme } from './remember.svelte';
   import { sounds } from './sounds.svelte';
   import { editor } from './store.svelte';
@@ -19,7 +18,7 @@
   ]);
   function reset() {
     editor.resetSettings();
-    sounds.setOutput(defaultSoundSettings);
+    sounds.resetSettings();
     note = 'The formats and qualities are back to how they came.';
   }
 </script>

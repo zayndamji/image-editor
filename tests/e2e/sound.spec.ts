@@ -371,3 +371,31 @@ test('shows sliders with negative ranges at their values', async ({ editor: page
   await expect(page.getByRole('slider', { name: 'Other level' })).toHaveValue('-16');
   await expect(page.getByRole('slider', { name: 'Highest peak' })).toHaveValue('-1');
 });
+
+test('keeps format and data rate with each sound', async ({ editor: page }) => {
+  await openTwo(page);
+  await tool(page, 'Compress and convert');
+  await page.getByRole('button', { name: 'MP3', exact: true }).click();
+  await page.getByRole('button', { name: /^two\.wav/ }).click();
+  await expect(page.getByRole('button', { name: 'Opus', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /^one\.wav/ }).click();
+  await expect(page.getByRole('button', { name: 'MP3', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('starts at a data rate near the source, and says when the result will be larger', async ({ editor: page }) => {
+  await openSound(page);
+  await tool(page, 'Compress and convert');
+  await page.getByRole('button', { name: 'MP3', exact: true }).click();
+  await page.getByLabel('Data rate').selectOption('64');
+  await page.getByRole('button', { name: 'Make MP3' }).click();
+  await expect(page.locator('.document')).toContainText('smaller', { timeout: 15_000 });
+  const { bytes } = await save(page);
+  await page.getByRole('button', { name: 'MP3', exact: true }).click();
+  await page.getByLabel('Data rate').selectOption('160');
+  await open(page, { name: 'small.mp3', buffer: bytes });
+  await page.getByRole('button', { name: /^small\.mp3/ }).click();
+  await expect(page.getByLabel('Data rate')).toHaveValue('64');
+  await expect(page.getByText('larger than the original')).toHaveCount(0);
+  await page.getByLabel('Data rate').selectOption('128');
+  await expect(page.getByText('larger than the original')).toBeVisible();
+});

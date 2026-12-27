@@ -49,6 +49,11 @@ export const soundSetups = [
 ] as const;
 export const soundRates = [32, 48, 64, 96, 128, 160, 192, 256, 320];
 export const defaultSoundSettings: SoundSettings = { format: 'opus', kbps: 96, mono: false, tags: true };
+/** `kbps`, or the rate nearest the source's when that is lower: a higher one only makes the file larger. */
+export const nearRate = (kbps: number, bitrate: number) => Math.min(kbps, soundRates.reduce((a, b) => (Math.abs(b * 1000 - bitrate) < Math.abs(a * 1000 - bitrate) ? b : a)));
+/** About how large the file would be. FLAC depends on the sound, and is usually near 6 parts in 10 of WAV. */
+export const outputBytes = (s: SoundSettings, seconds: number, rate: number, channels: number) =>
+  Math.round(seconds * (s.format === 'wav' || s.format === 'flac' ? rate * (s.mono ? 1 : Math.min(2, channels)) * 2 * (s.format === 'flac' ? 0.6 : 1) : s.kbps * 125));
 
 /** Copying a sound for editing takes 4 bytes a sample, so very long ones don't fit in a browser's memory. */
 export const mostSamples = 2e8;
