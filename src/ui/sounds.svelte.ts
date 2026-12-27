@@ -288,7 +288,6 @@ class Sounds {
   private shown = $state.raw<Sound | null>(null);
   private open_ = $state<SoundTool>('cut');
   settings = $state.raw(saved());
-  opening = $state(0);
 
   get chosen() { return this.shown; }
   set chosen(sound: Sound | null) { if (sound === this.shown) return; soundPlayer.pause(); this.leave(); this.shown?.rest(); this.shown = sound; if (sound && !sound.view) void sound.draw(); }
@@ -311,7 +310,6 @@ class Sounds {
   long = $state.raw<{ file: File; info: LongInfo }[]>([]);
   /** Opens one file. Returns what went wrong, or nothing. */
   async open(file: File, format: AudioFormat, show: boolean, built = false): Promise<string> {
-    this.opening++;
     try {
       const id = crypto.randomUUID(), info = await (await engine()).openSound(id, file), sound = new Sound(id, file.name || `pasted.${format}`, info.size, format, info);
       sound.built = sound.fresh = built;
@@ -322,7 +320,7 @@ class Sounds {
         if (e instanceof (await engine()).TooLong) { this.long = [...this.long, { file, info: await (await longEngine()).longInfo(file) }]; return ''; }
       } catch { /* then it can't be read this way either */ }
       return `${file.name} could not be opened. ${(e as Error).message}`;
-    } finally { this.opening--; }
+    }
   }
   remove(sound: Sound) {
     const at = this.items.indexOf(sound);
