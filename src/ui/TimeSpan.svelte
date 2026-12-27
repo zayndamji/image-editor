@@ -19,7 +19,7 @@
   }
 </script>
 
-<label class="check"><input type="checkbox" checked={on} onchange={(e) => toggle(e.currentTarget.checked)}> Only part of the time</label>
+<label class="check"><input type="checkbox" checked={on} disabled={item.blank} title={item.blank ? 'Set once a video is open' : undefined} onchange={(e) => toggle(e.currentTarget.checked)}> Only part of the time</label>
 {#if on}
   <div class="pair">
     {#each [['from', 'From', from], ['to', 'Until', to]] as const as [edge, label, time]}

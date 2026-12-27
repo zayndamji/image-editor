@@ -49,12 +49,12 @@
 
 <p>Split the video where you want, then choose the parts to keep.</p>
 <div class="at">
-  <label class="field">Split at<input type="text" inputmode="decimal" value={timeText(item.time)} onchange={(e) => { const t = readTime(e.currentTarget.value); if (t !== null) player.seek(t); e.currentTarget.value = timeText(item.time); }}></label>
-  <button onclick={split}>Split</button>
+  <label class="field">Split at<input type="text" inputmode="decimal" value={item.blank ? '' : timeText(item.time)} disabled={item.blank} onchange={(e) => { const t = readTime(e.currentTarget.value); if (t !== null) player.seek(t); e.currentTarget.value = timeText(item.time); }}></label>
+  <button onclick={split} disabled={item.blank}>Split</button>
 </div>
 <div class="at">
-  <label class="field">Equal parts<input type="number" min="2" max="50" value={count} onchange={(e) => { const v = Math.round(e.currentTarget.valueAsNumber); if (v >= 2 && v <= 50 && duration / v > 0.2) count = v; else e.currentTarget.value = String(count); }}></label>
-  <button onclick={() => { note = ''; set('even', equalParts(duration, count)); }}>Split evenly</button>
+  <label class="field">Equal parts<input type="number" min="2" max="50" value={count} disabled={item.blank} onchange={(e) => { const v = Math.round(e.currentTarget.valueAsNumber); if (v >= 2 && v <= 50 && duration / v > 0.2) count = v; else e.currentTarget.value = String(count); }}></label>
+  <button disabled={item.blank} onclick={() => { note = ''; set('even', equalParts(duration, count)); }}>Split evenly</button>
 </div>
 <details bind:open={finding}>
   <summary>Find the parts for me</summary>
@@ -62,10 +62,10 @@
   {#if item.video!.info.sound}
     <Slider label="Quieter than" value={threshold} min={-70} max={-15} unit=" dB" onchange={(v) => (threshold = v)} />
     <Slider label="For at least" value={pause} min={0.2} max={5} step={0.1} unit=" s" onchange={(v) => (pause = v)} />
-    <button onclick={() => find('quiet')} disabled={!!busy}>Leave out silent parts</button>
+    <button onclick={() => find('quiet')} disabled={!!busy || item.blank}>Leave out silent parts</button>
   {/if}
   <Slider label="Sensitivity" value={sensitivity} min={0} max={100} onchange={(v) => (sensitivity = v)} />
-  <button onclick={() => find('scenes')} disabled={!!busy}>Split at new scenes</button>
+  <button onclick={() => find('scenes')} disabled={!!busy || item.blank}>Split at new scenes</button>
   </div>
 </details>
 {#if parts.length}

@@ -70,7 +70,7 @@
   <progress value={progress} aria-label="Progress"></progress>
   <button onclick={() => stop?.abort()}>Stop</button>
 {:else}<button class="main" onclick={run} disabled={!chosen.length}>Make a video of {chosen.length} {chosen.length === 1 ? 'photo' : 'photos'}</button>{/if}
-<p class="soft">{timeText(total)} long. Each photo keeps its own edits. The video opens in the Video tab.</p>
+<p class="soft">{chosen.length ? `${timeText(total)} long. ` : ''}Each photo keeps its own edits. The video opens in the Video tab.</p>
 {#if note}<p role="alert">{note}</p>{/if}
 
 <style>

@@ -60,13 +60,13 @@
 
 <label class="field">Picture format<select bind:value={type}><option value="png">PNG (exact)</option><option value="jpeg">JPG (smaller)</option></select></label>
 <fieldset><legend>One frame</legend>
-  <p class="soft">Pause on the moment you want. It is now at {timeText(item.time)}.</p>
-  <button class="main" onclick={() => one(false)} disabled={!!busy}>Save this frame</button>
-  <button onclick={() => one(true)} disabled={!!busy}>Open as an image</button>
+  <p class="soft">Pause on the moment you want. {item.blank ? '' : `It is now at ${timeText(item.time)}.`}</p>
+  <button class="main" onclick={() => one(false)} disabled={!!busy || item.blank}>Save this frame</button>
+  <button onclick={() => one(true)} disabled={!!busy || item.blank}>Open as an image</button>
 </fieldset>
 <fieldset><legend>Many frames</legend>
   <label class="field">Seconds between frames<input type="number" min="0.01" step="any" value={every} onchange={(e) => { const v = e.currentTarget.valueAsNumber; if (v >= 0.01) every = v; else e.currentTarget.value = String(every); }}></label>
-  <button onclick={many} disabled={!!busy || list.length > most}>Save {list.length} frames as a zip</button>
+  <button onclick={many} disabled={!!busy || list.length > most || item.blank}>Save {item.blank ? '' : `${list.length} `}frames as a zip</button>
   {#if list.length > most}<p>That is too many. Take at most {most}, or trim the video first.</p>{/if}
 </fieldset>
 <fieldset><legend>Contact sheet</legend>
@@ -75,7 +75,7 @@
     <label class="field">Columns<input type="number" min="1" max="10" value={columns} onchange={(e) => (columns = whole(e, columns, 1, 10))}></label>
   </div>
   <label class="check"><input type="checkbox" bind:checked={times}> Write the time under each</label>
-  <button onclick={contact} disabled={!!busy}>Save contact sheet</button>
+  <button onclick={contact} disabled={!!busy || item.blank}>Save contact sheet</button>
 </fieldset>
 {#if busy}<p class="soft">{busy} {Math.round(done * 100)}%</p><progress value={done} aria-label="Progress"></progress><button onclick={() => stop?.abort()}>Stop</button>{/if}
 {#if note}<p role="alert">{note}</p>{/if}

@@ -28,11 +28,11 @@
 {#each list as m, i (m.id)}
   <fieldset>
     <legend>{m.sound.name}<small>{timeText(m.sound.seconds)}</small></legend>
-    <label class="field">Starts at<input type="text" inputmode="decimal" value={timeText(m.at)} onchange={(e) => { const t = readTime(e.currentTarget.value); if (t !== null) edit(m.id, { at: Math.min(t, Math.max(0, total - 0.1)) }); e.currentTarget.value = timeText(editor.view(item).music.find((o) => o.id === m.id)!.at); }}></label>
+    <label class="field">Starts at<input type="text" inputmode="decimal" value={timeText(m.at)} onchange={(e) => { const t = readTime(e.currentTarget.value); if (t !== null) edit(m.id, { at: item.blank ? t : Math.min(t, Math.max(0, total - 0.1)) }); e.currentTarget.value = timeText(editor.view(item).music.find((o) => o.id === m.id)!.at); }}></label>
     <Slider label={i ? `Volume of sound ${i + 1}` : 'Volume'} value={m.volume} min={-40} max={12} step={0.5} unit="dB" onchange={(volume) => edit(m.id, { volume })} />
     <Slider label={i ? `Fade in of sound ${i + 1}` : 'Fade in'} value={m.fadeIn} min={0} max={10} step={0.1} unit="s" onchange={(fadeIn) => edit(m.id, { fadeIn })} />
     <Slider label={i ? `Fade out of sound ${i + 1}` : 'Fade out'} value={m.fadeOut} min={0} max={10} step={0.1} unit="s" onchange={(fadeOut) => edit(m.id, { fadeOut })} />
-    {#if m.sound.seconds < total - m.at || m.loop}<label class="check"><input type="checkbox" checked={m.loop} onchange={(e) => edit(m.id, { loop: e.currentTarget.checked })}> Repeat until the end</label>{/if}
+    {#if item.blank || m.sound.seconds < total - m.at || m.loop}<label class="check"><input type="checkbox" checked={m.loop} onchange={(e) => edit(m.id, { loop: e.currentTarget.checked })}> Repeat until the end</label>{/if}
     <button onclick={() => set('remove', (all) => all.filter((o) => o.id !== m.id))}>Remove this sound</button>
   </fieldset>
 {:else}<p class="soft">Put music or a voice recording under the video. Times are those of the finished video, and it stops when the video ends.</p>{/each}

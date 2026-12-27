@@ -26,7 +26,7 @@
   {#if b.kind === 'clone' && !source}<p>Tap the image where to copy from.</p>
   {:else}
     <p class="row">
-      <button aria-pressed={editor.choosingSource} onclick={() => (editor.choosingSource = !editor.choosingSource)}>Choose where to copy from</button>
+      <button disabled={item.blank} aria-pressed={editor.choosingSource} onclick={() => (editor.choosingSource = !editor.choosingSource)}>Choose where to copy from</button>
       {#if b.kind === 'heal' && source}<button onclick={() => (editor.copying = null)}>Choose it for me</button>{/if}
     </p>
   {/if}

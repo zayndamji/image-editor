@@ -16,8 +16,8 @@
 {#if editor.tool === 'perspective'}
   <p>Drag the four corners onto the corners of a page, sign or wall. It becomes a straight rectangle.</p>
   <fieldset><legend>Show</legend>
-    <button aria-pressed={!editor.showResult} onclick={() => (editor.showResult = false)}>Corners</button>
-    <button aria-pressed={editor.showResult} onclick={() => (editor.showResult = true)}>Result</button>
+    <button disabled={item.blank} aria-pressed={!editor.showResult} onclick={() => (editor.showResult = false)}>Corners</button>
+    <button disabled={item.blank} aria-pressed={editor.showResult} onclick={() => (editor.showResult = true)}>Result</button>
   </fieldset>
   {#if doc.perspective}
     {const r = $derived(perspectiveRect(doc.perspective.corners, item.w, item.h))}

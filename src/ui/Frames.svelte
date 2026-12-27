@@ -18,6 +18,7 @@
     const { source, format, frames } = item;
     let live = true, made: ImageBitmap[] = [];
     file = null;
+    if (item.blank) return;
     timing(source, format, frames).then((t) => {
       made = t.small;
       if (live) file = t; else for (const b of made) b.close();
@@ -78,10 +79,13 @@
 </script>
 
 {#snippet adder()}
-  <label class="file">{adding ? 'Opening…' : 'Add pictures as frames'}<input type="file" accept="image/*,.svg" multiple disabled={adding} onchange={(e) => { void add([...e.currentTarget.files!]); e.currentTarget.value = ''; }}></label>
+  <label class="file">{adding ? 'Opening…' : 'Add pictures as frames'}<input type="file" accept="image/*,.svg" multiple disabled={adding || item.blank} onchange={(e) => { void add([...e.currentTarget.files!]); e.currentTarget.value = ''; }}></label>
 {/snippet}
 
-{#if list.length > 1}
+{#if item.blank}
+  <p>Changes the frames, their times and the speed of an animated GIF, WebP or PNG.</p>
+  {@render adder()}
+{:else if list.length > 1}
   <p><b>Frame {chosen + 1} of {list.length}</b></p>
   <label class="field">Time of this frame in ms<input type="number" min="20" max="60000" value={time(list[chosen])} onchange={(e) => newTime(e, false)}></label>
   <div class="pair">

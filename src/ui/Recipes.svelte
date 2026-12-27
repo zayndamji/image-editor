@@ -26,7 +26,7 @@
   <p class="soft">It would hold: {recipeWords(current)}</p>
   <form onsubmit={(e) => { e.preventDefault(); keep(); }}>
     <label class="field">Name of the recipe<input type="text" maxlength="60" bind:value={name}></label>
-    <button disabled={!name.trim()}>Save recipe</button>
+    <button disabled={!name.trim() || item.blank}>Save recipe</button>
   </form>
   <p class="soft">Drawings, covered areas, pictures on top, your own fonts, animation frames and the location are not kept. Recipes stay in this browser.</p>
   {#if note}<p role="status">{note}</p>{/if}
@@ -36,7 +36,7 @@
         <li>
           <b>{r.name}</b><span class="soft">{recipeWords(r)}</span>
           <div>
-            <button onclick={() => editor.useRecipe(r, false)}>Use on this image</button>
+            <button onclick={() => editor.useRecipe(r, false)} disabled={item.blank}>Use on this image</button>
             {#if editor.items.length > 1}<button onclick={() => editor.useRecipe(r, true)}>Use on all {editor.items.length}</button>{/if}
             <button class="quiet" aria-label="Delete {r.name}" onclick={() => editor.setRecipes(editor.recipes.filter((x) => x !== r))}>Delete</button>
           </div>
@@ -48,7 +48,7 @@
 {/if}
 <label class="field">Name saved files like this<input type="text" maxlength="120" value={editor.pattern} oninput={(e) => editor.setPattern(e.currentTarget.value)}></label>
 <p class="soft">{'{name}'} is the file's own name, {'{number}'} its place among the open files, {'{date}'} today, {'{size}'} its width and height.</p>
-<p>This file would be <b>{example}</b></p>
+{#if !item.blank}<p>This file would be <b>{example}</b></p>{/if}
 {#if editor.pattern !== usualPattern}<button onclick={() => editor.setPattern(usualPattern)}>Back to the file's own name</button>{/if}
 
 <style>

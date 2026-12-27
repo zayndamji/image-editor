@@ -54,9 +54,10 @@
 </fieldset>
 <div class="pair">
   {#each [['w', 'Width'], ['h', 'Height'], ['x', 'From left'], ['y', 'From top']] as const as [key, name]}
-    <label class="field">{name}<input type="number" min="0" value={crop[key]} onchange={(e) => { field(key, e.currentTarget.valueAsNumber); e.currentTarget.value = String(crop[key]); }}></label>
+    <label class="field">{name}<input type="number" min="0" value={item.blank ? '' : crop[key]} disabled={item.blank} onchange={(e) => { field(key, e.currentTarget.valueAsNumber); e.currentTarget.value = String(crop[key]); }}></label>
   {/each}
 </div>
+{#if item.blank}<p class="soft">Choose a shape now. Exact sizes can be typed once {item.video ? 'a video' : 'an image'} is open.</p>{/if}
 <details>
   <summary>Your own ratio</summary>
   <div class="own">
@@ -66,7 +67,7 @@
   </div>
 </details>
 {#if !item.video}
-  <button onclick={trim}>Trim empty edges</button>
+  <button onclick={trim} disabled={item.blank}>Trim empty edges</button>
   <p class="soft" role="status">{note || 'Cuts off a plain or clear border. JPG has no clear areas, so save a circle as PNG or WebP.'}</p>
 {/if}
 

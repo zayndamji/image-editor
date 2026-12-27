@@ -31,7 +31,7 @@
   <div class="more">
     <p class="soft">A zip with favicon.ico, PNG icons up to 512 pixels, the lines for the page's head and a web manifest. It uses the image as it is applied.</p>
     <ColorField label="Phone icon background" value={background} onchange={(v) => (background = v)} />
-    <button onclick={set} disabled={busy}>{busy ? 'Making icons…' : 'Save favicon set'}</button>
+    <button onclick={set} disabled={busy || item.blank}>{busy ? 'Making icons…' : 'Save favicon set'}</button>
     {#if note}<p role="alert">{note}</p>{/if}
   </div>
 </details>

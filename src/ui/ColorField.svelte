@@ -12,7 +12,7 @@
 <div class="color">
   <label for={id} id="{id}-label">{label}</label>
   <span>
-    <button aria-pressed={mine} aria-describedby="{id}-label" title="Take the color from the {thing}" {disabled} onclick={pick}>Pick</button>
+    <button aria-pressed={mine} aria-describedby="{id}-label" title="Take the color from the {thing}" disabled={disabled || !editor.selected} onclick={pick}>Pick</button>
     <input {id} type="color" {value} {disabled} oninput={(e) => onchange(e.currentTarget.value)}>
   </span>
 </div>

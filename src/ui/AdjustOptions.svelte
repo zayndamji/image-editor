@@ -28,8 +28,8 @@
 </script>
 
 {#if !item.video}
-  <button onclick={auto} disabled={working}>Fix automatically</button>
-  {#if editor.histogram}<Histogram data={editor.histogram} />{/if}
+  <button onclick={auto} disabled={working || item.blank}>Fix automatically</button>
+  {#if editor.histogram && !item.blank}<Histogram data={editor.histogram} />{/if}
 {/if}
 {#each sliders as group, i}
   <h3>{i ? 'Color' : 'Light'}</h3>

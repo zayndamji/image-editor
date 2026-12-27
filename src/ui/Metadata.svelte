@@ -11,6 +11,7 @@
     const { original } = item;
     let live = true;
     found = null;
+    if (item.blank) return;
     original.arrayBuffer().then((b) => { if (live) found = readDetails(new Uint8Array(b)); }, () => { if (live) note = 'The file could not be read.'; });
     return () => { live = false; };
   });
@@ -28,12 +29,14 @@
   }
 </script>
 
-{#if found}
-  <h3>In this file</h3>
-  {#if lines.length || found.other.length}
-    <dl>{#each lines as [name, value]}<dt>{name}</dt><dd>{value}</dd>{/each}</dl>
-    {#if found.other.length}<p class="soft">Also {found.other.join(', ')}. These are always removed.</p>{/if}
-  {:else}<p class="soft">No camera details, date, author or location.</p>{/if}
+{#if found || item.blank}
+  {#if found}
+    <h3>In this file</h3>
+    {#if lines.length || found.other.length}
+      <dl>{#each lines as [name, value]}<dt>{name}</dt><dd>{value}</dd>{/each}</dl>
+      {#if found.other.length}<p class="soft">Also {found.other.join(', ')}. These are always removed.</p>{/if}
+    {:else}<p class="soft">No camera details, date, author or location.</p>{/if}
+  {/if}
 
   <h3>Keep in the saved file</h3>
   <p class="soft">Everything is removed unless you tick it.</p>
@@ -45,10 +48,10 @@
 
   <h3>Write</h3>
   <label class="field">Date and time taken<input type="datetime-local" step="1" value={choice.newDate?.replace(' ', 'T') ?? ''} onchange={(e) => { const v = e.currentTarget.value.replace('T', ' '); set({ newDate: v ? (v.length === 16 ? `${v}:00` : v) : undefined }); }}></label>
-  <label class="field">Author<input type="text" maxlength="200" placeholder={found.author ?? ''} value={choice.newAuthor ?? ''} onchange={(e) => set({ newAuthor: words(e) })}></label>
-  <label class="field">Copyright<input type="text" maxlength="200" placeholder={found.copyright ?? ''} value={choice.newCopyright ?? ''} onchange={(e) => set({ newCopyright: words(e) })}></label>
-  <label class="field">DPI, for printing<input type="number" min="1" max="30000" placeholder={String(found.dpi ?? '')} value={choice.dpi ?? ''} onchange={dpi}></label>
-  <p class="soft">The pixels stay the same. DPI only tells a printer how large to print them{choice.dpi ? `: ${(item.w / choice.dpi * 2.54).toFixed(1)} × ${(item.h / choice.dpi * 2.54).toFixed(1)} cm` : ''}.</p>
+  <label class="field">Author<input type="text" maxlength="200" placeholder={found?.author ?? ''} value={choice.newAuthor ?? ''} onchange={(e) => set({ newAuthor: words(e) })}></label>
+  <label class="field">Copyright<input type="text" maxlength="200" placeholder={found?.copyright ?? ''} value={choice.newCopyright ?? ''} onchange={(e) => set({ newCopyright: words(e) })}></label>
+  <label class="field">DPI, for printing<input type="number" min="1" max="30000" placeholder={String(found?.dpi ?? '')} value={choice.dpi ?? ''} onchange={dpi}></label>
+  <p class="soft">The pixels stay the same. DPI only tells a printer how large to print them{choice.dpi && !item.blank ? `: ${(item.w / choice.dpi * 2.54).toFixed(1)} × ${(item.h / choice.dpi * 2.54).toFixed(1)} cm` : ''}.</p>
   {#if writes(choice) && !takesDetails(to)}<p>{formatName[to]} can't hold these here. Choose JPG, PNG, WebP or TIFF under Compress and convert.</p>{/if}
 {/if}
 {#if note}<p role="alert">{note}</p>{/if}

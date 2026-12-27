@@ -34,19 +34,19 @@
 {#if pieces.by === 'grid'}
   <Slider label="Columns" value={pieces.columns} min={1} max={20} onchange={(columns) => set({ columns })} />
   <Slider label="Rows" value={pieces.rows} min={1} max={20} onchange={(rows) => set({ rows })} />
-  <p>Each piece is about {Math.round(size.w / pieces.columns)} × {Math.round(size.h / pieces.rows)} px.</p>
+  {#if !item.blank}<p>Each piece is about {Math.round(size.w / pieces.columns)} × {Math.round(size.h / pieces.rows)} px.</p>{/if}
 {:else if pieces.by === 'size'}
   <div class="pair">
     <label class="field">Piece width<input type="number" min="1" value={pieces.width} onchange={(e) => pixels('width', e)}></label>
     <label class="field">Piece height<input type="number" min="1" value={pieces.height} onchange={(e) => pixels('height', e)}></label>
   </div>
-  <p>{columns} across and {at.y.length - 1} down. The last pieces can be smaller.</p>
+  {#if !item.blank}<p>{columns} across and {at.y.length - 1} down. The last pieces can be smaller.</p>{/if}
 {:else}
   <label class="field">Cut at, from the left<input type="text" inputmode="numeric" placeholder="400, 800" value={pieces.across} oninput={(e) => set({ across: e.currentTarget.value })}></label>
   <label class="field">Cut at, from the top<input type="text" inputmode="numeric" placeholder="300" value={pieces.down} oninput={(e) => set({ down: e.currentTarget.value })}></label>
-  <p class="soft">Numbers in pixels, with spaces or commas between them. The image is {size.w} × {size.h} px.</p>
+  <p class="soft">Numbers in pixels, with spaces or commas between them.{item.blank ? '' : ` The image is ${size.w} × ${size.h} px.`}</p>
 {/if}
-<button class="main" onclick={run} disabled={busy || n < 2}>{busy ? 'Splitting…' : `Save ${n} pieces as a zip`}</button>
+<button class="main" onclick={run} disabled={busy || n < 2 || item.blank}>{busy ? 'Splitting…' : item.blank ? 'Save pieces as a zip' : `Save ${n} pieces as a zip`}</button>
 <p class="soft">Pieces use the setup shown under Compress and convert.</p>
 {#if note}<p role="alert">{note}</p>{/if}
 

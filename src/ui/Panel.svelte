@@ -41,6 +41,8 @@
   let { item, active = $bindable(), ratio = $bindable() }: { item: Item; active: number; ratio: number | null } = $props();
   const doc = $derived(editor.view(item)), s = $derived(editor.settings), thing = $derived(item.video ? 'video' : 'image');
   const to = $derived(outputOf(item, s));
+  /** With nothing open, what the file is is not known, so only a chosen JPG counts as one. */
+  const jpeg = $derived(item.blank ? s.format === 'jpeg' : to === 'jpeg');
 
   const part = <K extends keyof Doc>(name: K, change: Partial<Doc[K]>) =>
     editor.edit(`${name}-${Object.keys(change)}`, (d) => ({ ...d, [name]: { ...(d[name] as object), ...change } }));
@@ -72,7 +74,9 @@
     } catch { pictureNote = `${file.name} could not be opened.`; }
   }
   const before = $derived({ w: crop.w * doc.upscale.scale, h: crop.h * doc.upscale.scale });
-  const resizeStart: Record<Resize['mode'], () => number> = { none: () => 0, percent: () => 50, longest: () => Math.min(2000, Math.max(before.w, before.h)), width: () => before.w, height: () => before.h, exact: () => before.w, megapixels: () => Math.round(Math.min(2, (before.w * before.h) / 1e6) * 100) / 100 || 0.01 };
+  // With nothing open there is no size to start from, so common ones stand in.
+  const from = $derived(item.blank ? { w: 1920, h: 1080 } : before);
+  const resizeStart: Record<Resize['mode'], () => number> = { none: () => 0, percent: () => 50, longest: () => (item.blank ? 2000 : Math.min(2000, Math.max(before.w, before.h))), width: () => from.w, height: () => from.h, exact: () => from.w, megapixels: () => Math.round(Math.min(2, (before.w * before.h) / 1e6) * 100) / 100 || 0.01 };
   const sized = $derived(layout(doc, item.w, item.h)), result = $derived(sized.picture);
   /** The smallest size of a shape that holds a picture without shrinking it. */
   const around = (p: { w: number; h: number }, shape: number) => { const h = Math.max(p.h, p.w / shape), even = (v: number) => Math.min(16000, Math.round(v / 2) * 2); return { w: even(h * shape), h: even(h) }; };
@@ -112,7 +116,7 @@
   <p class="soft">{setup ? setup.note : 'Your own settings.'}</p>
   <label class="field">Format
     <select value={s.format} onchange={(e) => format(e.currentTarget.value)}>
-      <option value="same">Same as original ({formatName[sameFormat(item.format)]})</option>
+      <option value="same">Same as original{item.blank ? '' : ` (${formatName[sameFormat(item.format)]})`}</option>
       <option value="jpeg">JPG</option><option value="png">{moving ? 'PNG (animated, APNG)' : 'PNG'}</option><option value="webp">{moving ? 'WebP (animated)' : 'WebP'}</option><option value="avif">AVIF (smallest, slowest)</option><option value="jxl">JPEG XL (few apps open it)</option><option value="tiff">TIFF (exact, large)</option><option value="gif">GIF</option><option value="bmp">BMP</option><option value="ico">ICO (website icon)</option>
     </select>
   </label>
@@ -144,7 +148,7 @@
   {#if moving && !keepsAnimation(to as Output)}<p>Only GIF, WebP and PNG keep the animation. This saves one frame.</p>
   {:else if moving}<label class="check"><input type="checkbox" checked={s.still ?? false} onchange={(e) => editor.set({ still: e.currentTarget.checked })}> Save only the chosen frame</label>{/if}
   {#if to === 'jxl'}<p class="soft">JPEG XL files are small and sharp, but many apps and some browsers can’t show them yet. This editor opens them anywhere.</p>{/if}
-  {#if to === 'jpeg' && item.format !== 'jpeg'}<p class="soft">JPG has no transparency, so clear areas turn white.</p>{/if}
+  {#if jpeg && (item.blank || item.format !== 'jpeg')}<p class="soft">JPG has no transparency, so clear areas turn white.</p>{/if}
   {#if item.format === 'raw'}<p class="soft">This is the picture the camera stored inside the RAW file. The sensor data is not developed.</p>{/if}
   {#if !writes(doc.meta)}<p class="soft">Location and camera details are removed.</p>
   {:else if takesDetails(to)}<p class="soft">Metadata is removed, apart from what you chose under Metadata{doc.meta.location ? ', which includes the location' : ''}.</p>
@@ -176,7 +180,7 @@
   {:else}<p>Put a logo, signature or sticker on the {thing}.</p>{/if}
 
 {:else if editor.tool === 'details'}
-  <Details {item} />
+  {#if item.blank}<p>Shows the size, type and main colors of the open {thing}.</p>{:else}<Details {item} />{/if}
 
 {:else if editor.tool === 'recipes'}
   <Recipes {item} />
@@ -198,7 +202,7 @@
 
 {:else if editor.tool === 'resize'}
   <label class="field">Resize by
-    <select value={doc.resize.mode} onchange={(e) => { const mode = e.currentTarget.value as Resize['mode']; part('resize', { mode, value: resizeStart[mode](), ...(mode === 'exact' && { height: before.h, fit: 'cover', fill: item.video ? '#000000' : '#ffffff' }) }); }}>
+    <select value={doc.resize.mode} onchange={(e) => { const mode = e.currentTarget.value as Resize['mode']; part('resize', { mode, value: resizeStart[mode](), ...(mode === 'exact' && { height: from.h, fit: 'cover', fill: item.video ? '#000000' : '#ffffff' }) }); }}>
       <option value="none">Keep the size</option><option value="percent">Percent</option><option value="longest">Longest side, at most</option><option value="width">Width</option><option value="height">Height</option><option value="megapixels">Total size in MP</option><option value="exact">Exact width and height</option>
     </select>
   </label>
@@ -211,7 +215,7 @@
     </div>
     <fieldset class="choices"><legend>Shape</legend>
       {#each [['1:1', 1], ['9:16', 9 / 16], ['16:9', 16 / 9], ['4:5', 4 / 5], ['4:3', 4 / 3]] as const as [name, shape]}
-        <button aria-pressed={Math.abs(doc.resize.value / (doc.resize.height ?? 1) - shape) < 0.005} onclick={() => { const s = around(before, shape); part('resize', { value: s.w, height: s.h, fit: doc.resize.fit === 'stretch' ? 'contain' : fit }); }}>{name}</button>
+        <button aria-pressed={Math.abs(doc.resize.value / (doc.resize.height ?? 1) - shape) < 0.005} onclick={() => { const s = around(item.blank ? { w: 1080, h: 1080 } : before, shape); part('resize', { value: s.w, height: s.h, fit: doc.resize.fit === 'stretch' ? 'contain' : fit }); }}>{name}</button>
       {/each}
     </fieldset>
     <label class="field">If the shape differs<select value={fit} onchange={(e) => part('resize', { fit: e.currentTarget.value as Resize['fit'] })}><option value="cover">Cut off the edges</option><option value="contain">Add space around it</option><option value="stretch">Stretch it</option></select></label>
@@ -220,7 +224,7 @@
       {#if doc.resize.back !== 'blur'}
       <ColorField label="Space color" value={doc.resize.fill ?? '#ffffff'} disabled={doc.resize.fill === null} onchange={(color) => part('resize', { fill: color })} />
       {#if !item.video}<label class="check"><input type="checkbox" checked={doc.resize.fill === null} onchange={(e) => part('resize', { fill: e.currentTarget.checked ? null : '#ffffff' })}> Transparent space</label>{/if}
-      {#if doc.resize.fill === null && to === 'jpeg'}<p class="soft">JPG has no transparency, so the space will be white.</p>{/if}
+      {#if doc.resize.fill === null && jpeg}<p class="soft">JPG has no transparency, so the space will be white.</p>{/if}
       {/if}
     {/if}
   {:else if doc.resize.mode === 'megapixels'}
@@ -229,8 +233,8 @@
     <label class="field">Pixels<input type="number" min="1" max="16000" value={doc.resize.value} onchange={(e) => { const v = Math.round(e.currentTarget.valueAsNumber); if (v >= 1 && v <= 16000) part('resize', { value: v }); else e.currentTarget.value = String(doc.resize.value); }}></label>
   {/if}
   {#if !item.video && doc.resize.mode !== 'none'}<label class="check"><input type="checkbox" checked={doc.resize.sharp ?? false} onchange={(e) => part('resize', { sharp: e.currentTarget.checked })}> Keep hard pixel edges (for pixel art)</label>{/if}
-  <p>{before.w} × {before.h} becomes {result.w} × {result.h} px</p>
-  {#if sized.inner.w > sized.crop.w * doc.upscale.scale || sized.inner.h > sized.crop.h * doc.upscale.scale}<p class="soft">Enlarging here can't add detail, so the image will look softer.{item.video ? '' : ' The AI upscaler keeps it sharper.'}</p>{/if}
+  {#if !item.blank}<p>{before.w} × {before.h} becomes {result.w} × {result.h} px</p>{/if}
+  {#if !item.blank && (sized.inner.w > sized.crop.w * doc.upscale.scale || sized.inner.h > sized.crop.h * doc.upscale.scale)}<p class="soft">Enlarging here can't add detail, so the image will look softer.{item.video ? '' : ' The AI upscaler keeps it sharper.'}</p>{/if}
 
 {:else if editor.tool === 'area'}
   <AreaTool {item} {doc} />
@@ -248,7 +252,7 @@
   <Upscale {item} />
 
 {:else if editor.tool === 'frame'}
-  <FrameOptions {doc} video={!!item.video} jpeg={to === 'jpeg'} />
+  <FrameOptions {doc} video={!!item.video} {jpeg} />
 
 {:else if editor.tool === 'adjust'}
   <AdjustOptions {item} {doc} />
@@ -265,7 +269,7 @@
   {/each}
 
 {:else if editor.tool === 'transparency' || editor.tool === 'green'}
-  <TransparencyOptions {doc} jpeg={to === 'jpeg'} video={!!item.video} />
+  <TransparencyOptions {doc} {jpeg} video={!!item.video} />
 
 {:else if editor.tool === 'recolor'}
   <label class="check"><input type="checkbox" checked={doc.recolor.on} onchange={(e) => part('recolor', { on: e.currentTarget.checked })}> Replace a color</label>

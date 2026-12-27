@@ -50,11 +50,11 @@
 </script>
 
 <div class="pair">
-  <button onclick={add}>Add a subtitle</button>
-  <label class="file">Open a file<input type="file" accept=".srt,.vtt,text/vtt" onchange={(e) => { void open(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }}></label>
+  <button onclick={add} disabled={item.blank}>Add a subtitle</button>
+  <label class="file">Open a file<input type="file" accept=".srt,.vtt,text/vtt" disabled={item.blank} onchange={(e) => { void open(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }}></label>
 </div>
 {#if note}<p role="alert">{note}</p>{/if}
-{#if !cues.length}<p class="soft">Write subtitles here, or open an SRT or VTT file. A new one starts where the video is now.</p>
+{#if !cues.length}<p class="soft">Write subtitles here, or open an SRT or VTT file. {item.blank ? 'Both work once a video is open.' : 'A new one starts where the video is now.'}</p>
 {:else}
   <label class="check"><input type="checkbox" checked={subs.burn} onchange={(e) => { const burn = e.currentTarget.checked; set('burn', () => ({ burn })); }}> Draw them into the video</label>
   {#if subs.burn}<details><summary>How they look</summary><div class="look">

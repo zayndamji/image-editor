@@ -22,8 +22,8 @@
 </fieldset>
 <p class="soft">{editor.selecting === 'color' ? 'Click the color on the image.' : editor.selecting === 'free' ? 'Draw around the part on the image.' : 'Drag across the part on the image.'}</p>
 {#if !value}
-  {#if editor.selecting === 'rect' || editor.selecting === 'oval'}<button onclick={middle}>Start in the middle</button>{/if}
-  {#if editor.selecting === 'color'}<button onclick={() => onchange({ ...boxArea(0, 0, 0, 0), shape: 'color' }, 'color')}>Choose a color instead</button>{/if}
+  {#if editor.selecting === 'rect' || editor.selecting === 'oval'}<button onclick={middle} disabled={item.blank}>Start in the middle</button>{/if}
+  {#if editor.selecting === 'color'}<button disabled={item.blank} onclick={() => onchange({ ...boxArea(0, 0, 0, 0), shape: 'color' }, 'color')}>Choose a color instead</button>{/if}
 {:else}
   {#if value.shape === 'rect' || value.shape === 'oval'}
     {#each sides as [name, key, along]}
