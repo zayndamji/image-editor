@@ -50,7 +50,7 @@ test('upscales a crop, then resizes and recolours it', async ({ editor: page }) 
   expect(await look(page, (await save(page)).bytes)).toMatchObject({ w: 300, h: 300 });
   // Removing the tool gives back the ordinary size.
   await tool(page, 'AI upscaler');
-  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
   await tool(page, 'Resize');
   await expect(page.getByText('200 × 200 becomes 300 × 300 px')).toBeVisible();
 });

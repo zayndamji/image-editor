@@ -29,6 +29,8 @@
 
   const photoJobs = [{ name: 'Make photos smaller', tool: 'compress' }, { name: 'Turn HEIC into JPG', tool: 'compress' }, { name: 'Crop or resize', tool: 'crop' }, { name: 'Clear a background color', tool: 'transparency' }, { name: 'Add text or a watermark', tool: 'text' }, { name: 'Turn photos into a video', tool: 'slideshow' }];
   const videoJobs = [{ name: 'Make a video smaller', tool: 'compress' }, { name: 'Trim or cut out a part', tool: 'parts' }, { name: 'Turn a video into a GIF', tool: 'compress' }, { name: 'Add subtitles', tool: 'subtitles' }, { name: 'Join clips', tool: 'clips' }, { name: 'Take the shaking out', tool: 'steady' }];
+  /** Why a tool has nothing to do with the file on screen, if so. */
+  const off = (id: ToolId) => (!item ? '' : id === 'svg' && item.format !== 'svg' ? 'for SVG files' : id === 'pages' && !['tiff', 'heic', 'psd'].includes(item.format) ? 'for TIFF, HEIC and PSD files' : '');
   let { choose }: { choose: () => void } = $props();
   let active = $state(0), ratio = $state<number | null>(null);
   const item = $derived(editor.selected), subject = $derived(editor.subject), video = $derived(editor.kind === 'video');
@@ -40,7 +42,7 @@
     : i.current ? `${fileSize(i.current.data.blob.size)}${i.current.data.width * i.current.data.height > i.w * i.h ? '' : `, ${savedText(i.size, i.current.data.blob.size)}`}` : `${fileSize(i.size)}${i.changed ? ', edited' : ''}`);
 </script>
 
-<Shell waiting={item || alone.includes(editor.tool) ? undefined : video ? 'Open a video' : 'Open an image'} label={video ? 'Video' : 'Image'} tools={toolsFor(editor.kind)} bind:tool={editor.tool} used={(id) => inUse(id, subject.doc)}
+<Shell waiting={item || alone.includes(editor.tool) ? undefined : video ? 'Open a video' : 'Open an image'} label={video ? 'Video' : 'Image'} tools={toolsFor(editor.kind)} bind:tool={editor.tool} used={(id) => inUse(id, subject.doc)} {off}
   files={editor.items.map((i) => ({ id: i.id, name: i.name, note: note(i), thumb: i.thumb }))} chosen={item?.id ?? null}
   onselect={(id) => (editor.selected = find(id))} onclose={(id) => close(find(id))}
   more={video ? 'Add videos' : 'Add images'} onmore={choose} bar={item && !own.includes(editor.tool) ? bar : undefined}>
@@ -50,7 +52,7 @@
     {:else if item?.format === 'svg' && editor.tool === 'svg'}{#key item.id}<SvgView {item} />{/key}
     {:else if item}
       {#key item.id}
-        {#if editor.tool === 'crop' || editor.tool === 'rotate'}<CropView {item} {ratio} />{:else}<Viewer {item} bind:active />{/if}
+        {#if editor.tool === 'crop'}<CropView {item} {ratio} />{:else}<Viewer {item} bind:active />{/if}
       {/key}
       {#if item.video}{#key item.id}<TimeStrip {item} />{/key}{/if}
     {:else}
@@ -68,7 +70,7 @@
     {/if}
   {/snippet}
   {#snippet action()}
-    {#if inUse(editor.tool, subject.doc)}<button onclick={() => { editor.discard(); editor.change(() => { subject.doc = resetTool(editor.tool, subject.doc); }); }}>Remove</button>{/if}
+    {#if inUse(editor.tool, subject.doc)}<button onclick={() => { editor.discard(); editor.change(() => { subject.doc = resetTool(editor.tool, subject.doc); }); }}>Reset</button>{/if}
   {/snippet}
   {#snippet options()}
       {#if editor.tool === 'create'}<Create />

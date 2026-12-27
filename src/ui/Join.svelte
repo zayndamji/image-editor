@@ -38,7 +38,7 @@
 {:else}<Slider label="Gap" normal={0} value={o.gap} min={0} max={30} unit="%" onchange={(v) => (o.gap = v)} />{/if}
 <label class="color">Background<input type="color" value={o.background ?? '#ffffff'} disabled={o.background === null} oninput={(e) => (o.background = e.currentTarget.value)}></label>
 <label class="check"><input type="checkbox" checked={o.background === null} onchange={(e) => (o.background = e.currentTarget.checked ? null : '#ffffff')}> Transparent background</label>
-<button class="main" onclick={run} disabled={busy || chosen.length < 2}>{busy ? 'Joining…' : `Join ${chosen.length} images`}</button>
+<button class="main" onclick={run} disabled={busy || chosen.length < 2}>{busy ? 'Joining…' : chosen.length < 2 ? 'Join images' : `Join ${chosen.length} images`}</button>
 {#if chosen.length < 2}<p class="soft">Open at least two images to join them.</p>{/if}
 <p role="status">{note}</p>
 

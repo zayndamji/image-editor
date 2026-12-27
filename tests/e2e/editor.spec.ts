@@ -73,7 +73,7 @@ test('crops by dragging, by ratio and by numbers', async ({ editor: page }) => {
   await apply(page);
   expect(await look(page, (await save(page)).bytes)).toMatchObject({ w: 600, h: 600 });
   await page.getByRole('button', { name: 'Free' }).click();
-  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
   const crop = page.getByRole('application'), all = (await crop.boundingBox())!;
   await page.mouse.move(all.x, all.y + all.height / 2); // left edge to the middle
   await page.mouse.down();
@@ -187,7 +187,7 @@ test('changes colours and removes one', async ({ editor: page }) => {
   await page.getByLabel('Color to remove').fill('#dd0000');
   await apply(page);
   expect((await look(page, (await save(page)).bytes, [0.25, 0.5])).at[0][3]).toBe(0);
-  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
   await tool(page, 'Looks');
   await page.getByRole('button', { name: 'Grayscale' }).click();
   await apply(page);

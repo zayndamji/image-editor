@@ -52,6 +52,6 @@ test('applies a filter preset with a strength, and a duotone', async ({ editor: 
   const two = (await look(page, (await save(page)).bytes, [0.25, 0.5])).at[0];
   expect(two[0]).toBeLessThan(8);
   expect(two[1] + two[2]).toBeGreaterThan(240);
-  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(page.getByRole('button', { name: 'None', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });

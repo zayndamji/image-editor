@@ -43,7 +43,7 @@
   <p class="soft">Joining… {Math.round(progress * 100)}%</p>
   <progress value={progress} aria-label="Progress"></progress>
   <button onclick={() => stop?.abort()}>Stop</button>
-{:else}<button class="main" onclick={run} disabled={chosen.length < 2}>Join {chosen.length} clips</button>{/if}
+{:else}<button class="main" onclick={run} disabled={chosen.length < 2}>{chosen.length < 2 ? 'Join clips' : `Join ${chosen.length} clips`}</button>{/if}
 {#if chosen.length < 2}<p class="soft">Open at least two videos to join them.</p>
 {:else}<p class="soft">{timeText(chosen.reduce((n, i) => n + length(i), 0) - (turn === 'cross' ? Math.min(seconds, Math.min(...chosen.map(length)) / 2) * (chosen.length - 1) : 0))} in total. Each clip keeps its own trim, crop, speed and volume. The first clip sets the size, and others get black bars if their shape differs.</p>{/if}
 <p role="status">{note}</p>

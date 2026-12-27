@@ -14,7 +14,7 @@
   interface Props {
     /** What is being edited, such as "Image". */
     label: string;
-    tools: T[]; tool: T['id']; used?: (id: T['id']) => boolean;
+    tools: T[]; tool: T['id']; used?: (id: T['id']) => boolean; /** Why a tool is no use for this file, to grey it. */ off?: (id: T['id']) => string;
     files: FileLine[]; chosen: string | null; onselect: (id: string) => void; onclose: (id: string) => void;
     /** The button after the open files. */
     more: string; onmore: () => void;
@@ -24,7 +24,7 @@
     bar?: Snippet;
     work: Snippet; options: Snippet; action?: Snippet; notice?: Snippet;
   }
-  let { label, tools, tool = $bindable(), used, files, chosen, onselect, onclose, more, onmore, waiting, bar, work, options, action, notice }: Props = $props();
+  let { label, tools, tool = $bindable(), used, off, files, chosen, onselect, onclose, more, onmore, waiting, bar, work, options, action, notice }: Props = $props();
   let query = $state(''), all = $state(false), finder: HTMLInputElement;
   const found = $derived(search(query, tools)), others = $derived(elsewhere(query, tabs.now)), current = $derived(tools.find((t) => t.id === tool)!);
   const list = $derived(groups[tabs.now]), group = $derived(groupOf(tabs.now, tool)), icons = $derived(toolIcons[tabs.now]);
@@ -64,7 +64,8 @@
 {#snippet mark(on: boolean)}{#if on}<small class="used"><span class="unseen"> in use</span></small>{/if}{/snippet}
 {#snippet tile(t: T)}
   {const Icon = $derived(icons[t.id])}
-  <button class="tile" aria-current={tool === t.id} tabindex={tool === t.id ? 0 : -1} title={t.name} onclick={() => pick(t.id)}>
+  {const why = $derived(off?.(t.id) ?? '')}
+  <button class={['tile', { dim: why }]} aria-current={tool === t.id} tabindex={tool === t.id ? 0 : -1} title={why ? `${t.name}, ${why}` : t.name} onclick={() => pick(t.id)}>
     <Icon size={20} strokeWidth={1.75} />
     {#if t.short}<span aria-hidden="true">{t.short}</span><span class="unseen">{t.name}</span>{:else}<span>{t.name}</span>{/if}
     {@render mark(!!used?.(t.id))}
@@ -145,7 +146,7 @@
   .finder { grid-area: finder; position: relative; display: block; padding: 12px 12px 8px; } .finder input { width: 100%; padding-left: 32px; } .finder :global(svg) { position: absolute; left: 22px; top: 21px; color: var(--soft); pointer-events: none; }
   .tools { grid-area: tools; overflow: auto; padding: 0 8px 8px; } .tools:not(.tiles) { grid-row: 2 / 4; z-index: 1; padding: 0 0 12px; }
   .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-content: start; border-bottom: 1px solid var(--line); }
-  .tile { padding: 9px 0 8px; border-radius: 6px; white-space: nowrap; min-width: 0; } .tile[aria-current='true'] { background: var(--hover); color: var(--accent); font-weight: 600; }
+  .tile { padding: 9px 0 8px; border-radius: 6px; white-space: nowrap; min-width: 0; } .tile[aria-current='true'] { background: var(--hover); color: var(--accent); font-weight: 600; } .tile.dim:not([aria-current='true']) { color: var(--soft); opacity: 0.55; }
   .used { position: absolute; top: 6px; left: calc(50% + 12px); width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
   .tools h2 { font-size: 12px; font-weight: 400; color: var(--soft); margin: 14px 16px 4px; } .tools p { margin: 8px 16px; }
   .row { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: 7px 16px; } .row:hover { background: var(--hover); } .row span { flex: 1; } .row :global(svg) { flex: none; color: var(--soft); }

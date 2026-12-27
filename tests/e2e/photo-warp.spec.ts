@@ -70,7 +70,7 @@ test('swirls, waves and bends', async ({ editor: page }) => {
     await fill(page, name, value);
     await apply(page);
     seen.push(JSON.stringify((await look(page, (await save(page)).bytes, ...points)).at));
-    await page.getByRole('button', { name: 'Remove' }).click();
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
   }
   expect(new Set(seen).size).toBe(4);
 });
