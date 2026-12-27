@@ -10,6 +10,7 @@
   import PdfTab from './PdfTab.svelte';
   import PictureTab from './PictureTab.svelte';
   import { player } from './player.svelte';
+  import Settings from './Settings.svelte';
   import { screenRecorder } from './screen-recorder.svelte';
   import { recorder } from './recorder.svelte';
   import { soundPlayer, sounds } from './sounds.svelte';
@@ -53,11 +54,13 @@
       if (tabs.now === 'audio' && sounds.chosen) { e.preventDefault(); soundPlayer.toggle(sounds.chosen); }
       return;
     }
+    if (e.key === '?' && !typing && !target.matches('textarea')) { e.preventDefault(); tabs.panel = 'keys'; return; }
     if (!(mac ? e.metaKey : e.ctrlKey)) return;
     const key = e.key.toLowerCase();
     if (key === 'z' && !typing) { e.preventDefault(); if (e.shiftKey) now.redo(); else now.undo(); }
     else if (key === 'y' && !typing) { e.preventDefault(); now.redo(); }
     else if (key === 's') { e.preventDefault(); void now.save(); }
+    else if (key === 'c' && !typing && !target.matches('textarea') && tabs.now === 'photo' && editor.selected && !String(getSelection())) { e.preventDefault(); void editor.copy(); }
     else if (key === 'o') { e.preventDefault(); choose(); }
   }
   /** Typed text exists nowhere else unless a draft holds it, and neither does a PDF being put together, so ask before the page closes. */
@@ -94,7 +97,9 @@
         <button role="tab" id="tab-{tab}" aria-controls="editor" aria-selected={tabs.now === tab} tabindex={tabs.now === tab ? 0 : -1} onclick={() => go(tab)}>{tabNames[tab]}{#if count(tab)}<small>{` ${count(tab)}`}</small>{/if}</button>
       {/each}
     </div>
+    <button class="settings" onclick={() => (tabs.panel = 'settings')}>Settings</button>
   </header>
+  <Settings bind:open={tabs.panel} {mac} />
   <main>{#if tabs.now === 'audio'}<AudioTab {choose} />{:else if tabs.now === 'text'}<TextTab {choose} />{:else if tabs.now === 'pdf'}<PdfTab {choose} />{:else}{#key tabs.now}<PictureTab {choose} />{/key}{/if}</main>
 </div>
 
@@ -102,13 +107,14 @@
   .app { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
   main { display: contents; }
   .over::after { content: 'Drop to open'; position: fixed; inset: 0; display: grid; place-items: center; font-size: 24px; background: var(--panel); opacity: 0.92; border: 3px solid var(--accent); }
-  header { display: grid; grid-template-columns: 212px 1fr; align-items: stretch; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header { display: grid; grid-template-columns: 212px 1fr auto; align-items: stretch; background: var(--panel); border-bottom: 1px solid var(--line); }
   h1 { font-size: 15px; margin: 0; padding: 0 14px; align-self: center; }
   .tabs { display: flex; }
   .tabs button { border: 0; border-radius: 0; background: none; padding: 10px 18px 8px; border-bottom: 3px solid transparent; color: var(--soft); white-space: nowrap; }
   .tabs button:hover { background: var(--hover); color: var(--text); }
   .tabs button[aria-selected='true'] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
   .tabs button:focus-visible { outline-offset: -2px; }
+  .settings { border: 0; background: none; padding: 0 16px; color: var(--soft); } .settings:hover { color: var(--text); }
   small { color: var(--soft); font-weight: 400; font-variant-numeric: tabular-nums; }
-  @media (max-width: 800px) { header { grid-template-columns: minmax(0, 1fr); } h1 { display: none; } .tabs button { flex: 1; padding-inline: 6px; } }
+  @media (max-width: 800px) { header { grid-template-columns: minmax(0, 1fr); } .settings { display: none; } h1 { display: none; } .tabs button { flex: 1; padding-inline: 6px; } }
 </style>

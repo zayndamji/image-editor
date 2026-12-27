@@ -4,6 +4,7 @@ import { zip } from 'fflate';
 import { outputName, uniqueNames, type AudioFormat } from '../lib/files';
 import { applyOps, defaultSoundSettings, type Channels, type SoundOp, type SoundSettings } from '../lib/sound';
 import { recorder } from './recorder.svelte';
+import { remember } from './remember.svelte';
 import { download } from './store.svelte';
 
 export type SoundTool = 'convert' | 'details' | 'cut' | 'volume' | 'loudness' | 'fade' | 'speed' | 'pitch' | 'eq' | 'compress' | 'echo' | 'silence' | 'noise' | 'reverse' | 'join' | 'split' | 'mix' | 'record' | 'ringtone';
@@ -278,7 +279,7 @@ class SoundPlayer {
 export const soundPlayer = new SoundPlayer();
 
 function saved(): SoundSettings {
-  try { return { ...defaultSoundSettings, ...JSON.parse(localStorage.getItem('sound') ?? '{}') as Partial<SoundSettings> }; } catch { return defaultSoundSettings; }
+  return { ...defaultSoundSettings, ...remember.read<SoundSettings>('sound') };
 }
 class Sounds {
   items = $state.raw<Sound[]>([]);
@@ -302,7 +303,7 @@ class Sounds {
 
   setOutput(change: Partial<SoundSettings>) {
     this.settings = { ...this.settings, ...change };
-    try { localStorage.setItem('sound', JSON.stringify(this.settings)); } catch { /* not kept, still works */ }
+    remember.write('sound', this.settings);
   }
   /** Opens one file. Returns what went wrong, or nothing. */
   async open(file: File, format: AudioFormat, show: boolean, built = false): Promise<string> {

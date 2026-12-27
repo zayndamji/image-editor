@@ -6,6 +6,9 @@
 
   /** What was made of a file, and the buttons to undo and save. Gone with its file, so it can't keep the result in memory. */
   let { item }: { item: Item } = $props();
+  let copied = $state(false);
+  /** Phones hand files to other apps. Computers mostly paste them. */
+  const canShare = matchMedia('(pointer: coarse)').matches && !!navigator.canShare?.({ files: [new File(['x'], 'a.png', { type: 'image/png' })] });
   /** Seconds left, once enough is done to tell. */
   let began = 0, left = $state<number | null>(null);
   $effect(() => {
@@ -46,6 +49,8 @@
 <div class="row">
   <button onclick={() => editor.undo()} disabled={!editor.canUndo}>Undo</button>
   <button onclick={() => editor.redo()} disabled={!!editor.draft || !editor.future.length}>Redo</button>
+  {#if canShare}<button onclick={() => editor.share()} disabled={!!editor.draft || item.working}>Share</button>
+  {:else if !item.video}<button onclick={async () => { copied = await editor.copy(); setTimeout(() => (copied = false), 2500); }} disabled={!!editor.draft || item.working}>{copied ? 'Copied' : 'Copy'}</button>{/if}
   <button class="main" onclick={() => editor.save()} disabled={!!editor.draft || !(item.changed || item.fresh) || item.working}>Save</button>
 </div>
 {#if editor.items.length > 1}

@@ -6,5 +6,7 @@ class Tabs {
   now = $state<Tab>('photo');
   /** Something the person should know, such as a file that could not be opened. */
   message = $state('');
+  /** The settings, or the list of keys in them, while open. */
+  panel = $state<'settings' | 'keys' | null>(null);
 }
 export const tabs = new Tabs();

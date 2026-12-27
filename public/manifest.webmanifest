@@ -1,4 +1,101 @@
-{ "name": "Media editor", "short_name": "Media", "start_url": "./", "scope": "./", "display": "standalone",
-  "background_color": "#1b1d1f", "theme_color": "#1b1d1f",
-  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
-    { "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }] }
+{
+  "name": "Media editor",
+  "short_name": "Media",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1b1d1f",
+  "theme_color": "#1b1d1f",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "./",
+      "accept": {
+        "image/*": [
+          ".jpg",
+          ".jpeg",
+          ".png",
+          ".webp",
+          ".avif",
+          ".gif",
+          ".bmp",
+          ".ico",
+          ".heic",
+          ".heif",
+          ".tif",
+          ".tiff",
+          ".svg"
+        ],
+        "video/*": [
+          ".mp4",
+          ".mov",
+          ".m4v",
+          ".webm",
+          ".mkv"
+        ],
+        "audio/*": [
+          ".mp3",
+          ".m4a",
+          ".aac",
+          ".wav",
+          ".flac",
+          ".ogg",
+          ".opus"
+        ],
+        "application/pdf": [
+          ".pdf"
+        ],
+        "text/plain": [
+          ".txt",
+          ".srt",
+          ".vtt",
+          ".log"
+        ],
+        "text/markdown": [
+          ".md"
+        ],
+        "text/csv": [
+          ".csv"
+        ],
+        "application/json": [
+          ".json"
+        ]
+      },
+      "launch_type": "single-client"
+    }
+  ],
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
+  "share_target": {
+    "action": "./share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "files": [
+        {
+          "name": "files",
+          "accept": [
+            "image/*",
+            "video/*",
+            "audio/*",
+            "application/pdf",
+            "text/*"
+          ]
+        }
+      ]
+    }
+  }
+}

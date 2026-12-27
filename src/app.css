@@ -4,11 +4,17 @@
   --checks: repeating-conic-gradient(#fff 0 25%, #dcdcdc 0 50%) 0 0 / 16px 16px;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     color-scheme: dark;
     --stage: #17191a; --panel: #232527; --hover: #2f3234; --line: #3b3f42; --rule: #303437; --text: #ececec; --soft: #a3a8ac; --accent: #6ea8ff; --on-accent: #0c1a2e; --field: #1b1d1e;
     --checks: repeating-conic-gradient(#4a4a4a 0 25%, #363636 0 50%) 0 0 / 16px 16px;
   }
+}
+/* The same again, for a person who chose dark on a light device. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --stage: #17191a; --panel: #232527; --hover: #2f3234; --line: #3b3f42; --rule: #303437; --text: #ececec; --soft: #a3a8ac; --accent: #6ea8ff; --on-accent: #0c1a2e; --field: #1b1d1e;
+  --checks: repeating-conic-gradient(#4a4a4a 0 25%, #363636 0 50%) 0 0 / 16px 16px;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--stage); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }

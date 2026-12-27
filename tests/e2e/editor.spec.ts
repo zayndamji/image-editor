@@ -307,7 +307,7 @@ test('edits many images and saves them in one zip', async ({ editor: page }) => 
 test('finds tools by what they do, and explains files it cannot open', async ({ editor: page }) => {
   await page.getByLabel('Find a tool').fill('watermark');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'Text' })).toBeVisible();
+  await expect(page.locator('.tools').getByRole('button', { name: 'Text', exact: true })).toHaveAttribute('aria-current', 'true');
   // PDFs open in their own tab now, so this needs a kind of file that still can't be opened.
   await page.locator('input[type=file]').setInputFiles({ name: 'notes.zip', mimeType: '', buffer: Buffer.from([0x50, 0x4b, 3, 4, 0, 0, 0, 0]) });
   await expect(page.getByRole('alert')).toContainText('notes.zip is not a file this editor can open');

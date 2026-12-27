@@ -8,6 +8,7 @@ import { detectFormat, formatName, isVideo, outputName, sameFormat, uniqueNames,
 import { covers, noUpscale, tooLarge, wanted, type Wanted } from '../lib/upscale';
 import { onlySound } from '../engine/video-protocol';
 import { defaultVideoSettings, type VideoInfo } from '../lib/video';
+import { remember } from './remember.svelte';
 import { tabs } from './tabs.svelte';
 import type { ToolId } from './tools';
 
@@ -143,10 +144,8 @@ export const outputOf = (item: Item, s: Settings): Output | VideoFormat => (item
 const plain = (item: Item): Settings => ({ ...defaultSettings, format: 'same', quality: 92, lossless: sameFormat(item.format) === 'png' });
 
 function savedSettings(): Settings {
-  try {
-    const saved = JSON.parse(localStorage.getItem('compress') ?? '{}') as Partial<Settings>;
-    return { ...defaultSettings, ...saved, video: { ...defaultVideoSettings, ...saved.video } };
-  } catch { return defaultSettings; }
+  const saved = remember.read<Settings>('compress');
+  return { ...defaultSettings, ...saved, video: { ...defaultVideoSettings, ...saved.video } };
 }
 
 /** What a tab keeps to itself, so switching between photos and videos loses nothing. */
@@ -344,7 +343,7 @@ class Editor {
 
   set(change: Partial<Settings>) {
     this.settings = { ...this.settings, ...change };
-    try { localStorage.setItem('compress', JSON.stringify(this.settings)); } catch { /* not kept, still works */ }
+    remember.write('compress', this.settings);
   }
   /** Compresses with the settings on screen. Runs only when asked. */
   compress(all: boolean) {
@@ -365,6 +364,33 @@ class Editor {
     }
     const r = await item.make(true);
     if (r) download(r.url, r.name);
+  }
+  /** The picture as it would be saved, as a PNG, which every app can paste. */
+  private async picture(item: Item): Promise<Blob> {
+    const blob = item.changed ? (await item.make(true))?.data.blob : item.source;
+    if (!blob) throw new Error(item.error || 'The picture could not be made.');
+    if (blob.type === 'image/png') return blob;
+    const bitmap = await createImageBitmap(blob), c = document.createElement('canvas');
+    c.width = bitmap.width; c.height = bitmap.height;
+    c.getContext('2d')!.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    return new Promise((ok, no) => c.toBlob((b) => { c.width = c.height = 0; if (b) ok(b); else no(new Error('The picture is too large to copy.')); }));
+  }
+  /** Puts the picture on the clipboard. Says in `message` what went wrong. */
+  async copy(): Promise<boolean> {
+    const item = this.chosen;
+    if (!item || item.video || this.draft) return false;
+    // Safari only allows this while a click is handled, so it gets a promise of the picture.
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': this.picture(item) })]); return true; } catch (e) { this.message = `The picture could not be copied. ${(e as Error).name === 'NotAllowedError' ? 'The browser did not allow it.' : (e as Error).message}`; return false; }
+  }
+  /** Hands the result to another app, on devices that can. */
+  async share() {
+    const item = this.chosen;
+    if (!item || this.draft) return;
+    try {
+      const r = item.changed ? await item.make(true) : null, blob = r?.data.blob ?? item.original;
+      await navigator.share({ files: [new File([blob], r?.name ?? item.name, { type: blob.type })] });
+    } catch (e) { if ((e as Error).name !== 'AbortError') this.message = 'This file could not be shared. Save it instead.'; }
   }
   /** Images that were not changed go into the zip as they are. */
   async saveAll() {

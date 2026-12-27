@@ -58,6 +58,7 @@
           <button onclick={() => goTo(tab, t.id)}><span>{t.name}{#if word}<small>{word}</small>{/if}</span><small>{tabNames[tab]}</small></button>
         {/each}
       {/if}
+      {#if all && !query}<h2>This editor</h2><button onclick={() => { all = false; tabs.panel = 'settings'; }}>Settings</button>{/if}
     </div>
   </nav>
 
@@ -116,8 +117,8 @@
   .options :global(.apply) { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; border-top: 1px solid var(--line); padding: 14px 0 16px; margin-bottom: -16px; position: sticky; bottom: -16px; background: var(--panel); } .options :global(.wide) { grid-column: 1 / -1; }
   footer { border-top: 1px solid var(--line); padding: 12px 16px 16px; display: grid; gap: 10px; } footer :global(p) { margin: 0; }
   footer :global(.result b) { font-size: 22px; font-weight: 600; margin-right: 6px; font-variant-numeric: tabular-nums; }
-  footer :global(.row) { display: grid; grid-template-columns: auto auto 1fr; gap: 6px; }
-  footer :global(.row.stop) { grid-template-columns: 1fr auto; align-items: center; } footer :global(progress) { width: 100%; height: 6px; accent-color: var(--accent); }
+  footer :global(.row) { display: flex; gap: 6px; } footer :global(.row .main) { flex: 1; }
+  footer :global(.row.stop) { align-items: center; } footer :global(progress) { width: 100%; height: 6px; accent-color: var(--accent); }
   @media (max-width: 800px) {
     .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(180px, 1fr) minmax(0, 44dvh); }
     .shell.bare { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); } .bare .work { overflow: auto; }
@@ -128,7 +129,7 @@
     aside { border: 0; border-top: 1px solid var(--line); } .show span { width: 110px; }
     aside header { min-height: 40px; justify-content: flex-end; } aside header:not(:has(button)) { display: none; } aside h2 { display: none; } /* the bar above has the name */
     .options { padding: 12px 16px; } .options :global(.apply) { display: flex; padding: 8px 0 12px; margin-bottom: -12px; bottom: -12px; } .options :global(.apply button) { flex: 1; } footer { padding: 8px 16px 12px; gap: 6px 10px; display: flex; flex-wrap: wrap; align-items: center; } footer > :global(*) { flex: 1 1 100%; } footer :global(.all) { padding: 4px; }
-    footer :global(.result) { flex: 1 1 0; min-width: 90px; line-height: 1.25; } footer :global(.result b) { font-size: 17px; display: block; } footer :global(.result br), footer :global(.result .soft), footer :global(.idle) { display: none; } footer :global(.result + .row), footer :global(.result ~ .row) { flex: 0 0 auto; } footer :global(.row .main) { min-width: 92px; }
+    footer :global(.result) { flex: 1 1 0; min-width: 90px; line-height: 1.25; } footer :global(.result b) { font-size: 17px; display: block; } footer :global(.result br), footer :global(.result .soft), footer :global(.idle) { display: none; } footer :global(.result + .row), footer :global(.result ~ .row) { flex: 0 0 auto; } footer :global(.row .main) { min-width: 84px; } footer :global(.row button) { padding-inline: 8px; }
     .files:not(:has(.file + .file)) .show { padding-block: 4px; } .files:not(:has(.file + .file)) .show img { display: none; } .files:not(:has(.file + .file)) .show span { width: 190px; }
   }
 </style>
