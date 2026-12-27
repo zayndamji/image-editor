@@ -185,7 +185,6 @@ test('a closed PDF leaves nothing behind', async ({ editor: page }) => {
   await page.getByRole('button', { name: 'Make PDF' }).click();
   await expect(pages(page)).toHaveCount(1);
   await expect.poll(async () => (await kept(page)).workers).toBe(1);
-  page.once('dialog', (d) => d.accept()); // it was never saved
   await page.getByRole('button', { name: 'Close images.pdf' }).click();
   await expect.poll(() => kept(page)).toEqual(nothing);
 });

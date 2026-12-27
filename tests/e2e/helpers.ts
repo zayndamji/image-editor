@@ -10,6 +10,7 @@ export const test = base.extend<{ editor: Page }>({
     const problems: string[] = [];
     page.on('pageerror', (e) => problems.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
+    page.on('dialog', (d) => void d.accept()); // closing work that isn't saved asks first
     await page.goto('/');
     await use(page);
     expect(problems).toEqual([]);

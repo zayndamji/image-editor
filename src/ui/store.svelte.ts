@@ -72,6 +72,10 @@ export class Item {
   get current() { const r = this.result; return r && r.doc === this.doc && r.output === this.output ? r : null; }
   get edited() { return !isUntouched(this.doc); }
   get changed() { return this.edited || this.output !== null; }
+  /** What was last saved, to know whether closing the file would lose work. */
+  private kept = $state.raw<State | null>(null);
+  markSaved() { this.kept = { doc: this.doc, output: this.output }; }
+  get unsaved() { return (this.changed || this.fresh) && !(this.kept?.doc === this.doc && this.kept.output === this.output); }
 
   /** Makes the file, unless it is already made or being made. */
   make(urgent: boolean): Promise<Result | null> {
@@ -196,6 +200,8 @@ class Room {
   /** A draft that was left without applying, kept so it can still be applied. */
   left = $state.raw<{ tool: ToolId; item: Item; draft: Map<string, Doc> } | null>(null);
   steps = $state.raw<(Map<string, Doc> | null)[]>([]);
+  /** Tried changes that were undone, to redo. */
+  undone = $state.raw<Map<string, Doc>[]>([]);
   lastEdit = { label: '', at: 0 };
 }
 
@@ -244,6 +250,8 @@ class Editor {
   set left(left: Room['left']) { this.room.left = left; }
   private get steps() { return this.room.steps; }
   private set steps(steps: Room['steps']) { this.room.steps = steps; }
+  private get undone() { return this.room.undone; }
+  private set undone(undone: Room['undone']) { this.room.undone = undone; }
   private get lastEdit() { return this.room.lastEdit; }
   private set lastEdit(edit: Room['lastEdit']) { this.room.lastEdit = edit; }
   get message() { return tabs.message; }
@@ -259,7 +267,12 @@ class Editor {
   set selected(item: Item | null) { if (item === this.chosen) return; this.leave(); this.chosen?.rest(); this.chosen = item; item?.prepare(); }
   get tool() { return this.room.tool; }
   set tool(id: ToolId) { if (id !== this.room.tool) this.leave(); this.room.tool = id; }
+  /**
+   * What was being tried stays, as one step that can be undone. Only the upscaler asks first, since applying it starts
+   * long work.
+   */
   private leave() {
+    if (this.room.tool !== 'upscale') { this.apply(); this.left = null; return; }
     this.left = this.draft && this.chosen ? { tool: this.room.tool, item: this.chosen, draft: this.draft } : null;
     this.discard();
   }
@@ -330,6 +343,7 @@ class Editor {
     this.past = trim(this.past);
     this.future = trim(this.future);
     if (this.draft) this.draft = this.items.length ? without(this.draft) : null;
+    this.undone = this.items.length ? this.undone.map(without) : [];
     this.steps = this.items.length ? this.steps.map((s) => s && without(s)) : [];
     if (this.left) this.left = { ...this.left, draft: without(this.left.draft) };
   }
@@ -351,11 +365,13 @@ class Editor {
     if (!this.draft || label !== this.lastEdit.label || now - this.lastEdit.at > 800) this.steps = [...this.steps.slice(-99), this.draft];
     this.lastEdit = { label, at: now };
     this.left = null;
+    this.undone = [];
     this.draft = new Map(this.items.map((i) => [i.id, change(this.view(i), i)]));
   }
   discard() {
     this.draft = null;
     this.steps = [];
+    this.undone = [];
     this.lastEdit = { label: '', at: 0 };
   }
   apply(all = false) {
@@ -397,14 +413,23 @@ class Editor {
   /** Takes back the last try-out change first, then applied ones. */
   undo() {
     if (!this.draft) return this.step('past', 'future');
-    const last = this.steps.at(-1) ?? null, steps = this.steps.slice(0, -1);
-    this.discard();
-    this.draft = last;
-    this.steps = steps;
+    this.undone = [...this.undone, this.draft];
+    this.draft = this.steps.at(-1) ?? null;
+    this.steps = this.steps.slice(0, -1);
+    this.lastEdit = { label: '', at: 0 };
   }
-  redo() { if (!this.draft) this.step('future', 'past'); }
+  redo() {
+    const next = this.undone.at(-1);
+    if (!next) { if (!this.draft) this.step('future', 'past'); return; }
+    this.steps = [...this.steps, this.draft];
+    this.draft = next;
+    this.undone = this.undone.slice(0, -1);
+  }
+  get canRedo() { return this.undone.length > 0 || (!this.draft && this.future.length > 0); }
   /** What the open files are called together. */
   get words() { return this.kind === 'video' ? 'videos' : 'images'; }
+  /** Files with work in them that was not saved. */
+  get unsaved() { return Object.values(this.rooms).some((r) => !!r.draft || r.items.some((i) => i.unsaved)); }
   get canUndo() { return !!this.draft || this.past.length > 0; }
 
   /** Recipes and the file name pattern stay in this browser, while remembering is on. */
@@ -460,17 +485,22 @@ class Editor {
   }
   setVideo(change: Partial<Settings['video']>) { this.set({ video: { ...this.settings.video, ...change } }); }
 
+  /** Saving takes along what is being tried. */
   async save() {
+    this.apply();
     const item = this.chosen;
-    if (!item || this.draft) return;
+    if (!item) return;
     if (!item.changed && (item.fresh || this.renames(item))) {
       const url = URL.createObjectURL(item.original);
       download(url, this.nameFor(item, null));
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      item.markSaved();
       return;
     }
     const r = await item.make(true);
-    if (r) download(r.url, this.nameFor(item, r.to, { w: r.data.width, h: r.data.height }));
+    if (!r) return;
+    download(r.url, this.nameFor(item, r.to, { w: r.data.width, h: r.data.height }));
+    if (r === item.current) item.markSaved();
   }
   /** The picture as it would be saved, as a PNG, which every app can paste. */
   private async picture(item: Item): Promise<Blob> {
@@ -485,15 +515,17 @@ class Editor {
   }
   /** Puts the picture on the clipboard. Says in `message` what went wrong. */
   async copy(): Promise<boolean> {
+    this.apply();
     const item = this.chosen;
-    if (!item || item.video || this.draft) return false;
+    if (!item || item.video) return false;
     // Safari only allows this while a click is handled, so it gets a promise of the picture.
     try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': this.picture(item) })]); return true; } catch (e) { this.message = `The picture could not be copied. ${(e as Error).name === 'NotAllowedError' ? 'The browser did not allow it.' : (e as Error).message}`; return false; }
   }
   /** Hands the result to another app, on devices that can. */
   async share() {
+    this.apply();
     const item = this.chosen;
-    if (!item || this.draft) return;
+    if (!item) return;
     try {
       const r = item.changed ? await item.make(true) : null, blob = r?.data.blob ?? item.original;
       await navigator.share({ files: [new File([blob], this.nameFor(item, r?.to ?? null, r ? { w: r.data.width, h: r.data.height } : undefined), { type: blob.type })] });
@@ -501,7 +533,7 @@ class Editor {
   }
   /** Images that were not changed go into the zip as they are. */
   async saveAll() {
-    if (this.draft) return;
+    this.apply();
     if (this.items.reduce((n, i) => n + (i.current?.data.blob.size ?? i.size), 0) > 1.5e9) { this.message = 'These files are too large for one zip. Save them one at a time.'; return; }
     const made = (await Promise.all(this.items.map(async (i) => {
       if (!i.changed) return { name: this.nameFor(i, null), blob: i.original };
@@ -511,6 +543,7 @@ class Editor {
     const names = uniqueNames(made.map((m) => m.name)), lost = this.items.length - made.length;
     if (lost) this.message = `${lost} of the ${this.words} could not be made, so the zip leaves them out.`;
     this.saveZip(await Promise.all(made.map(async (m, n) => ({ name: names[n], data: new Uint8Array(await m.blob.arrayBuffer()) }))), `${this.words}.zip`);
+    for (const i of this.items) if (!i.changed || i.current) i.markSaved();
   }
   /** Stops the upscaler and takes it off this image. */
   stopUpscale(item: Item) { this.change(() => { item.doc = { ...item.doc, upscale: noUpscale }; }); }

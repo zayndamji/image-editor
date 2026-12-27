@@ -24,7 +24,7 @@
   const waiting = $derived(editor.items.filter((i) => i.working));
   const grew = $derived.by(() => { const m = item.current; return !!m && !m.data.kept && m.data.fits && !!m.output && m.data.blob.size > item.size && !item.edited && !item.video; });
   /** Why Save is off, shown when pointing at it. */
-  const why = $derived(editor.draft ? 'Apply or discard your changes before saving.' : !(item.changed || item.fresh || editor.renames(item)) ? 'Nothing to save yet.' : '');
+  const why = $derived(!(editor.draft || item.changed || item.fresh || editor.renames(item)) ? 'Nothing to save yet.' : '');
   const made = $derived(item.current), r = $derived(made?.data), out = $derived(layout(item.doc, item.w, item.h).out);
 </script>
 
@@ -40,9 +40,9 @@
   {/if}
 {/snippet}
 {#snippet actions()}
-  {#if canShare}<button onclick={() => editor.share()} disabled={!!editor.draft || item.working}>Share</button>
-  {:else if !item.video}<button onclick={async () => { copied = await editor.copy(); setTimeout(() => (copied = false), 2500); }} disabled={!!editor.draft || item.working}>{copied ? 'Copied' : 'Copy'}</button>{/if}
-  {#if editor.items.length > 1}<button class="all" onclick={() => editor.saveAll()} disabled={!!editor.draft || !editor.items.some((i) => i.changed || i.fresh || editor.renames(i))}>Save all {editor.items.length} as a zip</button>{/if}
+  {#if canShare}<button onclick={() => editor.share()} disabled={item.working}>Share</button>
+  {:else if !item.video}<button onclick={async () => { copied = await editor.copy(); setTimeout(() => (copied = false), 2500); }} disabled={item.working}>{copied ? 'Copied' : 'Copy'}</button>{/if}
+  {#if editor.items.length > 1}<button class="all" onclick={() => editor.saveAll()} disabled={!editor.draft && !editor.items.some((i) => i.changed || i.fresh || editor.renames(i))}>Save all {editor.items.length} as a zip</button>{/if}
   <button class="main" title={why} onclick={() => editor.save()} disabled={!!why || item.working}>Save</button>
 {/snippet}
 {#snippet notes()}
@@ -60,4 +60,4 @@
   {#if all}<p class="soft">All {editor.items.length} together: {fileSize(all.before)} became {fileSize(all.after)}.</p>{/if}
 {/snippet}
 {const said = $derived(!!item.error || waiting.length > 1 || !!all || (!item.working && (made && r ? !!r.soundLost || r.kept || r.lowered || grew || !r.fits : !!item.output)))}
-<Bar undo={() => editor.undo()} redo={() => editor.redo()} canUndo={editor.canUndo} canRedo={!editor.draft && editor.future.length > 0} {about} {actions} notes={said ? notes : undefined} />
+<Bar undo={() => editor.undo()} redo={() => editor.redo()} canUndo={editor.canUndo} canRedo={editor.canRedo} {about} {actions} notes={said ? notes : undefined} />

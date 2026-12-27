@@ -72,10 +72,10 @@
     else if (key === 'c' && !typing && !target.matches('textarea') && tabs.now === 'photo' && editor.selected && !String(getSelection())) { e.preventDefault(); void editor.copy(); }
     else if (key === 'o') { e.preventDefault(); choose(); }
   }
-  /** Typed text exists nowhere else unless a draft holds it, and neither does a PDF being put together, so ask before the page closes. */
+  /** Work that is in no file yet would be gone, so ask before the page closes. Only texts can be held by a draft. */
   function leaving(e: BeforeUnloadEvent) {
     const kept = draft.flush();
-    if ((!kept && texts.items.some((t) => t.changed)) || pdfs.changed) e.preventDefault();
+    if ((!kept && texts.items.some((t) => t.changed)) || pdfs.changed || editor.unsaved) e.preventDefault();
   }
   // What is on screen takes the most memory, so it goes when its tab does.
   $effect(() => { if (tabs.now !== 'photo' || !editor.count('photo')) releasePreview(); });

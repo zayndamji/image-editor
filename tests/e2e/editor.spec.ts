@@ -353,7 +353,7 @@ test('runs nothing until asked', async ({ editor: page }) => {
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
   await tool(page, 'Looks');
   await page.getByRole('button', { name: 'Grayscale' }).click(); // only a preview
-  await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
+  await expect(page.locator('.document')).toContainText('original');
   await page.getByRole('button', { name: 'Discard' }).click();
   await expect(page.getByTitle('Nothing to save yet.')).toBeVisible();
   await page.getByRole('button', { name: 'Grayscale' }).click();
@@ -363,7 +363,7 @@ test('runs nothing until asked', async ({ editor: page }) => {
   expect(Math.abs(r - g)).toBeLessThan(3);
 });
 
-test('warns about a change that was left without applying', async ({ editor: page }) => {
+test('a covered area stays when another tool is opened', async ({ editor: page }) => {
   await open(page, { name: 'photo.png', buffer: await picture(page, 400, 400, 'image/png') });
   await tool(page, 'Hide an area');
   const box = (await page.locator('.image').boundingBox())!;
@@ -372,8 +372,6 @@ test('warns about a change that was left without applying', async ({ editor: pag
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5, { steps: 4 });
   await page.mouse.up();
   await tool(page, 'Crop');
-  await expect(page.getByRole('alert')).toContainText('Hide an area was not applied to photo.png');
-  await page.getByRole('button', { name: 'Apply it' }).click();
   expect((await look(page, (await save(page)).bytes, [0.25, 0.25])).at[0].slice(0, 3)).toEqual([0, 0, 0]);
 });
 
@@ -401,4 +399,47 @@ test('takes back try-outs first, then applied changes', async ({ editor: page })
   expect(await look(page, (await save(page)).bytes)).toMatchObject({ w: 200, h: 400 });
   await page.getByRole('button', { name: 'Undo', exact: true }).click(); // the turn
   await expect(page.getByTitle('Nothing to save yet.')).toBeVisible();
+});
+
+test('keeps what is being tried when another tool or file is chosen, as one step to undo', async ({ editor: page }) => {
+  const buffer = await picture(page, 300, 200, 'image/png'), undo = page.getByRole('button', { name: 'Undo', exact: true });
+  await open(page, { name: 'one.png', buffer }, { name: 'two.png', buffer });
+  await tool(page, 'Rotate and flip');
+  await page.getByRole('button', { name: 'Turn right' }).click();
+  await tool(page, 'Looks');
+  await expect(page.locator('.document')).toContainText('200 × 300 px, edited');
+  await page.getByRole('button', { name: 'Grayscale' }).click();
+  await page.getByLabel('Open files').getByRole('button', { name: /^two/ }).click();
+  await expect(page.locator('.document')).toContainText('300 × 200 px');
+  await expect(page.locator('.document')).not.toContainText('edited'); // only the first one changed
+  await page.getByLabel('Open files').getByRole('button', { name: /^one/ }).click();
+  await expect(page.getByRole('button', { name: 'Grayscale' })).toHaveAttribute('aria-pressed', 'true');
+  await undo.click();
+  await undo.click();
+  await expect(page.locator('.document')).toContainText('300 × 200 px');
+});
+
+test('saves what is being tried, and redoes it after undo', async ({ editor: page }) => {
+  await open(page, { name: 'one.png', buffer: await picture(page, 300, 200, 'image/png') });
+  await tool(page, 'Rotate and flip');
+  await page.getByRole('button', { name: 'Turn right' }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.getByTitle('Nothing to save yet.')).toBeVisible();
+  await page.getByRole('button', { name: 'Redo' }).click();
+  expect(await look(page, (await save(page)).bytes)).toMatchObject({ w: 200, h: 300 });
+});
+
+test('asks before closing a file with work that was not saved', async ({ editor: page }) => {
+  const asked: string[] = [];
+  page.removeAllListeners('dialog');
+  page.on('dialog', (d) => { asked.push(d.message()); void d.dismiss(); });
+  await open(page, { name: 'one.png', buffer: await picture(page, 300, 200, 'image/png') });
+  await tool(page, 'Rotate and flip');
+  await page.getByRole('button', { name: 'Turn right' }).click();
+  await page.getByRole('button', { name: 'Close one.png' }).click();
+  expect(asked).toEqual(['Close one.png without saving?']);
+  await save(page);
+  await page.getByRole('button', { name: 'Close one.png' }).click();
+  await expect(page.getByRole('heading', { name: 'Open an image to start' })).toBeVisible();
+  expect(asked).toHaveLength(1);
 });
