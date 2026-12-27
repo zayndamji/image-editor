@@ -41,6 +41,8 @@
     return [(e.clientX - r.left) / scale, (e.clientY - r.top) / scale];
   };
   let box = $state.raw<[number, number, number, number] | null>(null);
+  /** The text being typed over, right on the page. */
+  let editing = $state<number | null>(null);
   let sketch = $state.raw<number[]>([]), drag = $state.raw<{ id: number; from: [number, number]; by: [number, number] } | null>(null);
   function down(e: PointerEvent) {
     if (redacting && !e.button && !(e.target as Element).closest('[data-cover]')) {
@@ -51,8 +53,10 @@
     }
     if (!annotating || e.button) return;
     const [u, v] = spot(e), id = Number((e.target as Element).closest('[data-mark]')?.getAttribute('data-mark'));
-    if (pdfs.pen.mode === 'draw') sketch = [u, v];
-    else if (id) drag = { id, from: [u, v], by: [0, 0] };
+    if (pdfs.pen.mode === 'draw') { file.picked = null; sketch = [u, v]; }
+    else if (id) { file.picked = id; drag = { id, from: [u, v], by: [0, 0] }; }
+    // A click elsewhere lets go of what was selected, and adds nothing.
+    else if (marks.some((m) => m.id === file.picked)) return void (file.picked = null);
     else return pdfs.place(file, u, v);
     svg!.setPointerCapture(e.pointerId);
   }
@@ -80,6 +84,22 @@
     if (by) { e.preventDefault(); file.moveMark(mark.id, ...by); }
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); file.removeMark(mark.id); }
   }
+  /** Keys for the selected thing when the focus is on nothing in particular. */
+  function anyKeys(e: KeyboardEvent) {
+    const picked = annotating && !e.defaultPrevented ? marks.find((m) => m.id === file.picked) : null;
+    if (!picked) return;
+    if (e.key === 'Escape') file.picked = null;
+    else if (e.target === document.body) keys(e, picked);
+  }
+  function edit() {
+    const picked = marks.find((m) => m.id === file.picked);
+    if (annotating && pdfs.pen.mode !== 'draw' && picked?.kind === 'text') editing = picked.id;
+  }
+  function done() {
+    const m = marks.find((m) => m.id === editing);
+    editing = null;
+    if (m?.kind === 'text' && !m.text.trim()) file.removeMark(m.id);
+  }
   const name = (m: Mark) => (m.kind === 'text' ? `Text: ${m.text}` : m.kind === 'draw' ? 'Drawing' : 'Picture');
   const pathOf = (points: number[]) => points.reduce((d, v, i) => (i % 2 ? d : `${d}${i ? 'L' : 'M'}${v} ${points[i + 1]}`), '') + (points.length === 2 ? 'l0.01 0' : '');
   const linePath = (points: number[]) => pathOf(points.flatMap((v, i) => (i % 2 ? [] : shown(v, points[i + 1]))));
@@ -106,14 +126,16 @@
   const go = (to: number) => (file.page = Math.max(0, Math.min(file.state.pages.length - 1, to)));
 </script>
 
-<div class="stage" bind:clientWidth={width} bind:clientHeight={height}>
+<svelte:window onkeydown={anyKeys} />
+<!-- svelte-ignore a11y_no_static_element_interactions (Escape does the same by keyboard) -->
+<div class="stage" bind:clientWidth={width} bind:clientHeight={height} onpointerdown={(e) => { if (e.target === e.currentTarget) file.picked = null; }}>
   <div class="sheet" style:width="{size[0] * scale}px" style:height="{size[1] * scale}px">
     <canvas {@attach paint} aria-hidden="true"></canvas>
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <svg bind:this={svg} viewBox="0 0 {size[0]} {size[1]}" role="group" aria-label="Added to page {at + 1}" class={{ drawing: annotating || redacting }}
-      onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => { sketch = []; drag = box = null; }}>
+      onpointerdown={down} ondblclick={edit} onpointermove={move} onpointerup={up} onpointercancel={() => { sketch = []; drag = box = null; }}>
       {#each placed as { m, x, y } (m.id)}
-        <g data-mark={m.id} role="button" tabindex={annotating ? 0 : -1} aria-label="{name(m)}. Arrows move it, Delete removes it." onkeydown={(e) => keys(e, m)}
+        <g data-mark={m.id} role="button" class={{ picked: annotating && file.picked === m.id, editing: editing === m.id }} onfocus={() => { if (annotating) file.picked = m.id; }} tabindex={annotating ? 0 : -1} aria-label="{name(m)}. Arrows move it, Delete removes it." onkeydown={(e) => keys(e, m)}
           transform={drag?.id === m.id ? `translate(${drag.by[0]} ${drag.by[1]})` : undefined}>
           {#if m.kind === 'text'}
             <text {x} {y} font-size={m.size} fill={m.color} transform="rotate({turn - m.turn} {x} {y})">{#each m.text.split('\n') as line, i}<tspan {x} dy={i ? m.size * 1.2 : 0}>{line}</tspan>{/each}</text>
@@ -134,6 +156,15 @@
       {/if}
       {#if number}<text x={number.x} y={number.y} font-size={numbers!.size} textLength={number.width} lengthAdjust="spacingAndGlyphs">{number.text}</text>{/if}
     </svg>
+    {#each placed as { m, x, y } (m.id)}
+      {#if m.kind === 'text' && editing === m.id}
+        {const lines = $derived(m.text.split('\n'))}
+        <textarea aria-label="Edit the text" wrap="off" rows={lines.length} value={m.text} spellcheck="false" style:left="{x * scale}px" style:top="{(y - m.size * 0.95) * scale}px"
+          style:font-size="{m.size * scale}px" style:color={m.color} style:width="{(Math.max(...lines.map((l) => widthOf(l, m.size))) + m.size * 2) * scale}px"
+          style:transform="rotate({turn - m.turn}deg)" style:transform-origin="0 {m.size * 0.95 * scale}px" {@attach (node) => { node.focus(); node.select(); }}
+          oninput={(e) => file.setMark(m.id, { text: e.currentTarget.value })} onblur={done} onkeydown={(e) => { if (e.key === 'Escape' || e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.stopPropagation(); done(); } }}></textarea>
+      {/if}
+    {/each}
   </div>
 </div>
 <div class="bar">
@@ -155,7 +186,9 @@
   .watermark { text-anchor: middle; pointer-events: none; }
   .drawing { cursor: crosshair; touch-action: none; }
   .drawing g { cursor: move; }
-  g:focus-visible { outline: 2px solid var(--accent); }
+  g.picked, g:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  g.editing { visibility: hidden; }
+  textarea { position: absolute; resize: none; overflow: hidden; padding: 0; border: 0; border-radius: 0; outline: 2px solid var(--accent); outline-offset: 3px; background: #fff; font-family: Helvetica, Arial, sans-serif; line-height: 1.2; white-space: pre; }
   .bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; padding: 6px 12px; border-top: 1px solid var(--line); background: var(--panel); }
   .bar input { width: 4.5em; border: 1px solid var(--line); border-radius: 4px; background: var(--field); padding: 4px 8px; }
 </style>

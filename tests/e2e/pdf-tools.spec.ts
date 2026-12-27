@@ -100,3 +100,35 @@ test('two PDFs with the same words say words, and that the pages differ', async 
   await expect(page.getByRole('region', { name: 'Comparison' }).getByRole('status')).toHaveText('The words are the same.');
   await expect(page.locator('.options')).toContainText('but 1 page looks different');
 });
+
+test('a placed text can be selected, edited on the page or in the panel, and let go', async ({ editor: page }) => {
+  await openPdfs(page, { name: 'a.pdf', buffer: await textPdf('alpha') });
+  await tool(page, 'Text, draw and sign');
+  await page.getByLabel('Words to add').fill('first');
+  const sheet = page.getByRole('group', { name: 'Added to page 1' }), marks = sheet.locator('g[data-mark]'), panel = page.getByLabel('Text on the page');
+  await sheet.click({ position: { x: 60, y: 200 } });
+  await expect(sheet.locator('g.picked')).toHaveCount(1);
+  await expect(panel).toHaveValue('first');
+  await page.keyboard.press('Escape');
+  await expect(sheet.locator('g.picked')).toHaveCount(0);
+  await expect(panel).toHaveCount(0);
+  await marks.click();
+  await panel.fill('second');
+  await expect(marks).toHaveText('second');
+  await marks.dblclick();
+  const inPlace = page.getByLabel('Edit the text');
+  await expect(inPlace).toBeFocused();
+  await inPlace.fill('third');
+  await page.keyboard.press('Escape');
+  await expect(inPlace).toHaveCount(0);
+  await expect(marks).toHaveText('third');
+  // A click elsewhere lets go and adds nothing.
+  await sheet.click({ position: { x: 200, y: 60 } });
+  await expect(sheet.locator('g.picked')).toHaveCount(0);
+  await expect(marks).toHaveCount(1);
+  await marks.click();
+  await page.locator('.sheet').locator('..').click({ position: { x: 3, y: 3 } });
+  await expect(sheet.locator('g.picked')).toHaveCount(0);
+  const saved = await savePdf(page);
+  expect((await words(saved.bytes))[0]).toBe('alphathird');
+});

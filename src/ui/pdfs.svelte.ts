@@ -59,6 +59,10 @@ export class PdfFile {
   }
   /** The page on screen, by its place. */
   page = $state(0);
+  /** The id of the text, drawing or picture that is selected on the page. */
+  picked = $state<number | null>(null);
+  /** Edits with the same key in a row, such as typing, are one step to undo. */
+  private key = '';
   constructor(name: string, source: Source, made: boolean) {
     this.name = name;
     this.sources = [source];
@@ -71,14 +75,16 @@ export class PdfFile {
   get canRedo() { return this.future.length > 0; }
 
   /** Makes an edit that Undo takes back. */
-  change(next: Partial<PdfState>) {
-    this.past = [...this.past.slice(-199), this.state];
+  change(next: Partial<PdfState>, key = '') {
+    if (!key || key !== this.key) this.past = [...this.past.slice(-199), this.state];
+    this.key = key;
     this.future = [];
     this.state = { ...this.state, ...next };
   }
   private go(from: 'past' | 'future', to: 'past' | 'future') {
     const state = this[from].at(-1);
     if (!state) return;
+    this.key = '';
     this[to] = [...this[to], this.state];
     this[from] = this[from].slice(0, -1);
     this.state = state;
@@ -103,6 +109,11 @@ export class PdfFile {
   addMark(mark: Omit<Extract<Mark, { kind: 'text' }>, 'id'> | Omit<Extract<Mark, { kind: 'draw' }>, 'id'> | Omit<Extract<Mark, { kind: 'picture' }>, 'id'>) {
     const id = 1 + Math.max(0, ...[this.state, ...this.past, ...this.future].flatMap((s) => (s.marks ?? []).map((m) => m.id)));
     this.change({ marks: [...this.state.marks ?? [], { ...mark, id } as Mark] });
+    return id;
+  }
+  /** Changes the words, size or colour of a placed text. */
+  setMark(id: number, next: { text?: string; size?: number; color?: string }) {
+    this.change({ marks: (this.state.marks ?? []).map((m) => (m.id === id && m.kind === 'text' ? { ...m, ...next } : m)) }, `${id} ${Object.keys(next)}`);
   }
   /** Moves a mark by a distance as seen on screen, in points. */
   moveMark(id: number, du: number, dv: number) {
@@ -351,11 +362,11 @@ class Pdfs {
       const text = pen.text.trimEnd(), points = Math.max(4, pen.size || 16);
       // Clicking marks where the first line's middle starts.
       const [x, y] = toUser(box, turn, u ?? size[0] * 0.3, (v ?? size[1] / 2) + points * 0.35);
-      file.addMark({ kind: 'text', page: page.id, x, y, turn, text, size: points, color: pen.color });
+      file.picked = file.addMark({ kind: 'text', page: page.id, x, y, turn, text, size: points, color: pen.color });
     } else if (pen.mode === 'picture' && pen.picture) {
       const w = Math.max(10, pen.pictureWidth || 160), h = w * pen.picture.height / pen.picture.width;
       const [x, y] = toUser(box, turn, u ?? size[0] / 2, v ?? size[1] / 2);
-      file.addMark({ kind: 'picture', page: page.id, x, y, w, h, turn, bytes: pen.picture.bytes });
+      file.picked = file.addMark({ kind: 'picture', page: page.id, x, y, w, h, turn, bytes: pen.picture.bytes });
     }
   }
   addLine(file: PdfFile, shown: number[]) {
