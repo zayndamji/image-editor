@@ -7,6 +7,8 @@ import { pdfs, type PdfFile } from './pdfs.svelte';
 export class PdfComparison {
   how = $state<'words' | 'pages'>('words');
   words = $state.raw<[string, string] | null>(null);
+  /** Neither has any, as with scanned pages, so only their looks can be compared. */
+  wordless = $state(false);
   /** Pages, from 0, that look different, and how many have been looked at. */
   differ = $state.raw<number[]>([]);
   checked = $state(0);
@@ -35,6 +37,7 @@ export class PdfComparison {
       }
       if (this.closed) return;
       this.words = [texts[0], texts[1]];
+      if (texts.every((t) => !t.trim())) { this.wordless = true; this.how = 'pages'; }
       for (let i = 0; i < this.pages && !this.closed; i++) {
         const { count } = await this.draw(i, 700);
         if (this.closed) return;

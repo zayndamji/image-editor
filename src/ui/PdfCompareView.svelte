@@ -19,7 +19,7 @@
 </script>
 
 {#if c.how === 'words'}
-  {#if c.words}<div class="words"><DiffView first={c.words[0]} second={c.words[1]} names={[c.first.name, c.second.name]} ignoreSpaces={true} /></div>
+  {#if c.words}<div class="words"><DiffView first={c.words[0]} second={c.words[1]} names={[c.first.name, c.second.name]} ignoreSpaces={true} same="The words are the same." /></div>
   {:else if !c.error}<p class="soft">Reading the words…</p>{/if}
 {:else}
   <section aria-label="Page comparison">

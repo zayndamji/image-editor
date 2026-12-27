@@ -2,7 +2,7 @@
   import { compareTexts, wordDiff } from '../lib/diff';
   import Rows from './Rows.svelte';
 
-  let { first, second, names, ignoreSpaces }: { first: string; second: string; names: [string, string]; ignoreSpaces: boolean } = $props();
+  let { first, second, names, ignoreSpaces, same = 'The two texts are the same.' }: { first: string; second: string; names: [string, string]; ignoreSpaces: boolean; same?: string } = $props();
   const result = $derived(compareTexts(first, second, { ignoreSpaces }));
   let at = $state(-1), jump = $state.raw<{ to: number } | null>(null);
   $effect(() => { void result; at = -1; jump = null; });
@@ -18,7 +18,7 @@
 
 <section class="compare" aria-label="Comparison">
   <div class="summary">
-    <span role="status">{result.blocks.length ? `${count(result.removed)} removed, ${result.added.toLocaleString('en')} added` : 'The two texts are the same.'}</span>
+    <span role="status">{result.blocks.length ? `${count(result.removed)} removed, ${result.added.toLocaleString('en')} added` : same}</span>
     <span class="steps"><button onclick={() => go(-1)} disabled={!result.blocks.length} aria-label="Previous difference">Previous</button><button onclick={() => go(1)} disabled={!result.blocks.length} aria-label="Next difference">Next</button></span>
     <span class="soft key">− only in {names[0]}, + only in {names[1]}{at >= 0 ? `. Difference ${at + 1} of ${result.blocks.length}` : ''}</span>
   </div>
