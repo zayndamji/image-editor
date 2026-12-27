@@ -7,7 +7,7 @@
 
   let { item }: { item: Item } = $props();
   const duration = $derived(item.video!.info.duration), clip = $derived(editor.view(item).clip), parts = $derived(clip.parts), apart = $derived(keptParts(item.doc.clip, duration, true));
-  let count = $state(2), note = $state(''), busy = $state(''), threshold = $state(-40), pause = $state(0.6), sensitivity = $state(50), progress = $state(0), stop: AbortController | null = null;
+  let count = $state(2), note = $state(''), busy = $state(''), threshold = $state(-40), pause = $state(0.6), sensitivity = $state(50), finding = $state(false), progress = $state(0), stop: AbortController | null = null;
   const set = (label: string, next: VideoPart[]) => editor.edit(`parts-${label}`, (d, i) => (i === item ? { ...d, clip: { ...d.clip, parts: next } } : d));
   function split() {
     const next = splitAt(parts, duration, item.time);
@@ -24,7 +24,7 @@
       const engine = await videoEngine(), watch = (p: number) => { progress = p; };
       const found = what === 'quiet' ? partsWithout(duration, await engine.findQuiet(item.original, threshold, pause, watch, stop.signal), 0.1)
         : partsAt(duration, await engine.findScenes(item.original, sensitivity, watch, stop.signal));
-      if (found.length) set(what, found); else note = what === 'quiet' ? 'There are no pauses that long and quiet.' : 'No new scenes were found.';
+      if (found.length) { set(what, found); finding = false; } else note = what === 'quiet' ? 'There are no pauses that long and quiet.' : 'No new scenes were found.';
     } catch (e) { if (!stop.signal.aborted) note = (e as Error).message; } finally { busy = ''; }
   }
   async function saveApart() {
@@ -56,8 +56,9 @@
   <label class="field">Equal parts<input type="number" min="2" max="50" value={count} onchange={(e) => { const v = Math.round(e.currentTarget.valueAsNumber); if (v >= 2 && v <= 50 && duration / v > 0.2) count = v; else e.currentTarget.value = String(count); }}></label>
   <button onclick={() => { note = ''; set('even', equalParts(duration, count)); }}>Split evenly</button>
 </div>
-<details>
+<details bind:open={finding}>
   <summary>Find the parts for me</summary>
+  <div class="find">
   {#if item.video!.info.sound}
     <Slider label="Quieter than" value={threshold} min={-70} max={-15} unit=" dB" onchange={(v) => (threshold = v)} />
     <Slider label="For at least" value={pause} min={0.2} max={5} step={0.1} unit=" s" onchange={(v) => (pause = v)} />
@@ -65,6 +66,7 @@
   {/if}
   <Slider label="Sensitivity" value={sensitivity} min={0} max={100} onchange={(v) => (sensitivity = v)} />
   <button onclick={() => find('scenes')} disabled={!!busy}>Split at new scenes</button>
+  </div>
 </details>
 {#if parts.length}
   <ol>
@@ -95,6 +97,6 @@
   li input[type='text'] { padding: 4px 8px; } .first { padding-left: 9px; font-variant-numeric: tabular-nums; }
   .show { border: 0; background: none; text-align: left; padding: 6px 0; font-variant-numeric: tabular-nums; } .show:hover { text-decoration: underline; }
   .join { border: 0; background: none; padding: 4px 8px; color: var(--soft); font-size: 17px; }
-  details { display: grid; gap: 12px; } summary { cursor: pointer; } details button { width: 100%; }
+  .find { display: grid; gap: 14px; margin-top: 14px; } summary { cursor: pointer; } .find button + :global(*) { margin-top: 6px; }
   p { margin: 0; } progress { width: 100%; height: 6px; accent-color: var(--accent); }
 </style>

@@ -54,6 +54,7 @@ export const pdfTools: Entry<PdfTool>[] = [
   { id: 'hide', name: 'Redact and remove hidden data', group: 'Change', words: ['redaction', 'black out', 'censor', 'remove metadata', 'remove attachments', 'remove scripts', 'sanitize', 'privacy', 'hide text'] },
   { id: 'forms', name: 'Fill in a form', group: 'Read and fill', words: ['form', 'fields', 'fill PDF', 'checkbox', 'application'] },
   { id: 'copy', name: 'Copy text out', group: 'Read and fill', words: ['extract text', 'PDF to text', 'PDF to TXT', 'copy words'] },
+  { id: 'compare', name: 'Compare two PDFs', group: 'Read and fill', words: ['difference', 'diff', 'changes', 'versions', 'contract', 'redline'] },
   { id: 'password', name: 'Password', group: 'File', words: ['unlock PDF', 'remove password', 'protect PDF', 'encrypt', 'lock'] },
 ];
 

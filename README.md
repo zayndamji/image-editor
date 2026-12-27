@@ -32,7 +32,7 @@ An editor for photos, videos, sound, text and PDF on one page, with a tab for ea
 - Open MP3, M4A, AAC, WAV, FLAC, Ogg and Opus sounds. Trim, cut, copy and paste parts, zoom in, change volume, speed or pitch, fade, reverse, and save as Opus, MP3, M4A, WAV or FLAC.
 - Set a sound's loudness (LUFS), use an equalizer, echo or compressor, remove pauses and steady noise. Join, mix, split or record sounds, edit their tags and cover, make ringtones, or convert many at once.
 - Write or open plain text. Find and replace, also with patterns, change case, clean up lines, compare two texts, encode and hash, and check and format JSON, XML and CSV. See Markdown as a page and save it as HTML.
-- Make a PDF from pictures, or save its pages as pictures. Join, split and arrange pages, compress, sign, number, add a watermark, remove private parts for good, fill in forms, copy text, and add or remove a password.
+- Make a PDF from pictures, or save its pages as pictures. Join, split and arrange pages, compress, sign, number, add a watermark, remove private parts for good, fill in forms, copy text, compare two versions, and add or remove a password.
 - Copy a picture or share it, choose light or dark, and use the keyboard for everything (press ? for the keys). Installed, it opens files from the system's Open with menu and takes what phones share.
 - Try an edit in the preview, then apply it. Photos and videos can be edited many at once. Undo every edit. Originals are never changed.
 

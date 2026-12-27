@@ -66,3 +66,19 @@ test('makes a GIF with fewer colors, no dots, and a number of loops', async ({ e
   expect(small.length).toBeLessThan(large.length * 0.8);
   expect(small.readUInt16LE(at)).toBe(2); // two repeats after the first time
 });
+
+test('says which formats this browser has no encoder for, before anything is made', async ({ editor: page }) => {
+  await page.evaluate(() => {
+    const ask = VideoEncoder.isConfigSupported.bind(VideoEncoder);
+    VideoEncoder.isConfigSupported = async (c) => (c.codec.startsWith('avc') ? { supported: false, config: c } : ask(c));
+  });
+  await openVideo(page, 'phone.mov');
+  const format = page.getByLabel('Format');
+  await expect(format.locator('option[value=mp4]')).toHaveText('MP4 (plays everywhere), not in this browser');
+  await expect(format.locator('option[value=mp4]')).toBeDisabled();
+  await expect(format.locator('option[value=webm]')).toBeEnabled();
+  await expect(format.locator('option[value=gif]')).toBeEnabled();
+  // Copying needs no encoder.
+  await page.getByLabel(/No loss/).check();
+  await expect(format.locator('option[value=mp4]')).toBeEnabled();
+});

@@ -4,6 +4,9 @@
   import { stepTarget } from '../lib/pdf-pages';
   import { margins, type PageSize } from '../lib/pdf-layout';
   import PdfAnnotate from './PdfAnnotate.svelte';
+  import PdfCompare from './PdfCompare.svelte';
+  import PdfCompareView from './PdfCompareView.svelte';
+  import { comparing } from './pdf-compare.svelte';
   import PdfExport from './PdfExport.svelte';
   import PdfForms from './PdfForms.svelte';
   import PdfGrid, { type Thumb } from './PdfGrid.svelte';
@@ -55,6 +58,8 @@
       {#key pdfs.locked[0].id}<PdfUnlock waiting={pdfs.locked[0]} />{/key}
     {:else if pdfs.tool === 'images' && pdfs.images.length}
       <PdfImages />
+    {:else if file && pdfs.tool === 'compare' && comparing.now}
+      {#key comparing.now}<PdfCompareView c={comparing.now} />{/key}
     {:else if file && !grid && pdfs.tool !== 'images'}
       {#key file.id}<PdfView {file} />{/key}
     {:else if file && pdfs.tool !== 'images'}
@@ -97,6 +102,8 @@
       {#key file.id}<PdfForms {file} />{/key}
     {:else if pdfs.tool === 'copy'}
       {#key file.id}<PdfText {file} />{/key}
+    {:else if pdfs.tool === 'compare'}
+      {#key file.id}<PdfCompare {file} {choose} />{/key}
     {:else if pdfs.tool === 'annotate'}
       <PdfAnnotate {file} />
     {:else if pdfs.tool !== 'pages'}

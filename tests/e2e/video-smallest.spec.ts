@@ -15,7 +15,7 @@ test('makes the smallest AV1 WebM, upright, whole and with sound, smaller than t
   await compress(page);
   const own = (await save(page)).bytes;
   await choose(page);
-  await expect(page.getByText(/It is slow/)).toBeVisible();
+  await expect(page.getByText(/Very slow:/)).toBeVisible();
   await compress(page);
   const out = await save(page), seen = await watch(page, out.bytes, 0.5, [0.2, 0.5]);
   expect(out.name).toBe('phone.webm');

@@ -9,7 +9,7 @@ import { firstState, isUntouched, type FormField, type PageRef, type PdfState } 
 import { download } from './store.svelte';
 import { tabs } from './tabs.svelte';
 
-export type PdfTool = 'images' | 'pages' | 'export' | 'compress' | 'numbers' | 'watermark' | 'annotate' | 'hide' | 'forms' | 'copy' | 'password';
+export type PdfTool = 'images' | 'pages' | 'export' | 'compress' | 'numbers' | 'watermark' | 'annotate' | 'hide' | 'forms' | 'copy' | 'compare' | 'password';
 
 // The PDF parts load the first time they are needed.
 const reading = () => import('../engine/pdf-read');
@@ -361,6 +361,13 @@ class Pdfs {
   private async reopen(file: PdfFile, state = file.state): Promise<Reader> {
     const password = (state.password ?? file.sources[0].password) || undefined;
     return (await this.read(file.name, await this.output(file, state), password)).reader;
+  }
+  /** For reading the file as it would be saved. Close it when done, which leaves the open file alone. */
+  async asSaved(file: PdfFile): Promise<{ reader: Reader; close: () => void }> {
+    const { reader } = file.sources[0];
+    if (isUntouched(file.state, reader.pages.length)) return { reader, close: () => {} };
+    const made = await this.reopen(file);
+    return { reader: made, close: () => made.close() };
   }
   /** The file as it would be saved. */
   async output(file: PdfFile, state = file.state, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {

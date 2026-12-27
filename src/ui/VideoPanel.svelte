@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { cannotMake } from '../engine/can-make';
   import { keptParts, keptSeconds } from '../lib/parts';
   import { outputTime, resultSeconds } from '../lib/playlist';
   import { repaints } from '../lib/doc';
@@ -68,6 +69,11 @@
     } catch (e) { if (!signal.aborted) tryNote = (e as Error).message; } finally { trying = false; }
   }
   $effect(() => () => stopTry?.abort());
+  const formats: [typeof s.format, string][] = [['av1', 'AV1 (smaller, slower)'], ['smallest', 'Smallest (AV1, very slow)'], ['webm', 'WebM (small, quicker)'], ['mp4', 'MP4 (plays everywhere)'], ['mov', 'MOV (for Apple apps)'], ['mkv', 'MKV'], ['gif', 'GIF (short clips, no sound)']];
+  let missing = $state.raw<Set<string>>(new Set());
+  $effect(() => { const { w, h } = out; let live = true; void cannotMake(w, h).then((m) => { if (live) missing = m; }); return () => { live = false; }; });
+  /** Without an encoder, a video can still get another kind of file with its picture copied. */
+  const lacks = (format: string) => s.mode !== 'copy' && missing.has(format);
   const firefox = /Firefox/.test(navigator.userAgent);
   let busy = $state(false), note = $state('');
 </script>
@@ -78,8 +84,9 @@
   </fieldset>
   <p class="soft">{setup ? setup.note : 'Your own settings.'}</p>
   <label class="field">Format
-    <select value={s.format} onchange={(e) => editor.setVideo({ format: e.currentTarget.value as typeof s.format })}><option value="av1">AV1 (smaller, slower)</option><option value="smallest">Smallest (AV1, very slow)</option><option value="webm">WebM (small, quicker)</option><option value="mp4">MP4 (plays everywhere)</option><option value="mov">MOV (for Apple apps)</option><option value="mkv">MKV</option><option value="gif">GIF (short clips, no sound)</option></select>
+    <select value={s.format} onchange={(e) => editor.setVideo({ format: e.currentTarget.value as typeof s.format })}>{#each formats as [value, name]}<option {value} disabled={lacks(value)}>{name}{lacks(value) ? ', not in this browser' : ''}</option>{/each}</select>
   </label>
+  {#if lacks(s.format)}<p role="alert">This browser can't make this kind of video{lacks('webm') !== lacks('mp4') ? '. Choose another format' : ''}. Chrome, Edge and Safari usually can.</p>{/if}
   {#if s.format === 'av1'}<p class="soft">A smaller kind of WebM. Doesn't play on older Apple devices.</p>{/if}
   {#if s.format === 'smallest'}<p class="soft">The same kind of video as AV1, smaller still or clearer. Very slow: a minute of video can take many minutes, and it uses most of the computer and a lot of memory. Keep this tab open.</p>{/if}
   {#if s.format === 'webm'}<p class="soft">About 40% smaller than MP4. Doesn't play in QuickTime and some messaging apps.</p>

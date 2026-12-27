@@ -265,3 +265,28 @@ test('stops saving pages as pictures, and saves nothing', async ({ editor: page 
   await page.waitForTimeout(300);
   expect(saved).toBe(0);
 });
+
+test('compares two PDFs by words and by look', async ({ editor: page }) => {
+  await openPdfs(page, { name: 'old.pdf', buffer: await textPdf('same page', 'pay 100 dollars', 'end') });
+  await tool(page, 'Compare two PDFs');
+  await expect(page.getByText('Open the other PDF too')).toBeVisible();
+  await openPdfs(page, { name: 'new.pdf', buffer: await textPdf('same page', 'pay 900 dollars', 'end', 'one more') });
+  await page.getByRole('button', { name: /^old\.pdf/ }).click();
+  const words = page.getByRole('region', { name: 'Comparison' });
+  await expect(words.getByRole('status')).toHaveText('1 line removed, 2 added');
+  await expect(words.locator('mark')).toHaveText(['100', '900']);
+  await page.getByLabel('How the pages look').check();
+  await expect(page.getByText('2 of 4 pages look different.')).toBeVisible();
+  await expect(page.getByLabel('Page 2, with the differences marked')).toBeVisible();
+  // Red and green show up on the page, and nothing is marked where both are the same.
+  const colors = () => page.locator('.page canvas').evaluate((c: HTMLCanvasElement) => {
+    if (c.width < 10) return null;
+    const { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height), n = { red: 0, green: 0 };
+    for (let i = 0; i < data.length; i += 4) if (data[i] > data[i + 1] + 60) n.red++; else if (data[i + 1] > data[i] + 60) n.green++;
+    return n.red > 5 && n.green > 5 ? 'both' : n.green > 5 ? 'green' : n.red > 5 ? 'red' : 'none';
+  });
+  await expect.poll(colors).toBe('both');
+  await page.getByRole('button', { name: 'Next difference' }).click();
+  await expect(page.getByLabel('Page 4, with the differences marked')).toBeVisible();
+  await expect.poll(colors).toBe('green');
+});
