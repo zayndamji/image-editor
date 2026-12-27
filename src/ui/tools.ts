@@ -1,6 +1,6 @@
 import { defaultDoc, type Doc } from '../lib/doc';
 
-export type ToolId = 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips';
+export type ToolId = 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'record' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips';
 export interface Tool { id: ToolId; name: string; group: string; words: string[]; for?: 'video' | 'both' }
 
 /** `words` are the things people look for. Search shows the matching one next to the tool. */
@@ -9,6 +9,7 @@ export const tools: Tool[] = [
   { id: 'details', name: 'Details', for: 'both', group: 'File', words: ['dimensions', 'file size', 'color palette', 'top colors', 'Base64', 'data URI', 'file type', 'aspect ratio', 'info'] },
   { id: 'frames', name: 'Animation', group: 'File', words: ['GIF frames', 'GIF speed', 'reverse GIF', 'extract frames', 'slow down', 'speed up'] },
   { id: 'create', name: 'New image', group: 'File', words: ['blank image', 'empty image', 'gradient', 'solid color', 'Base64 to image', 'data URI to image', 'decode Base64'] },
+  { id: 'record', name: 'Record', for: 'video', group: 'File', words: ['record screen', 'screen recorder', 'webcam', 'camera', 'screencast', 'capture'] },
   { id: 'trim', name: 'Trim', for: 'video', group: 'Video', words: ['cut', 'shorten', 'start', 'end', 'length', 'clip'] },
   { id: 'parts', name: 'Cut and split', for: 'video', group: 'Video', words: ['remove the middle', 'cut out a part', 'delete a section', 'split into parts', 'separate files', 'keep parts', 'divide', 'segments', 'scissors'] },
   { id: 'sound', name: 'Sound', for: 'video', group: 'Video', words: ['mute', 'remove audio', 'silent', 'volume', 'louder', 'quieter', 'extract audio', 'MP4 to MP3', 'video to MP3'] },
@@ -16,12 +17,12 @@ export const tools: Tool[] = [
   { id: 'speed', name: 'Speed', for: 'video', group: 'Video', words: ['slow motion', 'slow down', 'speed up', 'time lapse', 'faster'] },
   { id: 'clips', name: 'Join clips', for: 'video', group: 'Video', words: ['merge', 'combine', 'concatenate', 'stitch', 'add videos together'] },
   { id: 'subtitles', name: 'Subtitles', for: 'video', group: 'Video', words: ['captions', 'SRT', 'VTT', 'burn in subtitles', 'hard subtitles', 'transcript', 'closed captions', 'add text over time'] },
-  { id: 'snapshot', name: 'Save a frame', for: 'video', group: 'Video', words: ['screenshot', 'still', 'thumbnail', 'video to JPG', 'video to PNG', 'extract frame'] },
+  { id: 'snapshot', name: 'Save frames', for: 'video', group: 'Video', words: ['screenshot', 'still', 'thumbnail', 'video to JPG', 'video to PNG', 'extract frames', 'save a frame', 'contact sheet', 'storyboard', 'image sequence', 'thumbnails'] },
   { id: 'crop', name: 'Crop', for: 'both', group: 'Shape', words: ['cut', 'trim', 'aspect ratio', 'square', 'Instagram', 'story'] },
   { id: 'rotate', name: 'Rotate and flip', for: 'both', group: 'Shape', words: ['turn', 'mirror', 'straighten', 'tilt', 'horizontal', 'vertical', 'orientation'] },
-  { id: 'resize', name: 'Resize', for: 'both', group: 'Shape', words: ['scale', 'downscale', 'enlarge', 'width', 'height', 'percent', 'thumbnail', 'exact size', 'stretch', 'canvas size', 'fit', 'fill'] },
+  { id: 'resize', name: 'Resize', for: 'both', group: 'Shape', words: ['scale', 'downscale', 'enlarge', 'width', 'height', 'percent', 'thumbnail', 'exact size', 'stretch', 'canvas size', 'fit', 'fill', 'blurred background', 'vertical video', 'letterbox', 'black bars', 'Instagram', 'TikTok', 'story'] },
   { id: 'upscale', name: 'AI upscaler', group: 'Shape', words: ['upscale', 'enlarge', 'enhance', 'super resolution', 'increase resolution', 'make bigger', 'unblur', '2x', '4x'] },
-  { id: 'frame', name: 'Border and corners', group: 'Shape', words: ['round corners', 'padding', 'margin', 'stroke', 'space around', 'frame', 'polaroid'] },
+  { id: 'frame', name: 'Border and corners', for: 'both', group: 'Shape', words: ['round corners', 'padding', 'margin', 'stroke', 'space around', 'frame', 'polaroid'] },
   { id: 'split', name: 'Split into pieces', group: 'Shape', words: ['slice', 'tiles', 'cut into strips', 'Instagram grid', 'carousel'] },
   { id: 'join', name: 'Join images', group: 'Shape', words: ['collage', 'merge', 'combine', 'side by side', 'stitch', 'sprite sheet', 'make a GIF', 'images to GIF', 'duplicate'] },
   { id: 'adjust', name: 'Adjust color', for: 'both', group: 'Color', words: ['brightness', 'contrast', 'saturation', 'hue', 'warmth', 'temperature', 'lightness', 'highlights', 'shadows', 'exposure'] },

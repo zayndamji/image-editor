@@ -6,6 +6,7 @@
   import Join from './Join.svelte';
   import Outcome from './Outcome.svelte';
   import Panel from './Panel.svelte';
+  import RecordVideo from './RecordVideo.svelte';
   import Shell from './Shell.svelte';
   import { editor, type Item } from './store.svelte';
   import TimeStrip from './TimeStrip.svelte';
@@ -34,7 +35,7 @@
       <div class="empty">
         <h2>{video ? 'Open a video to start' : 'Open an image to start'}</h2>
         <p>Drop files anywhere, paste one, or choose them. You can open many at once.</p>
-        <p><button class="main" onclick={choose}>Choose files</button></p>
+        <p><button class="main" onclick={choose}>Choose files</button>{#if video}{' '}<button onclick={() => (editor.tool = 'record')}>Record a video</button>{/if}</p>
         <p class="soft">{video ? 'MP4, MOV, WebM or MKV.' : 'JPG, PNG, WebP, AVIF, GIF, HEIC, TIFF, SVG, BMP or ICO.'} Everything happens in this browser. Your files are never uploaded.</p>
       </div>
     {/if}
@@ -50,6 +51,7 @@
   {/snippet}
   {#snippet options()}
       {#if editor.tool === 'create'}<Create />
+      {:else if editor.tool === 'record'}<RecordVideo />
       {:else if editor.tool === 'join' && item}<Join />
       {:else if editor.tool === 'clips' && item}<Clips />
       {:else if item}

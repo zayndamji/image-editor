@@ -48,7 +48,26 @@ export async function openVideo(file: Blob, kind: VideoFormat) {
   return { ...rest, poster: await pictureFile(poster, 'image/jpeg') };
 }
 export const soundLength = (file: Blob) => run<number>([], { type: 'sound', file });
-export const videoFrame = async (file: Blob, time: number, doc: Doc, info: VideoInfo) => pictureFile(await run<ImageBitmap>(file, { type: 'frame', time, doc, info }), 'image/png');
+export const videoFrame = async (file: Blob, time: number, doc: Doc, info: VideoInfo, type: 'image/png' | 'image/jpeg' = 'image/png') => pictureFile(await run<ImageBitmap>(file, { type: 'frame', time, doc, info }), type);
+/**
+ * Gives `use` one frame after another, drawn on a canvas that is used again for the next. They come a few at a time, so
+ * that slow saving doesn't fill the memory.
+ */
+export async function videoFrames(file: Blob, times: number[], doc: Doc, info: VideoInfo, width: number, use: (index: number, frame: HTMLCanvasElement) => Promise<void> | void, signal: AbortSignal) {
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d')!, few = 12;
+  for (let from = 0; from < times.length; from += few) {
+    const got: { index: number; bitmap: ImageBitmap }[] = [];
+    await run<null>(file, { type: 'frames', times: times.slice(from, from + few), width, doc, info }, { signal, thumb: (index, bitmap) => got.push({ index: from + index, bitmap }) });
+    for (const { index, bitmap } of got) {
+      signal.throwIfAborted();
+      if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) { canvas.width = bitmap.width; canvas.height = bitmap.height; }
+      ctx.drawImage(bitmap, 0, 0);
+      bitmap.close();
+      await use(index, canvas);
+    }
+  }
+  canvas.width = canvas.height = 0;
+}
 export const videoThumbs = (file: Blob, count: number, height: number, thumb: (index: number, bitmap: ImageBitmap) => void, signal: AbortSignal) =>
   run<null>(file, { type: 'thumbs', count, height }, { thumb, signal });
 

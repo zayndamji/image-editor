@@ -216,8 +216,8 @@ test('turns a video into a GIF', async ({ editor: page }) => {
 
 test('saves a frame, or opens it as an image', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
-  await tool(page, 'Save a frame');
-  const png = await save(page, 'Save as PNG');
+  await tool(page, 'Save frames');
+  const png = await save(page, 'Save this frame');
   expect(png.name).toMatch(/^phone-0\.00\.00\.png$|^phone-0m00\.0s\.png$/);
   expect(await look(page, png.bytes)).toMatchObject({ w: 240, h: 320 });
   await page.getByRole('button', { name: 'Open as an image' }).click();

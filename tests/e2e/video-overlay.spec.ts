@@ -105,8 +105,8 @@ test('puts text, a picture and a drawing on a video, a GIF and a saved frame', a
   };
   const points: [number, number][] = [[0.45, 0.5], [0.2, 0.2], [0.25, 0.87]];
   good((await watch(page, (await save(page)).bytes, 1, ...points)).at);
-  await tool(page, 'Save a frame');
-  good((await look(page, (await save(page, 'Save as PNG')).bytes, ...points)).at);
+  await tool(page, 'Save frames');
+  good((await look(page, (await save(page, 'Save this frame')).bytes, ...points)).at);
   await tool(page, 'Compress and convert');
   await page.getByLabel('Format').selectOption('gif');
   await page.getByRole('button', { name: 'Make a GIF', exact: true }).click();

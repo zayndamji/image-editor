@@ -122,6 +122,20 @@ async function frame(job: Of<'frame'>, size: number) {
   return picture.transferToImageBitmap();
 }
 
+async function frames(job: Of<'frames'>, size: number) {
+  const track = await pictureTrack(openInput(size)), w = await track.getDisplayWidth(), h = await track.getDisplayHeight(), { out } = layout(job.doc, w, h), first = await track.getFirstTimestamp();
+  const wide = Math.min(out.w, job.width), paint = framePainter(job.doc, w, h, { w: wide, h: Math.max(1, Math.round((out.h * wide) / out.w)) }, job.info);
+  let index = 0;
+  for await (const sample of new VideoSampleSink(track).samplesAtTimestamps(job.times.map((t) => Math.max(first, t)))) {
+    if (sample) {
+      const bitmap = await createImageBitmap(paint(sample, job.times[index]));
+      sample.close();
+      send({ type: 'thumb', index, bitmap }, [bitmap]);
+    }
+    index++;
+  }
+}
+
 const containers = { mp4: Mp4OutputFormat, mov: MovOutputFormat, webm: WebMOutputFormat, mkv: MkvOutputFormat };
 
 /** A file that goes to the page piece by piece, so long videos don't fill the memory. */
@@ -472,7 +486,7 @@ self.onmessage = async ({ data }: MessageEvent<ToVideoWorker>) => {
   }
   const { job, sizes } = data, [size] = sizes;
   try {
-    const result = job.type === 'sound' ? await soundSeconds(job.file) : job.type === 'open' ? await open(job, size) : job.type === 'frame' ? await frame(job, size) : job.type === 'convert' ? await convert(job, size) : job.type === 'join' ? await join(job, sizes) : (await thumbs(job, size), null);
+    const result = job.type === 'sound' ? await soundSeconds(job.file) : job.type === 'open' ? await open(job, size) : job.type === 'frame' ? await frame(job, size) : job.type === 'frames' ? (await frames(job, size), null) : job.type === 'convert' ? await convert(job, size) : job.type === 'join' ? await join(job, sizes) : (await thumbs(job, size), null);
     send({ type: 'done', result }, result instanceof ImageBitmap ? [result] : result && typeof result === 'object' && 'poster' in result ? [result.poster] : []);
   } catch (e) { send({ type: 'error', message: e instanceof Error ? e.message : String(e) }); }
 };

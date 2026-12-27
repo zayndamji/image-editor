@@ -58,7 +58,8 @@ export function render({ bitmap: source, place }: Pick<Still, 'bitmap' | 'place'
   }
   if (full.inner !== full.picture) {
     const wide = canvas(Math.max(w, Math.round(full.picture.w * k)), Math.max(h, Math.round(full.picture.h * k))), fill = doc.resize.fill ?? doc.transparency.fill;
-    if (fill) { wide.fillStyle = fill; wide.fillRect(0, 0, wide.canvas.width, wide.canvas.height); }
+    if (doc.resize.back === 'blur') drawBackdrop(wide, ctx.canvas, 0, 0, wide.canvas.width, wide.canvas.height);
+    else if (fill) { wide.fillStyle = fill; wide.fillRect(0, 0, wide.canvas.width, wide.canvas.height); }
     wide.drawImage(ctx.canvas, Math.round(full.space.x * k), Math.round(full.space.y * k));
     ctx = wide;
   }
@@ -71,6 +72,23 @@ export function render({ bitmap: source, place }: Pick<Still, 'bitmap' | 'place'
   drawOnTop(ctx, doc, fullMatrix(doc, W, H).map((v) => v * k) as Matrix, W, H);
   return ctx;
 }
+
+/** Fills a space with a blurred copy of a picture. Made from a tiny one, which costs little enough for every frame of a video. */
+export function drawBackdrop(ctx: Ctx, from: OffscreenCanvas, x: number, y: number, w: number, h: number) {
+  const k = 40 / Math.min(from.width, from.height), sw = Math.max(1, Math.round(from.width * k)), sh = Math.max(1, Math.round(from.height * k));
+  if (small?.canvas.width !== sw || small.canvas.height !== sh) small = canvas(sw, sh);
+  small.clearRect(0, 0, sw, sh);
+  small.drawImage(from, 0, 0, sw, sh);
+  small.putImageData(new ImageData(fx.blur(small.getImageData(0, 0, sw, sh).data as Uint8ClampedArray, sw, sh, 1) as Uint8ClampedArray<ArrayBuffer>, sw, sh), 0, 0);
+  const grow = Math.max(w / sw, h / sh) * 1.06, dw = sw * grow, dh = sh * grow; // a little larger, so its soft edges stay outside
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.drawImage(small.canvas, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+  ctx.restore();
+}
+let small: Ctx | null = null;
 
 /** Covers the hidden areas. `m` turns the original's pixels into those of `ctx`, and `time` is for videos. */
 export function drawHidden(ctx: Ctx, doc: Doc, m: Matrix, time: number | null = null) {

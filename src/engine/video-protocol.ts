@@ -22,6 +22,8 @@ export type VideoJob =
   | { type: 'sound'; file: Blob }
   | { type: 'thumbs'; count: number; height: number }
   | { type: 'frame'; time: number; doc: Doc; info: VideoInfo }
+  /** Several frames with the edits, `width` wide, each sent as a `thumb`. */
+  | { type: 'frames'; times: number[]; width: number; doc: Doc; info: VideoInfo }
   /** Without `settings`, the video is saved close to the original, copying whatever wasn't edited. */
   | { type: 'convert'; doc: Doc; info: VideoInfo; settings: Settings | null }
   | { type: 'join'; parts: JoinPart[] };

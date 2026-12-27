@@ -104,7 +104,7 @@ export const defaultSettings: Settings = {
 
 const differs = (d: Doc, ...parts: (keyof Doc)[]) => parts.some((p) => JSON.stringify(d[p]) !== JSON.stringify(defaultDoc[p]));
 /** Whether something has to be drawn on each frame of a video, or its colors changed. */
-export const paints = (d: Doc) => d.hide.length + d.marks.length + d.text.length + d.stamps.length > 0 || (d.subtitles.burn && d.subtitles.cues.length > 0) || differs(d, 'adjust', 'curves', 'effects', 'transparency', 'frame');
+export const paints = (d: Doc) => (d.resize.mode === 'exact' && d.resize.fit === 'contain' && d.resize.back === 'blur') || d.hide.length + d.marks.length + d.text.length + d.stamps.length > 0 || (d.subtitles.burn && d.subtitles.cues.length > 0) || differs(d, 'adjust', 'curves', 'effects', 'transparency', 'frame');
 /** Whether the edits change the picture of a video in any way, so that it can't be copied as it is. */
 export const repaints = (d: Doc) => paints(d) || differs(d, 'shape', 'resize');
 export const isUntouched = (d: Doc) => JSON.stringify(d) === JSON.stringify(defaultDoc);

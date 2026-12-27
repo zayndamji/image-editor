@@ -6,6 +6,7 @@
   import { openFiles } from './open';
   import PictureTab from './PictureTab.svelte';
   import { player } from './player.svelte';
+  import { screenRecorder } from './screen-recorder.svelte';
   import { soundPlayer, sounds } from './sounds.svelte';
   import { editor } from './store.svelte';
   import { tabNames, tabs, type Tab } from './tabs.svelte';
@@ -60,6 +61,7 @@
   $effect(() => { if (tabs.now !== 'video' || !editor.count('video')) releaseEffects(); });
   /** Browsers can keep a whole page for the Back button. Nothing opened here should stay that long. */
   function left(e: PageTransitionEvent) {
+    screenRecorder.cancel();
     if (!e.persisted) return;
     editor.closeAll();
     for (const s of [...sounds.items]) sounds.remove(s);

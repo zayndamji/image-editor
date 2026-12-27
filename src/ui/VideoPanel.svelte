@@ -6,7 +6,7 @@
   import Slider from './Slider.svelte';
   import { sounds } from './sounds.svelte';
   import { tabs } from './tabs.svelte';
-  import { download, editor, videoEngine, type Item } from './store.svelte';
+  import { editor, type Item } from './store.svelte';
 
   let { item }: { item: Item } = $props();
   const s = $derived(editor.settings.video), info = $derived(item.video!.info), clip = $derived(editor.view(item).clip), range = $derived(player.range(item));
@@ -45,18 +45,6 @@
   }
   const firefox = /Firefox/.test(navigator.userAgent);
   let busy = $state(false), note = $state('');
-  async function frame(open: boolean) {
-    busy = true;
-    note = '';
-    try {
-      const time = item.time, png = await (await videoEngine()).videoFrame(item.original, time, item.doc, info);
-      const name = `${item.name.replace(/\.[^.]+$/, '')}-${timeText(time).replace(':', 'm').replace(':', 'm')}s.png`;
-      if (open) return void (await editor.open([new File([png], name)], true));
-      const url = URL.createObjectURL(png);
-      download(url, name);
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    } catch (e) { note = (e as Error).message; } finally { busy = false; }
-  }
 </script>
 
 {#if editor.tool === 'compress'}
@@ -125,12 +113,6 @@
   <p>{timeText(kept)} becomes {timeText(kept / (clip.speed / 100))}</p>
   <p class="soft">{info.sound && !clip.mute ? 'Voices and music keep their pitch. ' : ''}Play the video to try it.{clip.speed < 60 ? ' Slowed down this much, movement can look uneven.' : ''}</p>
 
-{:else if editor.tool === 'snapshot'}
-  <p>Pause on the moment you want. This saves the picture at {timeText(item.time)}, with your crop and other edits.</p>
-  <button class="main" onclick={() => frame(false)} disabled={busy}>Save as PNG</button>
-  <button onclick={() => frame(true)} disabled={busy}>Open as an image</button>
-  <p class="soft">Opened as an image, it can use every image tool.</p>
-  {#if note}<p role="alert">{note}</p>{/if}
 {/if}
 
 <style>

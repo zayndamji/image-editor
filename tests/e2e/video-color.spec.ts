@@ -28,7 +28,7 @@ const cases: [string, string, (page: Page) => Promise<void>][] = [
 test.describe('looks the same on a video as on a photo', () => {
   for (const [name, what, change] of cases) test(what, async ({ editor: page }) => {
     await openVideo(page, 'phone.mov');
-    await tool(page, 'Save a frame');
+    await tool(page, 'Save frames');
     await page.getByRole('button', { name: 'Open as an image' }).click();
     await expect(page.locator('footer')).toContainText('PNG, 240 × 320');
     await tool(page, name);
@@ -39,8 +39,8 @@ test.describe('looks the same on a video as on a photo', () => {
     await tool(page, name);
     await change(page);
     await apply(page);
-    await tool(page, 'Save a frame');
-    const video = (await save(page, 'Save as PNG')).bytes, d = await compare(page, photo, video);
+    await tool(page, 'Save frames');
+    const video = (await save(page, 'Save this frame')).bytes, d = await compare(page, photo, video);
     expect(d.same).toBe(true);
     expect(d.mean).toBeLessThan(what === 'Black and white' ? 3 : 1.5);
     expect(d.far).toBeLessThan(0.02);
@@ -73,10 +73,10 @@ test('grain changes from frame to frame', async ({ editor: page }) => {
   await tool(page, 'Blur and sharpen');
   await slide(page, 'Grain', 80);
   await apply(page);
-  await tool(page, 'Save a frame');
-  const one = (await save(page, 'Save as PNG')).bytes;
+  await tool(page, 'Save frames');
+  const one = (await save(page, 'Save this frame')).bytes;
   await page.getByRole('slider', { name: 'Position' }).focus();
   await page.keyboard.press('ArrowRight');
-  const two = (await save(page, 'Save as PNG')).bytes;
+  const two = (await save(page, 'Save this frame')).bytes;
   expect((await compare(page, one, two)).mean).toBeGreaterThan(8);
 });

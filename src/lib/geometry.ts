@@ -19,6 +19,8 @@ export interface Resize {
   height?: number; fit?: 'cover' | 'contain' | 'stretch';
   /** The color of the space, or null for none. */
   fill?: string | null;
+  /** What the space shows: that color, or a blurred copy of the picture. */
+  back?: 'color' | 'blur';
 }
 
 export const noEdits: Edits = { turns: 0, flipH: false, flipV: false, angle: 0, crop: null };

@@ -7,6 +7,7 @@
   import ColorField from './ColorField.svelte';
   import CurveEditor from './CurveEditor.svelte';
   import Draw from './Draw.svelte';
+  import SaveFrames from './SaveFrames.svelte';
   import Music from './Music.svelte';
   import Subtitles from './Subtitles.svelte';
   import Parts from './Parts.svelte';
@@ -95,6 +96,8 @@
   const before = $derived({ w: crop.w * doc.upscale.scale, h: crop.h * doc.upscale.scale });
   const resizeStart: Record<Resize['mode'], () => number> = { none: () => 0, percent: () => 50, longest: () => Math.min(2000, Math.max(before.w, before.h)), width: () => before.w, height: () => before.h, exact: () => before.w };
   const sized = $derived(layout(doc, item.w, item.h)), result = $derived(sized.picture);
+  /** The smallest size of a shape that holds a picture without shrinking it. */
+  const around = (p: { w: number; h: number }, shape: number) => { const h = Math.max(p.h, p.w / shape), even = (v: number) => Math.min(16000, Math.round(v / 2) * 2); return { w: even(h * shape), h: even(h) }; };
   const whole = (v: number, was: number | undefined) => (v >= 1 && v <= 16000 ? Math.round(v) : was ?? 1);
   const fit = $derived(doc.resize.fit ?? 'cover');
   const format = (v: string) => editor.set({ format: v as Settings['format'], quality: goodQuality(v as Settings['format']) });
@@ -103,8 +106,11 @@
   const verb = $derived(to === item.format ? 'Compress' : `Convert to ${formatName[to]}`);
 </script>
 
-{#if (item.video && editor.tool === 'compress') || editor.tool === 'trim' || editor.tool === 'sound' || editor.tool === 'speed' || editor.tool === 'snapshot'}
+{#if (item.video && editor.tool === 'compress') || editor.tool === 'trim' || editor.tool === 'sound' || editor.tool === 'speed'}
   <VideoPanel {item} />
+
+{:else if editor.tool === 'snapshot'}
+  <SaveFrames {item} />
 
 {:else if editor.tool === 'music'}
   <Music {item} />
@@ -216,11 +222,19 @@
       <label class="field">Width<input type="number" min="1" max="16000" value={doc.resize.value} onchange={(e) => { const value = whole(e.currentTarget.valueAsNumber, doc.resize.value); part('resize', { value }); e.currentTarget.value = String(value); }}></label>
       <label class="field">Height<input type="number" min="1" max="16000" value={doc.resize.height} onchange={(e) => { const height = whole(e.currentTarget.valueAsNumber, doc.resize.height); part('resize', { height }); e.currentTarget.value = String(height); }}></label>
     </div>
+    <fieldset class="choices"><legend>Shape</legend>
+      {#each [['1:1', 1], ['9:16', 9 / 16], ['16:9', 16 / 9], ['4:5', 4 / 5], ['4:3', 4 / 3]] as const as [name, shape]}
+        <button aria-pressed={Math.abs(doc.resize.value / (doc.resize.height ?? 1) - shape) < 0.005} onclick={() => { const s = around(before, shape); part('resize', { value: s.w, height: s.h, fit: doc.resize.fit === 'stretch' ? 'contain' : fit }); }}>{name}</button>
+      {/each}
+    </fieldset>
     <label class="field">If the shape differs<select value={fit} onchange={(e) => part('resize', { fit: e.currentTarget.value as Resize['fit'] })}><option value="cover">Cut off the edges</option><option value="contain">Add space around it</option><option value="stretch">Stretch it</option></select></label>
     {#if fit === 'contain'}
+      <label class="field">Fill the space with<select value={doc.resize.back ?? 'color'} onchange={(e) => part('resize', { back: e.currentTarget.value as Resize['back'] })}><option value="color">A color</option><option value="blur">A blurred copy</option></select></label>
+      {#if doc.resize.back !== 'blur'}
       <ColorField label="Space color" value={doc.resize.fill ?? '#ffffff'} disabled={doc.resize.fill === null} onchange={(color) => part('resize', { fill: color })} />
       {#if !item.video}<label class="check"><input type="checkbox" checked={doc.resize.fill === null} onchange={(e) => part('resize', { fill: e.currentTarget.checked ? null : '#ffffff' })}> Transparent space</label>{/if}
       {#if doc.resize.fill === null && to === 'jpeg'}<p class="soft">JPG has no transparency, so the space will be white.</p>{/if}
+      {/if}
     {/if}
   {:else if doc.resize.mode !== 'none'}
     <label class="field">Pixels<input type="number" min="1" max="16000" value={doc.resize.value} onchange={(e) => { const v = Math.round(e.currentTarget.valueAsNumber); if (v >= 1 && v <= 16000) part('resize', { value: v }); else e.currentTarget.value = String(doc.resize.value); }}></label>
@@ -233,12 +247,13 @@
 
 {:else if editor.tool === 'frame'}
   <Slider label="Rounded corners" value={f.radius} min={0} max={50} unit="%" onchange={(radius) => setFrame({ radius })} />
+  {#if f.radius > 0 && item.video}<p class="soft">A video has no clear parts, so what lies outside the corners gets the space color.</p>{/if}
   {#if f.radius > 0 && to === 'jpeg'}<p class="soft">JPG has no transparency, so the corners will be white. Choose PNG or WebP under Compress and convert.</p>{/if}
   <Slider label="Border" value={f.border} min={0} max={25} step={0.5} unit="%" onchange={(border) => setFrame({ border })} />
   <ColorField label="Border color" value={f.borderColor} onchange={(color) => setFrame({ borderColor: color })} />
   <Slider label="Space around" value={f.padding} min={0} max={50} unit="%" onchange={(padding) => setFrame({ padding })} />
   <ColorField label="Space color" value={f.paddingColor ?? '#ffffff'} disabled={f.paddingColor === null} onchange={(color) => setFrame({ paddingColor: color })} />
-  <label class="check"><input type="checkbox" checked={f.paddingColor === null} onchange={(e) => setFrame({ paddingColor: e.currentTarget.checked ? null : '#ffffff' })}> Transparent space</label>
+  {#if !item.video}<label class="check"><input type="checkbox" checked={f.paddingColor === null} onchange={(e) => setFrame({ paddingColor: e.currentTarget.checked ? null : '#ffffff' })}> Transparent space</label>{/if}
 
 {:else if editor.tool === 'adjust'}
   {#each [['brightness', 'Brightness', 100], ['contrast', 'Contrast', 100], ['highlights', 'Highlights', 100], ['shadows', 'Shadows', 100], ['saturation', 'Saturation', 100], ['warmth', 'Warmth', 100], ['hue', 'Hue', 180]] as const as [key, name, max]}
