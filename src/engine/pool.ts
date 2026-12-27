@@ -69,7 +69,16 @@ function start(slot: Slot, job: Job, bytes: ArrayBuffer | null, frames: Still[],
     [...frames.map((f) => f.bitmap), ...(original ? [original] : [])]);
 }
 
+/** Encoders never give memory back while their worker lives, so workers with nothing to do are stopped. */
+export function releaseEncoders() {
+  clearTimeout(resting);
+  for (const slot of slots.filter((s) => !s.busy)) { slot.worker.terminate(); slots.splice(slots.indexOf(slot), 1); }
+}
+let resting: ReturnType<typeof setTimeout> | undefined;
+
 function pump() {
+  clearTimeout(resting);
+  if (!queue.length) resting = setTimeout(releaseEncoders, 20_000);
   while (queue.length) {
     let slot = slots.find((s) => !s.busy);
     if (!slot) {
@@ -114,6 +123,12 @@ interface PreviewJob { from: Source; doc: Doc; maxSide: number; show: (b: ImageB
 let painter: Worker | null = null, painting: PreviewJob | null = null, latest: PreviewJob | null = null;
 let shown = { source: null as Blob | null, frame: 0, up: null as Upscaled | null }; // the image the painter already has
 
+/** Forgets the image on screen, here and in the worker that draws it. */
+export function releasePreview() {
+  painter?.terminate();
+  painter = painting = latest = null;
+  shown = { source: null, frame: 0, up: null };
+}
 export function preview(job: PreviewJob) {
   latest = job;
   if (!painting) void paint();
@@ -125,10 +140,13 @@ async function paint() {
   const { from, doc, maxSide } = painting, { frame } = doc.animation, up = from.upscaled?.(doc) ?? null;
   let image: Still | null = null;
   if (from.source !== shown.source || up !== shown.up || (from.frames > 1 && frame !== shown.frame)) {
+    const mine = painting;
     try { image = await still(from, frame, up); } catch {
-      painting.fail('The image could not be shown.');
+      if (painting !== mine) return;
+      mine.fail('The image could not be shown.');
       return void paint();
     }
+    if (painting !== mine) { image.bitmap.close(); return; } // released meanwhile
     shown = { source: from.source, frame, up };
   }
   painter ??= new EngineWorker();

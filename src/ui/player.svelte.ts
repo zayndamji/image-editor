@@ -1,6 +1,17 @@
 import { untrack } from 'svelte';
+import { painter } from '../engine/video-paint';
+import type { Doc } from '../lib/doc';
+import { layout } from '../lib/layout';
 import { clipRange } from '../lib/video';
 import { editor, type Item } from './store.svelte';
+
+/** Tells a video on screen to let go of its file and decoder. Browsers can hold both long after it is removed. */
+export const unloads = (el: Element) => () => {
+  const video = el as HTMLVideoElement;
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+};
 
 /** Plays the open video. The picture and the time strip are separate parts of the screen, so they share this. */
 class Player {
@@ -45,6 +56,10 @@ class Player {
       live = false;
       this.pause();
       if (this.el === el) this.el = this.item = null;
+      this.boost?.disconnect();
+      this.boost = null;
+      void this.context?.close();
+      this.context = null;
     };
   }
   showAfter(el: HTMLVideoElement) {
@@ -66,6 +81,13 @@ class Player {
     item.time = Math.min(Math.max(0, time), Math.max(0, item.video!.info.duration - 0.001));
     el.currentTime = item.time;
     this.follow(true);
+  }
+  /** The frame on screen with these edits, or null while there is none. */
+  picture(doc: Doc) {
+    const { item, el } = this;
+    if (!item || !el || el.readyState < 2) return null;
+    const { w, h } = item;
+    return painter(doc, w, h, layout(doc, w, h).out, item.video!.info)((ctx) => ctx.drawImage(el, 0, 0, w, h), el.currentTime);
   }
   toggle() { if (this.playing) this.pause(); else void this.play(); }
   private async play() {

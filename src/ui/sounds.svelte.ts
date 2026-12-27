@@ -34,7 +34,9 @@ export class Sound {
   private job: AbortController | null = null;
   constructor(id: string, readonly name: string, readonly size: number, readonly format: AudioFormat, readonly info: SoundInfo) { this.id = id; }
 
-  get seconds() { return this.view?.buffer.duration ?? this.info.seconds; }
+  /** Kept apart from the sound itself, which is let go while another is on screen. */
+  private length = $state<number | null>(null);
+  get seconds() { return this.length ?? this.info.seconds; }
   get edited() { return this.state.ops.length > 0; }
   get changed() { return this.fresh || this.edited || !!this.state.output; }
   get current() { return this.result?.state === this.state ? this.result : null; }
@@ -53,6 +55,7 @@ export class Sound {
         if (mine !== this.wanted) return this.drawing;
         const at = soundPlayer.playing && sounds.chosen === this;
         this.view = view;
+        this.length = view.buffer.duration;
         this.error = '';
         this.time = Math.min(this.time, view.buffer.duration);
         if (this.selection && this.selection.to > view.buffer.duration) this.selection = null;
@@ -115,7 +118,7 @@ export class Sound {
     this.progress = 0;
     this.error = '';
     try {
-      await this.drawing;
+      await (this.view ? this.drawing : this.draw());
       if (job.signal.aborted || !this.view) return null;
       const kind = s.format === 'opus' ? 'ogg' : s.format, blob = await (await engine()).writeSound(this.view.buffer, s, this.info.tags, (p) => { if (this.job === job) this.progress = p; }, job.signal);
       if (this.job !== job || job.signal.aborted) return null;
@@ -138,8 +141,12 @@ export class Sound {
     download(url, r.name);
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
+  /** Lets go of the edited sound while another is shown. It is worked out again when needed. */
+  rest() { if (!this.working) { this.wanted++; this.view = null; } }
   close() {
     this.job?.abort();
+    this.wanted++;
+    this.view = this.result = null;
     void engine().then((e) => e.dropSound(this.id));
   }
 }
@@ -176,6 +183,8 @@ class SoundPlayer {
     node?.stop();
     node?.disconnect();
   }
+  /** Gives the sound output back to the system. */
+  release() { this.pause(); void this.context?.close(); this.context = null; }
   toggle(sound: Sound) { if (this.playing) this.pause(); else this.play(sound); }
   /** Moves to a time, and carries on from there if it was playing. */
   seek(sound: Sound, time: number) {
@@ -198,7 +207,7 @@ class Sounds {
   opening = $state(0);
 
   get chosen() { return this.shown; }
-  set chosen(sound: Sound | null) { if (sound === this.shown) return; soundPlayer.pause(); this.leave(); this.shown = sound; }
+  set chosen(sound: Sound | null) { if (sound === this.shown) return; soundPlayer.pause(); this.leave(); this.shown?.rest(); this.shown = sound; if (sound && !sound.view) void sound.draw(); }
   get tool() { return this.open_; }
   set tool(tool: SoundTool) { if (tool !== this.open_) this.leave(); this.open_ = tool; }
   private leave() { if (this.shown?.draft) this.shown.try(null); }
@@ -224,6 +233,7 @@ class Sounds {
     if (sound === this.shown) this.chosen = this.items[at + 1] ?? this.items[at - 1] ?? null;
     this.items = this.items.filter((s) => s !== sound);
     sound.close();
+    if (!this.items.length) soundPlayer.release();
   }
   undo() { this.shown?.undo(); }
   redo() { this.shown?.redo(); }

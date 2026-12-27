@@ -1,4 +1,4 @@
-import type { Adjust, Curve, Curves, Look, RemoveColor } from './doc';
+import type { Adjust, Curve, Curves, Effects, Look, RemoveColor } from './doc';
 
 // Pixel functions on RGBA bytes. Written here instead of using canvas filters, which Safari lacks.
 
@@ -10,15 +10,18 @@ export function hexToRgb(hex: string): [number, number, number] {
   return [n >> 16, (n >> 8) & 255, n & 255];
 }
 
-export function adjust(d: Data, a: Adjust): void {
-  if (!a.brightness && !a.contrast && !a.saturation && !a.warmth && !a.hue) return;
-  const curve = (warm: number) => new Float32Array(256).map((_, i) => {
-    let v = i / 255;
-    v = v ** (2 ** (-a.brightness / 60)); // a gamma curve, so black and white stay put
+// Videos do the same on the graphics chip, in `effects-gl.ts`, from the tables and matrix made here.
+/** What brightness, contrast and warmth make of each channel, for `n` steps from 0 to 1. Not kept inside 0 and 1. */
+export function adjustTables(a: Adjust, n: number): [Float32Array, Float32Array, Float32Array] {
+  const curve = (warm: number) => new Float32Array(n).map((_, i) => {
+    const v = (i / (n - 1)) ** (2 ** (-a.brightness / 60)); // a gamma curve, so black and white stay put
     const k = a.contrast >= 0 ? 1 + a.contrast / 50 : 1 + a.contrast / 100;
-    return ((v - 0.5) * k + 0.5) * (1 + warm) * 255;
+    return ((v - 0.5) * k + 0.5) * (1 + warm);
   });
-  const r = curve(a.warmth / 400), g = curve(0), b = curve(-a.warmth / 400);
+  return [curve(a.warmth / 400), curve(0), curve(-a.warmth / 400)];
+}
+/** Hue and saturation as rows of a 3 by 3 matrix. */
+export function adjustMatrix(a: Adjust): number[] {
   const t = (a.hue * Math.PI) / 180, c = Math.cos(t), s = Math.sin(t), k = 1 + a.saturation / 100;
   // Hue rotation around grey, then saturation, as one matrix.
   const [lr, lg, lb] = [0.2126, 0.7152, 0.0722];
@@ -27,7 +30,12 @@ export function adjust(d: Data, a: Adjust): void {
     lr - c * lr + s * 0.143, lg + c * (1 - lg) + s * 0.14, lb - c * lb - s * 0.283,
     lr - c * lr - s * (1 - lr), lg - c * lg + s * lg, lb + c * (1 - lb) + s * lb,
   ];
-  const l = [lr, lg, lb], m = hue.map((v, i) => l[i % 3] * (1 - k) + v * k);
+  const l = [lr, lg, lb];
+  return hue.map((v, i) => l[i % 3] * (1 - k) + v * k);
+}
+export function adjust(d: Data, a: Adjust): void {
+  if (!a.brightness && !a.contrast && !a.saturation && !a.warmth && !a.hue) return;
+  const [r, g, b] = adjustTables(a, 256).map((t) => t.map((v) => v * 255)), m = adjustMatrix(a);
   const colour = a.hue !== 0 || a.saturation !== 0;
   for (let i = 0; i < d.length; i += 4) {
     const R = r[d[i]], G = g[d[i + 1]], B = b[d[i + 2]];
@@ -45,13 +53,15 @@ export function toneTable(highlights: number, shadows: number): Float32Array {
   const dark = (v: number, by: number) => { const w = (1 - v) ** 2; return v * (1 - w) + v ** (2 ** (-by / 100)) * w; };
   return Float32Array.from({ length: steps }, (_, i) => 1 - dark(1 - dark(i / (steps - 1), shadows), -highlights));
 }
+/** By how much to multiply a pixel whose strongest channel is each of 1024 steps from 0 to 1. */
+export const toneFactors = (highlights: number, shadows: number) => toneTable(highlights, shadows).map((v, i) => (i ? Math.min(4, (v * (steps - 1)) / i) : 1));
 /**
  * Changes only the bright or dark parts. Every channel changes by the same factor, which keeps the hue. A pixel is as
  * bright as its strongest channel, so strong colours don't count as dark and nothing goes over the top.
  */
 export function tone(d: Data, highlights: number, shadows: number): void {
   if (!highlights && !shadows) return;
-  const table = toneTable(highlights, shadows).map((v, i) => (i ? Math.min(4, (v * (steps - 1)) / i) : 1));
+  const table = toneFactors(highlights, shadows);
   for (let i = 0; i < d.length; i += 4) {
     const k = table[Math.round((Math.max(d[i], d[i + 1], d[i + 2]) / 255) * (steps - 1))];
     d[i] *= k; d[i + 1] *= k; d[i + 2] *= k;
@@ -102,7 +112,7 @@ export function look(d: Data, w: number, h: number, kind: Look, level: number): 
     }
     return;
   }
-  const steps = Math.round(8 - (level / 100) * 6); // 8 down to 2 steps per channel
+  const steps = posterSteps(level);
   const step = (v: number) => Math.round((Math.round((v / 255) * (steps - 1)) / (steps - 1)) * 255);
   for (let i = 0; i < d.length; i += 4) {
     const r = d[i], g = d[i + 1], b = d[i + 2];
@@ -118,6 +128,12 @@ export function look(d: Data, w: number, h: number, kind: Look, level: number): 
   }
 }
 
+/** How many steps a channel keeps with fewer colors: 8 down to 2. */
+export const posterSteps = (level: number) => Math.round(8 - (level / 100) * 6);
+/** Settings as pixels, for a picture whose shorter side is `short`. */
+export const sizes = (e: Effects, short: number) => ({
+  blur: (e.blur / 100) * short * 0.05, sharpen: Math.max(1, short / 1200), amount: e.sharpen / 40, pixelate: Math.max(2, (e.pixelate / 100) * short * 0.12),
+});
 /** Three box blurs, which is very close to a Gaussian blur. Returns new pixels. */
 export function blur(src: Data, w: number, h: number, radius: number): Data {
   const r = Math.max(1, Math.round(radius)), n = r * 2 + 1;

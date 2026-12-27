@@ -1,4 +1,4 @@
-import type { Doc, HideBox, Mark, Stamp, TextItem } from '../lib/doc';
+import { showsAt, type Doc, type HideBox, type Mark, type Picture, type Stamp, type TextItem } from '../lib/doc';
 import * as fx from '../lib/effects';
 import { apply, matrix, type Matrix } from '../lib/geometry';
 import { corners, finalShape, fullMatrix, layout } from '../lib/layout';
@@ -64,16 +64,22 @@ export function render({ bitmap: source, place }: Pick<Still, 'bitmap' | 'place'
   if (doc.hide.length) {
     const f = fullMatrix({ ...doc, frame: { ...doc.frame, padding: 0, border: 0 } }, W, H);
     const s = [f[0] * k, f[1] * k, f[2] * k, f[3] * k, f[4] * k, f[5] * k] as Matrix;
-    for (const box of doc.hide) hide(ctx, box, s);
+    drawHidden(ctx, doc, s);
   }
   if (doc.frame.padding || doc.frame.border || doc.frame.radius) ctx = frame(ctx, doc, full.padding * k, full.border * k, full.radius * k);
-  if (doc.marks.length) {
-    const m = fullMatrix(doc, W, H).map((v) => v * k) as Matrix;
-    for (const mark of doc.marks) draw(ctx, mark, m, W, H);
-  }
-  for (const s of doc.stamps) stamp(ctx, s);
-  for (const item of doc.text) text(ctx, item);
+  drawOnTop(ctx, doc, fullMatrix(doc, W, H).map((v) => v * k) as Matrix, W, H);
   return ctx;
+}
+
+/** Covers the hidden areas. `m` turns the original's pixels into those of `ctx`, and `time` is for videos. */
+export function drawHidden(ctx: Ctx, doc: Doc, m: Matrix, time: number | null = null) {
+  for (const box of doc.hide) if (showsAt(box, time)) hide(ctx, box, m);
+}
+/** Draws everything that lies on the finished picture. W and H are the original's size. */
+export function drawOnTop(ctx: Ctx, doc: Doc, m: Matrix, W: number, H: number, time: number | null = null) {
+  for (const mark of doc.marks) if (showsAt(mark, time)) draw(ctx, mark, m, W, H);
+  for (const s of doc.stamps) if (showsAt(s, time)) stamp(ctx, s);
+  for (const item of doc.text) if (showsAt(item, time)) text(ctx, item);
 }
 
 function pixels(ctx: Ctx, doc: Doc, w: number, h: number) {
@@ -86,9 +92,10 @@ function pixels(ctx: Ctx, doc: Doc, w: number, h: number) {
   fx.tone(d, a.highlights, a.shadows);
   fx.adjust(d, a);
   fx.curves(d, doc.curves);
-  if (e.blur) d = fx.blur(d, w, h, (e.blur / 100) * short * 0.05);
-  if (e.sharpen) d = fx.sharpen(d, w, h, Math.max(1, short / 1200), e.sharpen / 40);
-  if (e.pixelate) fx.pixelate(d, w, h, Math.max(2, (e.pixelate / 100) * short * 0.12));
+  const size = fx.sizes(e, short);
+  if (e.blur) d = fx.blur(d, w, h, size.blur);
+  if (e.sharpen) d = fx.sharpen(d, w, h, size.sharpen, size.amount);
+  if (e.pixelate) fx.pixelate(d, w, h, size.pixelate);
   if (e.noise) fx.noise(d, e.noise);
   if (e.vignette) fx.vignette(d, w, h, e.vignette);
   fx.look(d, w, h, e.look, e.level);
@@ -161,21 +168,27 @@ function frame(inner: Ctx, doc: Doc, padding: number, border: number, radius: nu
   return clean;
 }
 
+/** A video draws the same picture on every frame, so its canvas is kept. */
+const pictures = new WeakMap<Picture, OffscreenCanvas>();
 function stamp(ctx: Ctx, s: Stamp) {
   const W = ctx.canvas.width, H = ctx.canvas.height, w = (s.size / 100) * W, h = (w * s.picture.height) / s.picture.width;
-  const p = canvas(s.picture.width, s.picture.height);
-  p.putImageData(new ImageData(s.picture.data, s.picture.width, s.picture.height), 0, 0);
+  let p = pictures.get(s.picture);
+  if (!p) {
+    const c = canvas(s.picture.width, s.picture.height);
+    c.putImageData(new ImageData(s.picture.data, s.picture.width, s.picture.height), 0, 0);
+    pictures.set(s.picture, p = c.canvas);
+  }
   ctx.save();
   ctx.globalAlpha = s.opacity / 100;
   if (s.repeat) {
     const gx = w * 1.5, gy = h + w * 0.5, reach = Math.hypot(W, H) / 2, nx = Math.ceil(reach / gx), ny = Math.ceil(reach / gy);
     ctx.translate(W / 2, H / 2);
     ctx.rotate((s.angle * Math.PI) / 180);
-    for (let j = -ny; j <= ny; j++) for (let i = -nx; i <= nx; i++) ctx.drawImage(p.canvas, (i + (j % 2 ? 0.5 : 0)) * gx - w / 2, j * gy - h / 2, w, h);
+    for (let j = -ny; j <= ny; j++) for (let i = -nx; i <= nx; i++) ctx.drawImage(p, (i + (j % 2 ? 0.5 : 0)) * gx - w / 2, j * gy - h / 2, w, h);
   } else {
     ctx.translate(s.x * W, s.y * H);
     ctx.rotate((s.angle * Math.PI) / 180);
-    ctx.drawImage(p.canvas, -w / 2, -h / 2, w, h);
+    ctx.drawImage(p, -w / 2, -h / 2, w, h);
   }
   ctx.restore();
 }

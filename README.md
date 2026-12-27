@@ -6,13 +6,14 @@ An editor for photos, videos, sound and text on one page, with a tab for each. I
 
 - Open JPG, PNG, WebP, AVIF, GIF, BMP, SVG, ICO, HEIC and TIFF, or an image as Base64 text.
 - Open MP4, MOV, WebM and MKV videos. Play, trim, crop, rotate and resize them, change their speed or volume, or remove the sound.
+- Put text, a logo or drawings on a video, and cover or blur areas, for all of it or only between two times.
 - Join video clips, each with its own edits. Open a video's sound in the audio editor.
 - Compress a video with a ready-made setup, to a quality, or to a file size in MB. Save it as WebM (smallest), MP4 or GIF, or save one frame as an image.
 - Compress an image with a ready-made setup (AVIF, WebP or JPG), to a quality, or to a file size in KB. Save as JPG, PNG, WebP, AVIF, GIF, BMP or ICO.
 - Crop, rotate, flip, straighten, resize by one side or to an exact size, and add borders, space or rounded corners.
 - Enlarge a photo 2 or 4 times with the AI upscaler, which adds believable detail.
 - Join images into a row, column, grid or animated GIF. Split one into pieces.
-- Adjust color, highlights and shadows, bend tone curves, apply looks such as grayscale or sepia, blur, sharpen, pixelate.
+- Adjust color, highlights and shadows, bend tone curves, apply looks such as grayscale or sepia, blur, sharpen, pixelate, on photos and videos.
 - Draw arrows, lines, boxes, ovals, highlights and freehand lines.
 - Make a color transparent, hide private areas, add text, a logo or a watermark. Pick any color from the image.
 - Edit an animated GIF and keep it moving, change its speed, or save its frames.

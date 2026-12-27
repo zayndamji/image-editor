@@ -71,7 +71,7 @@ function make(file: Blob | Blob[], job: VideoJob, progress: (share: number) => v
     pieces = new Map();
     return { ...made, blob };
   });
-  last = mine.catch(() => {});
+  last = mine.then(() => {}, () => {}); // not the result itself, which would stay in memory
   return mine;
 }
 export const convertVideo = (file: Blob, doc: Doc, info: VideoInfo, settings: Settings | null, progress: (share: number) => void, signal: AbortSignal) =>

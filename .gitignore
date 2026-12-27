@@ -1,14 +1,11 @@
-# Agent memory and instructions stay in this checkout
 /context
 /CLAUDE.md
 /AGENTS.md
+/docs/
 
 # Each person's Claude Code settings, and agent worktrees
 .claude/settings.local.json
 .claude/worktrees/
-
-# Research and planning documents stay in this checkout
-/docs/
 
 # macOS
 .DS_Store
@@ -28,3 +25,6 @@ tests/photos/*.webp
 # Test videos, downloaded with npm run videos
 tests/videos/*.mp4
 tests/videos/*.webm
+
+# Python
+__pycache__/

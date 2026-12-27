@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { releaseEffects } from '../engine/effects-gl';
+  import { releasePreview } from '../engine/pool';
   import { detectFormat, imageFromText } from '../lib/files';
   import AudioTab from './AudioTab.svelte';
   import { openFiles } from './open';
@@ -53,9 +55,19 @@
   }
   /** Typed text exists nowhere else, so ask before the page closes. */
   function leaving(e: BeforeUnloadEvent) { if (texts.items.some((t) => t.changed)) e.preventDefault(); }
+  // What is on screen takes the most memory, so it goes when its tab does.
+  $effect(() => { if (tabs.now !== 'photo' || !editor.count('photo')) releasePreview(); });
+  $effect(() => { if (tabs.now !== 'video' || !editor.count('video')) releaseEffects(); });
+  /** Browsers can keep a whole page for the Back button. Nothing opened here should stay that long. */
+  function left(e: PageTransitionEvent) {
+    if (!e.persisted) return;
+    editor.closeAll();
+    for (const s of [...sounds.items]) sounds.remove(s);
+    for (const t of [...texts.items]) texts.remove(t);
+  }
 </script>
 
-<svelte:window onkeydown={keys} onpaste={paste} onbeforeunload={leaving} ondragover={(e) => { e.preventDefault(); over = true; }}
+<svelte:window onpagehide={left} onkeydown={keys} onpaste={paste} onbeforeunload={leaving} ondragover={(e) => { e.preventDefault(); over = true; }}
   ondragleave={(e) => { if (!e.relatedTarget) over = false; }} ondrop={drop} />
 <input bind:this={picker} type="file" accept={accept[tabs.now]} multiple hidden
   onchange={(e) => { void openFiles([...e.currentTarget.files!]); e.currentTarget.value = ''; }}>

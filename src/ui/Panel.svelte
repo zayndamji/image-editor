@@ -13,10 +13,11 @@
   import VideoPanel from './VideoPanel.svelte';
   import Split from './Split.svelte';
   import Slider from './Slider.svelte';
+  import TimeSpan from './TimeSpan.svelte';
   import { editor, outputOf, type Item } from './store.svelte';
 
   let { item, active = $bindable(), ratio = $bindable() }: { item: Item; active: number; ratio: number | null } = $props();
-  const doc = $derived(editor.view(item)), s = $derived(editor.settings);
+  const doc = $derived(editor.view(item)), s = $derived(editor.settings), thing = $derived(item.video ? 'video' : 'image');
   const to = $derived(outputOf(item, s));
 
   const part = <K extends keyof Doc>(name: K, change: Partial<Doc[K]>) =>
@@ -162,10 +163,11 @@
     <Slider label="Size" value={stamp.size} min={1} max={100} unit="%" onchange={(size) => editStamp({ size })} />
     <Slider label="Opacity" value={stamp.opacity} min={5} max={100} unit="%" onchange={(opacity) => editStamp({ opacity })} />
     <Slider label="Angle" value={stamp.angle} min={-180} max={180} unit="°" onchange={(angle) => editStamp({ angle })} />
-    <label class="check"><input type="checkbox" checked={stamp.repeat} onchange={(e) => editStamp({ repeat: e.currentTarget.checked })}> Repeat across the image</label>
+    <label class="check"><input type="checkbox" checked={stamp.repeat} onchange={(e) => editStamp({ repeat: e.currentTarget.checked })}> Repeat across the {thing}</label>
     {#if !stamp.repeat}<p class="soft">Drag the picture to move it.</p>{/if}
+    {#if item.video}<TimeSpan {item} value={stamp} name="This picture" onchange={editStamp} />{/if}
     <button onclick={() => { const { id } = stamp!; editor.edit('stamp-remove', (d) => ({ ...d, stamps: d.stamps.filter((p) => p.id !== id) })); }}>Remove this picture</button>
-  {:else}<p>Put a logo, signature or sticker on the image.</p>{/if}
+  {:else}<p>Put a logo, signature or sticker on the {thing}.</p>{/if}
 
 {:else if editor.tool === 'details'}
   <Details {item} />
@@ -260,7 +262,7 @@
   {#if to === 'jpeg'}<p class="soft">JPG has no transparency. Choose PNG or WebP under Compress and convert to keep it.</p>{/if}
 
 {:else if editor.tool === 'hide'}
-  <p>Drag on the image to cover an area.</p>
+  <p>Drag on the {thing} to cover an area.</p>
   {#if box}
     <label class="field">Cover with
       <select value={box.style} onchange={(e) => editBox({ style: e.currentTarget.value as HideBox['style'] })}><option value="solid">Solid color</option><option value="pixelate">Pixels</option><option value="blur">Blur</option></select>
@@ -271,6 +273,7 @@
       <Slider label="Strength" value={box.strength} min={10} max={100} onchange={(strength) => editBox({ strength })} />
       <p class="soft">Text and numbers can sometimes be worked out from pixels or blur. Use a solid color for anything private.</p>
     {/if}
+    {#if item.video}<TimeSpan {item} value={box} name="This area" onchange={editBox} />{/if}
     <button onclick={() => { const { id } = box!; editor.edit('hide-remove', (d) => ({ ...d, hide: d.hide.filter((h) => h.id !== id) })); }}>Remove this area</button>
   {/if}
 
@@ -288,8 +291,9 @@
     <ColorField label="Color" value={label.color} onchange={(color) => editText({ color })} />
     <label class="check"><input type="checkbox" checked={label.bold} onchange={(e) => editText({ bold: e.currentTarget.checked })}> Bold</label>
     <label class="check"><input type="checkbox" checked={label.outline} onchange={(e) => editText({ outline: e.currentTarget.checked })}> Outline</label>
-    <label class="check"><input type="checkbox" checked={label.repeat} onchange={(e) => editText({ repeat: e.currentTarget.checked })}> Repeat across the image</label>
-    {#if !label.repeat}<p class="soft">Drag the text on the image to move it.</p>{/if}
+    <label class="check"><input type="checkbox" checked={label.repeat} onchange={(e) => editText({ repeat: e.currentTarget.checked })}> Repeat across the {thing}</label>
+    {#if !label.repeat}<p class="soft">Drag the text on the {thing} to move it.</p>{/if}
+    {#if item.video}<TimeSpan {item} value={label} name="This text" onchange={editText} />{/if}
     <button onclick={() => { const { id } = label!; editor.edit('text-remove', (d) => ({ ...d, text: d.text.filter((t) => t.id !== id) })); }}>Remove this text</button>
   {/if}
 {/if}

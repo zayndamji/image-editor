@@ -62,10 +62,20 @@ export async function openSound(id: string, file: Blob): Promise<SoundInfo> {
   }
   const seconds = channels[0].length / rate, count = channels.length;
   const size = (await input.getPrimaryVideoTrack()) ? Math.round(((await track.computePacketStats(500)).averageBitrate * seconds) / 8) : file.size;
+  held.add(id);
   await ask({ type: 'keep', sound: id, channels, rate }, channels.map((c) => c.buffer));
   return { size, seconds, rate, channels: count, codec: codec ?? 'unknown', bitrate: (size * 8) / seconds, tags };
 }
-export const dropSound = (id: string) => void ask({ type: 'drop', sound: id }).catch(() => {});
+/** Forgets a sound. With the last one, the worker that held them stops, which frees its memory at once. */
+export function dropSound(id: string) {
+  if (!held.delete(id)) return;
+  if (held.size) { void ask({ type: 'drop', sound: id }).catch(() => {}); return; }
+  worker?.terminate();
+  worker = null;
+  for (const w of waiting.values()) w.no(new Error('The sound was closed.'));
+  waiting.clear();
+}
+const held = new Set<string>();
 
 /** The sound with edits applied, ready to play or save, and points for drawing it. */
 export async function renderSound(id: string, rate: number, ops: SoundOp[], points: number): Promise<{ buffer: AudioBuffer; peaks: Float32Array<ArrayBuffer> }> {

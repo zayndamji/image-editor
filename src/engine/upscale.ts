@@ -41,6 +41,6 @@ async function run(source: Blob, want: Wanted, progress: (share: number) => void
 let line: Promise<unknown> = Promise.resolve();
 export function upscaleImage(source: Blob, want: Wanted, progress: (share: number) => void, signal: AbortSignal): Promise<Upscaled> {
   const job = line.then(() => run(source, want, progress, signal));
-  line = job.catch(() => {});
+  line = job.then(() => {}, () => {});
   return job;
 }

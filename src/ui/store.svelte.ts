@@ -1,5 +1,5 @@
 import { zip } from 'fflate';
-import { cancel, Cancelled, encode, readRare } from '../engine/pool';
+import { cancel, Cancelled, encode, readRare, releaseEncoders } from '../engine/pool';
 import { countFrames } from '../engine/source';
 import type { EncodeResult } from '../engine/protocol';
 import { upscaleImage, type Upscaled } from '../engine/upscale';
@@ -164,7 +164,7 @@ class Room {
 
 /** Edits photos and videos. Everything here is about the tab on screen, unless it says otherwise. */
 class Editor {
-  private rooms = { photo: new Room(), video: new Room() };
+  private rooms = $state.raw({ photo: new Room(), video: new Room() });
   settings = $state.raw<Settings>(savedSettings());
   pieces = $state.raw({ columns: 3, rows: 3 });
   /** What a drag on the image does in the drawing tool. */
@@ -221,11 +221,12 @@ class Editor {
    */
   async open(files: Iterable<File>, show = false, sounds: File[] = []): Promise<Item[]> {
     this.message = '';
-    const failed: string[] = [], opened: Item[] = [];
+    const failed: string[] = [], opened: Item[] = [], { rooms } = this;
     for (const file of files) {
       this.opening++;
       try {
-        const item = await read(file), kind = item.video ? 'video' : 'photo', room = this.rooms[kind];
+        const item = await read(file), kind = item.video ? 'video' : 'photo', room = rooms[kind];
+        if (rooms !== this.rooms) { discard(item); continue; } // everything was closed meanwhile
         room.items = [...room.items, item];
         if (show && !opened.length) { tabs.now = kind; this.selected = item; }
         else if (!room.chosen) { room.chosen = item; item.prepare(); }
@@ -240,15 +241,38 @@ class Editor {
   }
 
   remove(item: Item) {
-    item.stop();
-    item.stopUpscale();
     const at = this.items.indexOf(item);
     this.items = this.items.filter((i) => i !== item);
     if (this.chosen === item) { this.selected = this.items[Math.min(at, this.items.length - 1)] ?? null; this.left = null; }
     if (this.left?.item === item) this.left = null;
-    URL.revokeObjectURL(item.thumb);
-    if (item.video) URL.revokeObjectURL(item.video.url);
-    if (item.result) URL.revokeObjectURL(item.result.url);
+    discard(item);
+    this.forget(item);
+    if (!this.count('photo')) releaseEncoders();
+  }
+  /** Takes a closed file out of undo and the edits being tried out, which hold its pictures, and drops steps that only it had. */
+  private forget({ id }: Item) {
+    const without = <T,>(map: Map<string, T>) => new Map([...map].filter(([key]) => key !== id));
+    const same = (a: Snapshot, b: Snapshot) => a.size === b.size && [...a].every(([key, s]) => { const o = b.get(key); return o?.doc === s.doc && o.output === s.output; });
+    const trim = (steps: Snapshot[]) => {
+      const kept: Snapshot[] = [];
+      let after = this.snapshot();
+      for (const s of steps.map(without).reverse()) if (!same(s, after)) { kept.push(s); after = s; }
+      return kept.reverse();
+    };
+    this.past = trim(this.past);
+    this.future = trim(this.future);
+    if (this.draft) this.draft = this.items.length ? without(this.draft) : null;
+    this.steps = this.items.length ? this.steps.map((s) => s && without(s)) : [];
+    if (this.left) this.left = { ...this.left, draft: without(this.left.draft) };
+  }
+  /** Closes every photo and video. */
+  closeAll() {
+    for (const kind of ['photo', 'video'] as const) {
+      const room = this.rooms[kind], items = room.items;
+      for (const i of items) discard(i);
+      this.rooms = { ...this.rooms, [kind]: new Room() };
+    }
+    releaseEncoders();
   }
 
   /** Tries out a change. Quick repeats of one label undo as one step. */
@@ -365,6 +389,14 @@ class Editor {
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     });
   }
+}
+
+/** Stops all work on a file and lets go of everything made for it. */
+function discard(item: Item) {
+  item.stop();
+  item.stopUpscale();
+  for (const url of [item.thumb, item.video?.url, item.result?.url]) if (url) URL.revokeObjectURL(url);
+  item.result = item.made = null;
 }
 
 export function download(url: string, name: string) {

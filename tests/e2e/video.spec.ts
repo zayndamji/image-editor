@@ -1,33 +1,13 @@
-import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { detectFormat } from '../../src/lib/files';
 import { apply, expect, look, open, picture, save, test, tool } from './helpers';
+import { fixture, openVideo, red, watch } from './video-helpers';
 
-// phone.mov is upright at 240 x 320 only after its turn is applied, 4 seconds long, with sound and a location. Its left side is red.
-const fixture = async (name: string) => ({ name, buffer: await readFile(new URL(`../fixtures/${name}`, import.meta.url)) });
-const openVideo = async (page: Page, name: string) => { await open(page, await fixture(name)); await expect(page.getByRole('slider', { name: 'Position' })).toBeVisible(); };
-
-/** Plays a saved video in the page: its size, length, sound and colour at points of the frame at `time`. */
-async function watch(page: Page, bytes: Buffer, time = 0.5, ...points: [number, number][]) {
-  return page.evaluate(async ({ data, time, points }) => {
-    const v = document.createElement('video'), raw = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-    v.muted = true;
-    v.src = URL.createObjectURL(new Blob([raw], { type: 'video/mp4' }));
-    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error(v.error!.message)); });
-    v.currentTime = time;
-    await new Promise((ok) => { v.onseeked = ok; });
-    const c = new OffscreenCanvas(v.videoWidth, v.videoHeight), x = c.getContext('2d')!;
-    x.drawImage(v, 0, 0);
-    const sound = raw.length < 5e6 && new TextDecoder('latin1').decode(raw).includes('mp4a');
-    return { w: v.videoWidth, h: v.videoHeight, duration: v.duration, sound, at: points.map(([u, w]) => [...x.getImageData(u * c.width, w * c.height, 1, 1).data]) };
-  }, { data: bytes.toString('base64'), time, points });
-}
 const compress = async (page: Page, button: RegExp | string = 'Compress') => {
   await page.getByRole('button', { name: button, exact: typeof button === 'string' }).click();
   await expect(page.getByText('Working…')).toHaveCount(0, { timeout: 25_000 });
 };
 const chooseMp4 = (page: Page) => page.getByLabel('Format').selectOption('mp4');
-const red = ([r, g, b]: number[]) => r > 170 && g < 50 && b < 50;
 
 test('compresses a phone video, keeps it upright with sound, and removes the location', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
@@ -269,7 +249,7 @@ test('keeps videos and images in their own tabs, each with its own tools', async
   await expect(page.locator('footer')).toContainText('AVIF');
   await tab(/Video 1/).click();
   await expect(nav.getByRole('button', { name: 'Trim' })).toBeVisible();
-  await expect(nav.getByRole('button', { name: 'Looks' })).toHaveCount(0);
+  await expect(nav.getByRole('button', { name: 'AI upscaler' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled(); // undo belongs to the photo
   await compress(page);
   await expect(page.locator('footer')).toContainText('WebM');

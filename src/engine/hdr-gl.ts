@@ -9,7 +9,15 @@ uniform sampler2D picture; uniform sampler3D colors; in vec2 at; out vec4 color;
 void main() { color = vec4(texture(colors, texture(picture, at).rgb * ${((size - 1) / size).toFixed(6)} + ${(0.5 / size).toFixed(6)}).rgb, 1); }`;
 
 /** Corrects every pixel on the graphics chip, by looking its colour up in a table made with `hdrCorrection`. */
-export function hdrFilter(kind: Hdr, ramp: number[]): (picture: OffscreenCanvas) => OffscreenCanvas {
+export function hdrFilter(kind: Hdr, ramp: number[]): Filter {
+  // The preview starts over with every change, and a page can have only a few WebGL drawings.
+  let made = filters.get(ramp);
+  if (!made) filters.set(ramp, made = makeFilter(kind, ramp));
+  return made;
+}
+type Filter = (picture: OffscreenCanvas) => OffscreenCanvas;
+const filters = new WeakMap<number[], Filter>();
+function makeFilter(kind: Hdr, ramp: number[]): Filter {
   const canvas = new OffscreenCanvas(2, 2), gl = canvas.getContext('webgl2', { alpha: false, preserveDrawingBuffer: true });
   if (!gl) throw new Error('This browser needs WebGL to convert HDR videos, and it is turned off.');
   const program = gl.createProgram();

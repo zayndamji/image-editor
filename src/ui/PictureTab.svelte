@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { fileSize, formatName, savedText } from '../lib/files';
-  import { layout } from '../lib/layout';
-  import { rateText } from '../lib/video';
+  import { fileSize, savedText } from '../lib/files';
   import Create from './Create.svelte';
   import Clips from './Clips.svelte';
   import CropView from './CropView.svelte';
   import Join from './Join.svelte';
+  import Outcome from './Outcome.svelte';
   import Panel from './Panel.svelte';
   import Shell from './Shell.svelte';
   import { editor, type Item } from './store.svelte';
@@ -16,8 +15,6 @@
   let { choose }: { choose: () => void } = $props();
   let active = $state(0), ratio = $state<number | null>(null);
   const item = $derived(editor.selected), video = $derived(editor.kind === 'video');
-  const made = $derived(item?.current ?? null), r = $derived(made?.data);
-  const out = $derived(item && layout(item.doc, item.w, item.h).out);
   const find = (id: string) => editor.items.find((i) => i.id === id)!;
   const note = (i: Item) => (i.error ? 'Failed' : i.upscaling ? `Upscaling… ${Math.round(i.progress * 100)}%` : i.working ? (i.video ? `Working… ${Math.round(i.progress * 100)}%` : 'Working…')
     : i.current ? `${fileSize(i.current.data.blob.size)}, ${savedText(i.size, i.current.data.blob.size)}` : `${fileSize(i.size)}${i.changed ? ', edited' : ''}`);
@@ -69,39 +66,4 @@
       {:else}<p class="soft">Options appear here once a file is open.</p>{/if}
   {/snippet}
 </Shell>
-{#snippet footer()}
-  {#if item}
-        {#if item.error}<p role="alert">{item.error}</p>
-        {:else if item.upscaling}<p class="soft">Upscaling… {Math.round(item.progress * 100)}%</p>
-          <div class="row stop"><progress value={item.progress} aria-label="Progress"></progress><button onclick={() => editor.stopUpscale(item)}>Stop</button></div>
-        {:else if item.working && item.video}<p class="soft">Working… {Math.round(item.progress * 100)}%</p>
-          <div class="row stop"><progress value={item.progress} aria-label="Progress"></progress>{#if editor.tool !== 'compress'}<button onclick={() => editor.stop(item)}>Stop</button>{/if}</div>
-        {:else if item.working}<p class="soft">Working…</p>
-        {:else if made && r}
-          <p class="result"><b>{fileSize(r.blob.size)}</b> {`${savedText(item.size, r.blob.size)} `}<br>
-            <span class="soft">{formatName[made.to]}, {r.width} × {r.height} px{#if item.video}{#if r.value}, {rateText(r.value)}{/if}{:else if made.output?.mode === 'size' && !r.kept}, {['png', 'gif'].includes(made.to) ? `${r.value} colors` : `quality ${r.value}`}{/if}</span></p>
-          {#if r.soundLost}<p role="alert">This browser can't read the sound, so the result is silent.</p>{/if}
-          {#if r.kept && item.video}<p class="soft">Compressing would have made it larger, so the original picture was kept.</p>
-          {:else if r.kept}<p class="soft">The original was already smaller, so its pixels were kept.{#if !r.clean} Any location or camera details in it are still inside.{/if}</p>{/if}
-          {#if r.lowered && item.video}{#if made.output?.video.mode === 'size'}<p class="soft">The picture was made smaller to keep it clear at this file size.</p>{/if}
-          {:else if r.lowered}<p class="soft">Quality was lowered to {r.value} so the file isn't larger than the original.</p>{/if}
-          {#if !r.kept && r.fits && made.output && r.blob.size > item.size && !item.edited && !item.video}
-            <p>This is larger than the original. {['webp', 'avif'].includes(made.to) ? 'Try a lower quality, or keep the original.' : 'For a smaller file, try AVIF or WebP.'}</p>
-          {/if}
-          {#if !r.fits}<p role="alert">This is as small as it gets at these dimensions. {item.video ? 'Trim it or make it smaller with Resize.' : 'Allow a smaller image, or pick another format.'}</p>{/if}
-        {:else}
-          <p class="result"><b>{fileSize(item.size)}</b> {'original '}<br><span class="soft">{formatName[item.format]}, {out!.w} × {out!.h} px{#if item.edited}, edited{/if}</span></p>
-          {#if item.output}<p class="soft">Edited since it was compressed. Saving compresses it again.</p>{/if}
-        {/if}
-        <div class="row">
-          <button onclick={() => editor.undo()} disabled={!editor.canUndo}>Undo</button>
-          <button onclick={() => editor.redo()} disabled={!!editor.draft || !editor.future.length}>Redo</button>
-          <button class="main" onclick={() => editor.save()} disabled={!!editor.draft || !(item.changed || item.fresh) || item.working}>Save</button>
-        </div>
-        {#if editor.items.length > 1}
-          <button class="all" onclick={() => editor.saveAll()} disabled={!!editor.draft || !editor.items.some((i) => i.changed || i.fresh)}>Save all {editor.items.length} as a zip</button>
-        {/if}
-        {#if editor.draft}<p class="soft">Apply or discard your changes before saving.</p>
-        {:else if !item.changed && !item.fresh}<p class="soft">Nothing to save yet.</p>{/if}
-  {/if}
-{/snippet}
+{#snippet footer()}{#if item}{#key item.id}<Outcome {item} />{/key}{/if}{/snippet}

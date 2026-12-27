@@ -21,15 +21,15 @@ export const tools: Tool[] = [
   { id: 'frame', name: 'Border and corners', group: 'Shape', words: ['round corners', 'padding', 'margin', 'stroke', 'space around', 'frame', 'polaroid'] },
   { id: 'split', name: 'Split into pieces', group: 'Shape', words: ['slice', 'tiles', 'cut into strips', 'Instagram grid', 'carousel'] },
   { id: 'join', name: 'Join images', group: 'Shape', words: ['collage', 'merge', 'combine', 'side by side', 'stitch', 'sprite sheet', 'make a GIF', 'images to GIF', 'duplicate'] },
-  { id: 'adjust', name: 'Adjust color', group: 'Color', words: ['brightness', 'contrast', 'saturation', 'hue', 'warmth', 'temperature', 'lightness', 'highlights', 'shadows', 'exposure'] },
-  { id: 'curves', name: 'Curves', group: 'Color', words: ['tone curve', 'levels', 'RGB', 'black point', 'white point', 'color balance'] },
-  { id: 'looks', name: 'Looks', group: 'Color', words: ['grayscale', 'black and white', 'sepia', 'invert', 'negative', 'dither', 'posterize', 'threshold', 'filter', 'retro'] },
+  { id: 'adjust', name: 'Adjust color', for: 'both', group: 'Color', words: ['brightness', 'contrast', 'saturation', 'hue', 'warmth', 'temperature', 'lightness', 'highlights', 'shadows', 'exposure'] },
+  { id: 'curves', name: 'Curves', for: 'both', group: 'Color', words: ['tone curve', 'levels', 'RGB', 'black point', 'white point', 'color balance'] },
+  { id: 'looks', name: 'Looks', for: 'both', group: 'Color', words: ['grayscale', 'black and white', 'sepia', 'invert', 'negative', 'dither', 'posterize', 'threshold', 'filter', 'retro'] },
   { id: 'transparency', name: 'Transparency', group: 'Color', words: ['remove background', 'remove white background', 'green screen', 'chroma key', 'remove color', 'add background', 'opacity', 'semitransparent'] },
-  { id: 'effects', name: 'Blur and sharpen', group: 'Detail', words: ['blur', 'sharpen', 'pixelate', 'mosaic', 'noise', 'grain', 'vignette'] },
-  { id: 'hide', name: 'Hide an area', group: 'Detail', words: ['censor', 'redact', 'blur a face', 'pixelate a face', 'license plate', 'black box', 'cover'] },
-  { id: 'draw', name: 'Draw and annotate', group: 'Detail', words: ['arrow', 'pen', 'highlighter', 'marker', 'line', 'rectangle', 'box', 'square', 'circle', 'oval', 'shapes', 'paint', 'doodle', 'underline', 'freehand'] },
-  { id: 'text', name: 'Text', group: 'Detail', words: ['watermark', 'meme', 'caption', 'annotate', 'label', 'copyright'] },
-  { id: 'picture', name: 'Picture on top', group: 'Detail', words: ['logo', 'image watermark', 'sticker', 'overlay', 'stamp', 'signature'] },
+  { id: 'effects', name: 'Blur and sharpen', for: 'both', group: 'Detail', words: ['blur', 'sharpen', 'pixelate', 'mosaic', 'noise', 'grain', 'vignette'] },
+  { id: 'hide', name: 'Hide an area', for: 'both', group: 'Detail', words: ['censor', 'redact', 'blur a face', 'pixelate a face', 'license plate', 'black box', 'cover'] },
+  { id: 'draw', name: 'Draw and annotate', for: 'both', group: 'Detail', words: ['arrow', 'pen', 'highlighter', 'marker', 'line', 'rectangle', 'box', 'square', 'circle', 'oval', 'shapes', 'paint', 'doodle', 'underline', 'freehand'] },
+  { id: 'text', name: 'Text', for: 'both', group: 'Detail', words: ['watermark', 'meme', 'caption', 'annotate', 'label', 'copyright'] },
+  { id: 'picture', name: 'Picture on top', for: 'both', group: 'Detail', words: ['logo', 'image watermark', 'sticker', 'overlay', 'stamp', 'signature'] },
 ];
 
 export const toolsFor = (kind: 'photo' | 'video') => tools.filter((t) => t.for === 'both' || (kind === 'video' ? t.for === 'video' : !t.for));

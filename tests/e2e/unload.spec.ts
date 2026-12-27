@@ -1,0 +1,133 @@
+import type { Page } from '@playwright/test';
+import { apply, done, expect, open, picture, test as base, tool } from './helpers';
+import { fixture, openVideo } from './video-helpers';
+
+/** Counts what a page keeps: links to files, workers, sound outputs, and the files themselves. */
+const test = base.extend<{ counted: void }>({
+  counted: [async ({ page }, use) => {
+    await page.addInitScript(() => {
+      const w = window as unknown as { kept: { links: Map<string, unknown>; workers: Set<unknown>; contexts: Set<unknown>; files: WeakRef<object>[] } };
+      w.kept = { links: new Map(), workers: new Set(), contexts: new Set(), files: [] };
+      const { kept } = w, make = URL.createObjectURL, drop = URL.revokeObjectURL, slice = Blob.prototype.slice, seen = new WeakSet<object>();
+      const note = (b: object) => { if (!seen.has(b)) { seen.add(b); kept.files.push(new WeakRef(b)); } };
+      URL.createObjectURL = (b) => { const url = make.call(URL, b); if ((b as Blob).type !== 'text/javascript;charset=utf-8') { kept.links.set(url, 1); note(b); } return url; };
+      URL.revokeObjectURL = (url) => { kept.links.delete(url); drop.call(URL, url); };
+      Blob.prototype.slice = function (...a) { note(this); return slice.apply(this, a); };
+      window.Worker = class extends Worker { constructor(...a: ConstructorParameters<typeof Worker>) { super(...a); kept.workers.add(this); } terminate() { kept.workers.delete(this); super.terminate(); } };
+      window.AudioContext = class extends AudioContext { constructor(...a: ConstructorParameters<typeof AudioContext>) { super(...a); kept.contexts.add(this); } close() { kept.contexts.delete(this); return super.close(); } };
+    });
+    await use();
+  }, { auto: true }],
+});
+const kept = async (page: Page) => {
+  await page.requestGC();
+  return page.evaluate(() => {
+    const { links, workers, contexts, files } = (window as unknown as { kept: { links: Map<string, unknown>; workers: Set<unknown>; contexts: Set<unknown>; files: WeakRef<object>[] } }).kept;
+    return { links: [...links.keys()].length, workers: workers.size, contexts: contexts.size, files: files.filter((f) => f.deref()).length, left: files.map((f) => f.deref() as File | undefined).filter(Boolean).map((f) => `${f!.name ?? ''} ${f!.type} ${f!.size}`).join() };
+  });
+};
+const nothing = { links: 0, workers: 0, contexts: 0, files: 0, left: '' };
+const compress = async (page: Page, name: string) => {
+  await page.getByRole('button', { name, exact: true }).click();
+  await expect(page.locator('footer')).toContainText(/smaller|larger|kept/, { timeout: 25_000 });
+};
+
+test('a closed photo leaves nothing behind', async ({ editor: page }) => {
+  await open(page, { name: 'a.jpg', buffer: await picture(page, 900, 600) });
+  await tool(page, 'Picture on top');
+  // Playwright would hold on to the file input, and with it everything around it.
+  await page.evaluate(async () => {
+    const list = new DataTransfer(), input = document.querySelector<HTMLInputElement>('.options input[type=file]')!;
+    const c = new OffscreenCanvas(60, 60);
+    c.getContext('2d')!.fillRect(0, 0, 60, 60);
+    list.items.add(new File([await c.convertToBlob()], 'logo.png'));
+    input.files = list.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect(page.getByText('logo.png')).toBeVisible();
+  await apply(page);
+  await tool(page, 'Compress and convert');
+  await compress(page, 'Convert to AVIF');
+  expect((await kept(page)).links).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Close a.jpg' }).click();
+  await expect.poll(() => kept(page)).toEqual(nothing);
+});
+
+test('a closed video leaves nothing behind', async ({ editor: page }) => {
+  await openVideo(page, 'phone.mov');
+  await tool(page, 'Looks');
+  await page.getByRole('button', { name: 'Sepia', exact: true }).click();
+  await apply(page);
+  await tool(page, 'Sound');
+  await page.getByLabel('Volume value').fill('6');
+  await page.getByLabel('Volume value').blur();
+  await apply(page);
+  await page.getByRole('button', { name: 'Play' }).click();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await expect.poll(async () => (await kept(page)).contexts).toBe(1);
+  await tool(page, 'Compress and convert');
+  await compress(page, 'Compress');
+  await page.getByRole('button', { name: 'Close phone.mov' }).click();
+  await expect.poll(() => kept(page)).toEqual(nothing);
+});
+
+test('a closed sound leaves nothing behind', async ({ editor: page }) => {
+  await openVideo(page, 'phone.mov');
+  await tool(page, 'Sound');
+  await page.getByRole('button', { name: 'Open the sound in Audio' }).click();
+  await expect(page.locator('footer')).toContainText('0:04');
+  await page.getByRole('button', { name: 'Play' }).click();
+  await expect.poll(async () => (await kept(page)).contexts).toBe(1);
+  await page.getByRole('button', { name: /^Close phone/ }).click();
+  await page.getByRole('tab', { name: /Video/ }).click();
+  await page.getByRole('button', { name: 'Close phone.mov' }).click();
+  await expect.poll(() => kept(page)).toEqual(nothing);
+});
+
+test('undo still works for the other images after one is closed, without empty steps', async ({ editor: page }) => {
+  await open(page, { name: 'a.jpg', buffer: await picture(page, 300, 200) }, { name: 'b.jpg', buffer: await picture(page, 320, 200) });
+  await tool(page, 'Looks');
+  await page.getByRole('button', { name: 'Sepia', exact: true }).click();
+  await apply(page);
+  await page.getByRole('button', { name: /^b\.jpg/ }).click();
+  await page.getByRole('button', { name: 'Invert', exact: true }).click();
+  await apply(page);
+  await page.getByRole('button', { name: 'Close a.jpg' }).click();
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  await undo.click();
+  await expect(page.getByRole('button', { name: 'None', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(undo).toBeDisabled();
+});
+
+test('another tab frees the photo that was on screen, and brings it back', async ({ editor: page }) => {
+  await open(page, { name: 'a.jpg', buffer: await picture(page, 900, 600) });
+  await expect.poll(async () => (await kept(page)).workers).toBe(1);
+  await page.getByRole('tab', { name: 'Text' }).click();
+  await expect.poll(async () => (await kept(page)).workers).toBe(0);
+  await page.getByRole('tab', { name: /Photos/ }).click();
+  await expect.poll(async () => page.locator('.image canvas').evaluate((c: HTMLCanvasElement) => c.width)).toBe(900);
+});
+
+test('leaving the site empties a page the browser keeps for the Back button', async ({ editor: page }) => {
+  await open(page, { name: 'a.jpg', buffer: await picture(page, 300, 200) }, await fixture('phone.mov'));
+  await done(page);
+  await expect(page.getByRole('tab', { name: 'Video 1' })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+  await expect(page.getByRole('heading', { name: 'Open an image to start' })).toBeVisible();
+  await expect.poll(() => kept(page)).toEqual(nothing);
+});
+
+test('stores nothing but its own files and settings', async ({ editor: page }) => {
+  await open(page, { name: 'secret.jpg', buffer: await picture(page, 300, 200) }, await fixture('phone.mov'));
+  await compress(page, 'Convert to AVIF');
+  const stored = await page.evaluate(async () => {
+    const urls: string[] = [], root = await navigator.storage.getDirectory(), files: string[] = [];
+    for (const name of await caches.keys()) for (const r of await (await caches.open(name)).keys()) urls.push(r.url);
+    for await (const name of (root as unknown as { keys(): AsyncIterable<string> }).keys()) files.push(name);
+    return { urls, files, databases: (await indexedDB.databases()).length, session: sessionStorage.length, settings: Object.keys(localStorage), text: JSON.stringify(localStorage) };
+  });
+  expect(stored.urls.filter((u) => !u.startsWith('http://localhost:4817/'))).toEqual([]);
+  expect(stored).toMatchObject({ files: [], databases: 0, session: 0 });
+  expect(stored.settings.filter((k) => !['compress', 'sound'].includes(k))).toEqual([]);
+  expect(stored.text).not.toContain('secret');
+});

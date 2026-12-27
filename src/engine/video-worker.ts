@@ -3,15 +3,15 @@ import {
   ALL_FORMATS, AudioSample, AudioSampleSink, AudioSampleSource, BufferSource, canEncodeAudio, canEncodeVideo, Conversion, CustomSource, EncodedPacketSink, Input, MkvOutputFormat, MovOutputFormat, Mp4OutputFormat, Output, Quality,
   StreamTarget, VideoSample, VideoSampleSink, VideoSampleSource, WebMOutputFormat, type ConversionOptions, type InputAudioTrack, type InputVideoTrack,
 } from 'mediabunny';
-import { defaultDoc, type Doc, type Settings } from '../lib/doc';
+import { defaultDoc, repaints, type Doc, type Settings } from '../lib/doc';
 import { formatName, type VideoFormat } from '../lib/files';
 import { encodeGif } from '../lib/gif';
-import { fullMatrix, layout } from '../lib/layout';
+import { layout } from '../lib/layout';
 import { gain, Resampler, Stretcher, type Channels } from '../lib/sound';
 import { clipRange, containSize, evenSize, formatShare, nextBitrate, poorest, videoBitrate, type VideoInfo } from '../lib/video';
-import { hdrFilter } from './hdr-gl';
 import rampHlg from './ramp-hlg.mp4?inline';
 import rampPq from './ramp-pq.mp4?inline';
+import { painter } from './video-paint';
 import { onlySound, type FromVideoWorker, type JoinPart, type ToVideoWorker, type VideoJob, type VideoMade, type VideoOpened } from './video-protocol';
 
 type Of<T extends VideoJob['type']> = Extract<VideoJob, { type: T }>;
@@ -45,25 +45,10 @@ async function readRamp(kind: 'hlg' | 'pq') {
   return { transfer, shown: Array.from({ length: 16 }, (_, i) => ctx.getImageData(i * 20 + 10, 90, 1, 1).data[1]) };
 }
 
-/** Returns a function that draws a frame with the edits applied. The canvas it returns is used again for the next one. */
-function painter(doc: Doc, w: number, h: number, size: { w: number; h: number }, info: VideoInfo) {
-  const canvas = new OffscreenCanvas(size.w, size.h), ctx = canvas.getContext('2d', { alpha: false })!;
-  const m = fullMatrix(doc, w, h), { out, inner, space } = layout(doc, w, h), kx = size.w / out.w, ky = size.h / out.h;
-  const fix = info.hdr && info.ramp ? hdrFilter(info.hdr, info.ramp) : null;
-  ctx.imageSmoothingQuality = 'high';
-  if (inner.w !== out.w || inner.h !== out.h) {
-    // Nothing but the picture is drawn inside this, so the space around it stays as it is.
-    ctx.fillStyle = doc.resize.fill ?? '#000000';
-    ctx.fillRect(0, 0, size.w, size.h);
-    ctx.beginPath();
-    ctx.rect(Math.round(space.x * kx), Math.round(space.y * ky), Math.round(inner.w * kx), Math.round(inner.h * ky));
-    ctx.clip();
-  }
-  return (sample: VideoSample) => {
-    ctx.setTransform(m[0] * kx, m[1] * ky, m[2] * kx, m[3] * ky, m[4] * kx, m[5] * ky);
-    sample.draw(ctx, 0, 0, w, h);
-    return fix ? fix(canvas) : canvas;
-  };
+/** Draws a decoded frame with the edits applied. `time` is its place in the original. */
+function framePainter(doc: Doc, w: number, h: number, size: { w: number; h: number }, info: VideoInfo) {
+  const paint = painter(doc, w, h, size, info);
+  return (sample: VideoSample, time: number) => paint((ctx) => sample.draw(ctx, 0, 0, w, h), time);
 }
 
 async function open(job: Of<'open'>, size: number): Promise<VideoOpened> {
@@ -85,7 +70,7 @@ async function open(job: Of<'open'>, size: number): Promise<VideoOpened> {
   }
   const info: VideoInfo = { duration, fps: stats.averagePacketRate || 30, bitrate: (size * 8) / duration, codec, sound: sound ? ((await sound.getCodec()) ?? 'unknown') : null, hdr, ramp, kind: job.kind };
   const k = Math.min(1, 1280 / Math.max(w, h)), small = { w: Math.max(1, Math.round(w * k)), h: Math.max(1, Math.round(h * k)) };
-  const picture = painter(defaultDoc, w, h, small, info)(first);
+  const picture = framePainter(defaultDoc, w, h, small, info)(first, 0);
   first.close();
   return { w, h, info, poster: picture.transferToImageBitmap() };
 }
@@ -114,12 +99,11 @@ async function thumbs(job: Of<'thumbs'>, size: number) {
 async function frame(job: Of<'frame'>, size: number) {
   const track = await pictureTrack(openInput(size)), w = await track.getDisplayWidth(), h = await track.getDisplayHeight();
   const sample = (await new VideoSampleSink(track).getSample(job.time)) ?? (await firstFrame(track));
-  const picture = painter(job.doc, w, h, layout(job.doc, w, h).out, job.info)(sample);
+  const picture = framePainter(job.doc, w, h, layout(job.doc, w, h).out, job.info)(sample, job.time);
   sample.close();
   return picture.transferToImageBitmap();
 }
 
-const untouched = JSON.stringify([defaultDoc.shape, defaultDoc.resize]);
 const containers = { mp4: Mp4OutputFormat, mov: MovOutputFormat, webm: WebMOutputFormat, mkv: MkvOutputFormat };
 
 /** A file that goes to the page piece by piece, so long videos don't fill the memory. */
@@ -186,7 +170,7 @@ async function assemble(parts: Part[], e: Encoding, attempt: number, progress: (
     let offset = 0;
     for (const p of parts) {
       const { start, end } = clipRange(p.doc.clip, p.info.duration), speed = p.doc.clip.speed / 100, length = partLength(p);
-      const full = layout(p.doc, p.w, p.h).out, own = parts.length > 1 ? containSize(full, e.size) : e.size, draw = painter(p.doc, p.w, p.h, own, p.info);
+      const full = layout(p.doc, p.w, p.h).out, own = parts.length > 1 ? containSize(full, e.size) : e.size, draw = framePainter(p.doc, p.w, p.h, own, p.info);
       let slot = -1, first = true;
       for await (const sample of new VideoSampleSink(p.picture).samples(start, end)) {
         const t = first ? 0 : (Math.max(sample.timestamp, start) - start) / speed, now = Math.floor(t * p.info.fps + 0.01);
@@ -194,7 +178,7 @@ async function assemble(parts: Part[], e: Encoding, attempt: number, progress: (
         if ((speed > 1 && now <= slot) || t >= length) { sample.close(); continue; }
         slot = now;
         first = false;
-        const made = draw(sample), lasts = Math.min(Math.max(sample.duration / speed, speed > 1 ? 1 / p.info.fps : 0), length - t);
+        const made = draw(sample, start + t * speed), lasts = Math.min(Math.max(sample.duration / speed, speed > 1 ? 1 / p.info.fps : 0), length - t);
         sample.close();
         if (own.w === e.size.w && own.h === e.size.h) ctx.drawImage(made, 0, 0);
         else {
@@ -295,7 +279,7 @@ async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade>
   const { doc, info, settings } = job, s = settings?.video ?? null, input = openInput(fileSize), track = await pictureTrack(input);
   const w = await track.getDisplayWidth(), h = await track.getDisplayHeight(), range = clipRange(doc.clip, info.duration);
   const speed = doc.clip.speed / 100, seconds = (range.end - range.start) / speed, volume = info.sound ? doc.clip.volume : 0;
-  const full = layout(doc, w, h).out, shaped = JSON.stringify([doc.shape, doc.resize]) !== untouched, silent = doc.clip.mute || !info.sound;
+  const full = layout(doc, w, h).out, shaped = repaints(doc), silent = doc.clip.mute || !info.sound;
   const trim = range.trimmed ? { start: range.start, end: range.end } : undefined, share = (n: number) => send({ type: 'progress', share: n });
   const base = { fits: true, kept: false, lowered: false };
   if (s?.format === 'gif') return gif(track, job, w, h, full, range);
@@ -351,7 +335,9 @@ async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade>
   }
   // Frames go straight to the encoder unless something has to be drawn.
   const parts: Part[] | null = speed === 1 ? null : [{ doc, info, picture: track, sound: await input.getPrimaryAudioTrack(), w, h }];
-  const draw = shaped || info.hdr || size.w !== w || size.h !== h ? painter(doc, w, h, size, info) : null;
+  const paint = shaped || info.hdr || size.w !== w || size.h !== h ? framePainter(doc, w, h, size, info) : null;
+  const begin = trim ? trim.start : Math.max(0, await input.getFirstTimestamp()); // a conversion counts from here
+  const draw = paint && ((sample: VideoSample) => paint(sample, begin + sample.timestamp));
   const tries: (VideoMade & { size: number })[] = [], most = limit === Infinity ? 1 : 5;
   const anySize = () => tries.filter((t) => t.size <= limit).sort((a, b) => b.size - a.size)[0];
   for (let attempt = 0; attempt < most; attempt++) {
@@ -385,11 +371,14 @@ async function gif(track: InputVideoTrack, job: Of<'convert'>, w: number, h: num
   const s = (job.settings as Settings).video, k = Math.min(1, s.width / full.w), size = { w: Math.max(1, Math.round(full.w * k)), h: Math.max(1, Math.round(full.h * k)) };
   const speed = job.doc.clip.speed / 100, fps = Math.min(s.fps, job.info.fps), count = Math.max(1, Math.round(((range.end - range.start) / speed) * fps));
   if (count * size.w * size.h * 4 > 1.2e9) throw new Error('This GIF would be too long or too large. Trim the video, or choose a smaller width or fewer frames.');
-  const draw = painter(job.doc, w, h, size, job.info), copy = new OffscreenCanvas(size.w, size.h).getContext('2d', { willReadFrequently: true })!, frames: { data: Uint8ClampedArray; delay: number }[] = [];
+  const draw = framePainter(job.doc, w, h, size, job.info), copy = new OffscreenCanvas(size.w, size.h).getContext('2d', { willReadFrequently: true })!, frames: { data: Uint8ClampedArray; delay: number }[] = [];
   const first = await track.getFirstTimestamp();
-  for await (const sample of new VideoSampleSink(track).samplesAtTimestamps(Array.from({ length: count }, (_, i) => Math.max(first, range.start + (i / fps) * speed)))) {
+  const times = Array.from({ length: count }, (_, i) => Math.max(first, range.start + (i / fps) * speed));
+  let next = 0;
+  for await (const sample of new VideoSampleSink(track).samplesAtTimestamps(times)) {
+    const time = times[next++];
     if (!sample) continue;
-    copy.drawImage(draw(sample), 0, 0);
+    copy.drawImage(draw(sample, time), 0, 0);
     sample.close();
     frames.push({ data: copy.getImageData(0, 0, size.w, size.h).data, delay: 1000 / fps });
     send({ type: 'progress', share: (frames.length / count) * 0.6 });

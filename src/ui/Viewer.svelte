@@ -2,12 +2,12 @@
   import { untrack } from 'svelte';
   import { preview } from '../engine/pool';
   import { still } from '../engine/source';
-  import type { HideBox, Mark, Stamp, TextItem } from '../lib/doc';
+  import { defaultDoc, paints, type HideBox, type Mark, type Stamp, type TextItem } from '../lib/doc';
   import { fileSize, formatName } from '../lib/files';
   import { apply, invert, type Matrix } from '../lib/geometry';
   import { corners, fullMatrix, layout } from '../lib/layout';
   import { hasCorners, markPath, moveMark, setCorner } from '../lib/marks';
-  import { player } from './player.svelte';
+  import { player, unloads } from './player.svelte';
   import { editor, type Item } from './store.svelte';
   import VideoPicture from './VideoPicture.svelte';
 
@@ -144,7 +144,8 @@
   async function pickColor(e: PointerEvent) {
     const wait = editor.picking!, p = wait.source ? onSource(e.clientX, e.clientY) : onImage(e.clientX, e.clientY);
     begin(e, () => {});
-    const from = wait.source ? (await still(item, doc.animation.frame)).bitmap : canvas!;
+    const from = item.video ? player.picture(wait.source ? defaultDoc : doc) : wait.source ? (await still(item, doc.animation.frame)).bitmap : canvas!;
+    if (!from) return;
     const x = Math.floor(wait.source ? p.x : (p.x / size.w) * from.width), y = Math.floor(wait.source ? p.y : (p.y / size.h) * from.height);
     const c = new OffscreenCanvas(3, 3).getContext('2d')!;
     c.drawImage(from, 1 - x, 1 - y);
@@ -211,10 +212,10 @@
 <div class={['stage', { draw: editor.tool === 'hide' || !!editor.picking || (editor.tool === 'draw' && editor.drawing !== 'select') }]} onpointerdowncapture={pickFirst} bind:this={stage} bind:clientWidth={width} bind:clientHeight={height}
   {@attach onwheel} onpointerdown={press} onpointermove={moved} onpointerup={ended} onpointercancel={ended}>
   <div class={['image', { pixels: scale * devicePixelRatio >= 3 }]} style:left="{box.x}px" style:top="{box.y}px" style:width="{box.w}px" style:height="{box.h}px">
-    {#if item.video}<div class="moving" style:background={doc.resize.fill ?? '#000'}><div class="moving" style:clip-path={clip}><VideoPicture {item} m={toImage.map((v) => v * scale) as Matrix} /></div></div>
+    {#if item.video}<div class="moving" style:background={doc.resize.fill ?? '#000'}><div class="moving" style:clip-path={paints(doc) ? 'none' : clip}><VideoPicture {item} m={toImage.map((v) => v * scale) as Matrix} onpaint={() => { if (!finish) sketch = null; }} /></div></div>
     {:else}<canvas bind:this={canvas} aria-label="Preview of {item.name}"></canvas>{/if}
     {#if comparing && made && item.output}
-      <div class="after" style:clip-path="inset(0 0 0 {split}%)">{#if item.video && made.to !== 'gif'}<!-- svelte-ignore a11y_media_has_caption --><video src={made.url} aria-label="Compressed result" muted playsinline preload="auto" {@attach (el) => player.showAfter(el as HTMLVideoElement)}></video>
+      <div class="after" style:clip-path="inset(0 0 0 {split}%)">{#if item.video && made.to !== 'gif'}<!-- svelte-ignore a11y_media_has_caption --><video src={made.url} aria-label="Compressed result" muted playsinline preload="auto" {@attach unloads} {@attach (el) => player.showAfter(el as HTMLVideoElement)}></video>
         {:else}<img src={made.url} alt="Compressed result" draggable="false">{/if}</div>
       <div class="split" style:left="{split}%" onpointerdown={moveSplit}><i></i></div>
     {/if}
