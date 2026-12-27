@@ -38,10 +38,17 @@
   let pauseLength = $state(1), times = $state(2);
   /** Longer than this would not fit in memory. */
   const mostSeconds = $derived(mostSamples / ((sound?.info.rate ?? 48_000) * (sound?.info.channels ?? 2)));
+  /** On the sound on screen, as in other editors. */
   function keys(e: KeyboardEvent) {
-    if (!(e.metaKey || e.ctrlKey) || typing(e.target) || window.getSelection()?.toString()) return;
-    const key = e.key.toLowerCase();
-    if ((key === 'c' || key === 'x') && sound?.selection) { e.preventDefault(); void (key === 'c' ? sounds.copy() : sounds.cut()); }
+    const on = sounds.chosen;
+    if (!on || sounds.long.length || typing(e.target) || document.querySelector('dialog[open]')) return;
+    const command = e.metaKey || e.ctrlKey, key = e.key.toLowerCase(), part = on.selection;
+    if (command && key === 'a') on.selection = { from: 0, to: on.seconds };
+    else if (command && (key === 'c' || key === 'x') && part && !window.getSelection()?.toString()) void (key === 'c' ? sounds.copy() : sounds.cut());
+    else if (!command && key === 'escape' && part) on.selection = null;
+    else if (!command && (key === 'delete' || key === 'backspace') && part) { if (!whole) cut('remove'); }
+    else return;
+    e.preventDefault();
   }
   const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.matches?.('textarea, input:not([type=range]):not([type=checkbox]):not([type=radio])');
   function paste(e: ClipboardEvent) {

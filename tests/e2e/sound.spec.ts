@@ -462,3 +462,23 @@ test('a change is heard while the slider is still moving', async ({ editor: page
   expect(during).toBeGreaterThan(2);
   await expect(page.getByLabel('Change volume value', { exact: true })).toHaveValue('-19');
 });
+
+test('selects everything, lets go, and removes a part with the keyboard', async ({ editor: page }) => {
+  await openSound(page);
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+a' : 'Control+a');
+  await expect(page.getByText('0:04.0 selected.')).toBeVisible();
+  await page.keyboard.press('Delete'); // all of it can't go
+  await expect(page.locator('.document')).toContainText('0:04.0 original');
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('0:04.0 selected.')).toHaveCount(0);
+  await field(page, 'Start', '1');
+  await field(page, 'End', '2');
+  await page.getByRole('slider', { name: 'Position' }).focus();
+  await page.keyboard.press('Backspace');
+  await expect(page.locator('.document')).toContainText('0:03.0');
+  await field(page, 'Start', '0');
+  await field(page, 'End', '1');
+  await page.getByRole('slider', { name: 'End of the selection' }).focus();
+  await page.keyboard.press('Delete');
+  await expect(page.locator('.document')).toContainText('0:02.0');
+});
