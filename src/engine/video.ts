@@ -6,6 +6,8 @@ import { ShakePath } from '../lib/steady';
 import type { SlideOptions } from '../lib/slides';
 import type { VideoInfo } from '../lib/video';
 import type { Shaking, SlideMusic, Turn, FromVideoWorker, ToVideoWorker, JoinPart, VideoJob, VideoMade, VideoOpened } from './video-protocol';
+import { loadPart } from './load';
+import av1 from './av1/svt-av1.wasm?url';
 import VideoWorker from './video-worker?worker&inline';
 
 export class Stopped extends Error {}
@@ -90,8 +92,16 @@ function make(file: Blob | Blob[], job: VideoJob, progress: (share: number) => v
   last = mine.then(() => {}, () => {}); // not the result itself, which would stay in memory
   return mine;
 }
-export const convertVideo = (file: Blob, doc: Doc, info: VideoInfo, settings: Settings | null, progress: (share: number) => void, signal: AbortSignal) =>
-  make(file, { type: 'convert', doc, info, settings }, progress, signal);
+/** Our own AV1 encoder, compiled once and only when asked for. */
+let encoder: Promise<WebAssembly.Module> | null = null;
+const av1Encoder = () => (encoder ??= loadPart(av1).then((bytes) => WebAssembly.compile(bytes)).catch(() => {
+  encoder = null;
+  throw new Error('Part of the editor could not be loaded. Connect to the internet once, then reload.');
+}));
+export async function convertVideo(file: Blob, doc: Doc, info: VideoInfo, settings: Settings | null, progress: (share: number) => void, signal: AbortSignal) {
+  const wasm = settings?.video.format === 'smallest' ? await av1Encoder() : undefined;
+  return make(file, { type: 'convert', doc, info, settings, av1: wasm }, progress, signal);
+}
 /** Puts clips after each other in one video, in high quality. */
 export const joinVideos = (clips: ({ file: Blob } & JoinPart)[], { turn, seconds }: { turn: Turn; seconds: number }, progress: (share: number) => void, signal: AbortSignal) =>
   make(clips.map((c) => c.file), { type: 'join', parts: clips.map(({ doc, info }) => ({ doc, info })), turn, seconds }, progress, signal);

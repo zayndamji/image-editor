@@ -14,9 +14,9 @@ An editor for photos, videos, sound, text and PDF on one page, with a tab for ea
 - Fit a video or photo into another shape over a blurred copy of itself, with borders and rounded corners.
 - Add music or a voice recording to a video, with its own start, volume and fades.
 - Write subtitles or open SRT and VTT files, retime them, draw them into the video, and save them.
-- Split a video, leave parts out, or save the parts as separate files.
+- Split a video, by hand, where it falls silent or where a new scene begins, leave parts out, or save the parts as separate files.
 - Join video clips, each with its own edits, straight or with fades between them. Open a video's sound in the audio editor.
-- Compress a video with a ready-made setup, to a quality, or to a file size in MB. Save it as AV1 (smallest), WebM, MP4, MOV, MKV or GIF, or change only the kind of file without losing quality, or save frames as images, one, many or on a contact sheet.
+- Compress a video with a ready-made setup, to a quality, or to a file size in MB. Save it as AV1, a very slow but smallest AV1, WebM, MP4, MOV, MKV or GIF, or change only the kind of file without losing quality, or save frames as images, one, many or on a contact sheet.
 - Compress an image with a ready-made setup (AVIF, WebP or JPG), to a quality, or to a file size in KB. Save as JPG, PNG, WebP, AVIF, GIF, BMP or ICO.
 - Crop, also to a circle or by trimming empty edges, rotate, flip, straighten, resize by one side, by megapixels or to an exact size, and add borders, frames, shadows, space or rounded corners.
 - Make icons and a full favicon set.
@@ -79,5 +79,6 @@ Upload `dist/` to any static host that uses HTTPS. For Cloudflare Workers, conne
 | `src/lib/` | The logic: geometry, pixels, palettes, file formats. No browser needed |
 | `src/engine/` | Rendering and encoding in workers |
 | `src/ui/` | The screen |
+| `tools/av1/` | Rebuilds the AV1 encoder |
 | `build/` | Build steps: the security policy, offline use and licences |
 | `tests/` | Unit and browser tests |

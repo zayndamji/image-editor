@@ -117,5 +117,5 @@
   .tabs button:focus-visible { outline-offset: -2px; }
   .settings { border: 0; background: none; padding: 0 16px; color: var(--soft); } .settings:hover { color: var(--text); }
   small { color: var(--soft); font-weight: 400; font-variant-numeric: tabular-nums; }
-  @media (max-width: 800px) { header { grid-template-columns: minmax(0, 1fr); } .settings { display: none; } h1 { display: none; } .tabs button { flex: 1; padding-inline: 6px; } }
+  @media (max-width: 800px) { header { grid-template-columns: minmax(0, 1fr); } .settings { display: none; } h1 { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); } .tabs button { flex: 1; padding-inline: 6px; } }
 </style>

@@ -78,9 +78,10 @@
   </fieldset>
   <p class="soft">{setup ? setup.note : 'Your own settings.'}</p>
   <label class="field">Format
-    <select value={s.format} onchange={(e) => editor.setVideo({ format: e.currentTarget.value as typeof s.format })}><option value="av1">AV1 (smallest, slower)</option><option value="webm">WebM (small, quicker)</option><option value="mp4">MP4 (plays everywhere)</option><option value="mov">MOV (for Apple apps)</option><option value="mkv">MKV</option><option value="gif">GIF (short clips, no sound)</option></select>
+    <select value={s.format} onchange={(e) => editor.setVideo({ format: e.currentTarget.value as typeof s.format })}><option value="av1">AV1 (smaller, slower)</option><option value="smallest">Smallest (AV1, very slow)</option><option value="webm">WebM (small, quicker)</option><option value="mp4">MP4 (plays everywhere)</option><option value="mov">MOV (for Apple apps)</option><option value="mkv">MKV</option><option value="gif">GIF (short clips, no sound)</option></select>
   </label>
   {#if s.format === 'av1'}<p class="soft">A smaller kind of WebM. Doesn't play on older Apple devices.</p>{/if}
+  {#if s.format === 'smallest'}<p class="soft">The same kind of video as AV1, smaller still or clearer. Very slow: a minute of video can take many minutes, and it uses most of the computer and a lot of memory. Keep this tab open.</p>{/if}
   {#if s.format === 'webm'}<p class="soft">About 40% smaller than MP4. Doesn't play in QuickTime and some messaging apps.</p>
     {#if firefox}<p>Firefox makes WebM slowly, and often larger. Choose MP4 here, or use Edge, Chrome or Safari.</p>{/if}{/if}
   {#if s.format === 'gif'}

@@ -13,7 +13,7 @@ import { gain, Resampler, Stretcher, type Channels } from '../lib/sound';
 import { SceneFinder, sceneSize } from '../lib/scenes';
 import { measure, pyramid, type Grey } from '../lib/steady';
 import { slideshowSeconds } from '../lib/slides';
-import { aimBelow, containSize, evenSize, formatShare, nextBitrate, nextQuantizer, poorest, quantizerFor, shareOfOriginal, soundRateFor, videoBitrate, type VideoInfo } from '../lib/video';
+import { aimBelow, av1Crf, containSize, evenSize, formatShare, nextBitrate, nextQuantizer, poorest, quantizerFor, shareOfOriginal, soundRateFor, videoBitrate, type VideoInfo } from '../lib/video';
 import rampHlg from './ramp-hlg.mp4?inline';
 import rampHlgAvc from './ramp-hlg-h264.mp4?inline';
 import rampPq from './ramp-pq.mp4?inline';
@@ -21,6 +21,7 @@ import rampPqAvc from './ramp-pq-h264.mp4?inline';
 import { obeysQuantizer } from './quantizer';
 import { writeSlides } from './slides';
 import { quietSpans, samplesOf, SoundReader, soundSeconds } from './sound-reader';
+import { useSmallest } from './smallest';
 import { painter } from './video-paint';
 import { onlySound, type FromVideoWorker, type JoinPart, type ToVideoWorker, type Shaking, type VideoJob, type VideoMade, type VideoOpened } from './video-protocol';
 
@@ -538,21 +539,23 @@ async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade>
 
   if (s?.mode === 'copy') {
     if (shaped || cut || laid.length || speed !== 1 || (trim && !doc.clip.fast)) throw new Error('Your edits change the picture, so it has to be made again. Choose "A quality" instead.');
-    const to = s.format === 'av1' ? 'webm' : s.format;
+    const to = s.format === 'av1' || s.format === 'smallest' ? 'webm' : s.format;
     if (volume && !silent && to !== 'webm' && to !== 'mkv' && !(await canEncodeAudio('aac'))) registerAacEncoder();
     return copy(0, to);
   }
 
   // Encode again.
-  const format = s?.format ?? 'mp4', to: VideoFormat = format === 'av1' ? 'webm' : format;
-  const codec = to !== 'webm' ? 'avc' as const : format === 'av1' ? 'av1' as const : 'vp9' as const, soundCodec = to === 'webm' ? 'opus' as const : 'aac' as const;
+  const format = s?.format ?? 'mp4', to: VideoFormat = format === 'av1' || format === 'smallest' ? 'webm' : format;
+  const codec = to !== 'webm' ? 'avc' as const : format === 'av1' || format === 'smallest' ? 'av1' as const : 'vp9' as const, soundCodec = to === 'webm' ? 'opus' as const : 'aac' as const;
   const bits = (quality: number) => videoBitrate(quality, size.w, size.h, fps) * formatShare[format];
   let size = evenSize(full);
   const fps = Math.min(s?.rate ?? Infinity, info.fps * Math.min(1, speed)), slower = !!s?.rate && s.rate < info.fps * Math.max(1, speed) - 0.01, sourceRate = info.bitrate * speed * Math.max(1, (full.w * full.h) / (w * h));
   if (!silent && to !== 'webm' && !(await canEncodeAudio('aac'))) registerAacEncoder();
   const limit = s?.mode === 'size' ? s.targetMB * 1e6 : Infinity, quality = s?.quality ?? 85;
   // A quantizer keeps the quality steady and lets the size follow the video. Only some browsers have one that works.
-  const steady = codec !== 'avc' && (await obeysQuantizer(codec));
+  // Our own encoder for the smallest files always takes a quantizer.
+  const slow = format === 'smallest';
+  const steady = slow || (codec !== 'avc' && (await obeysQuantizer(codec)));
   const own = info.sound && !laid.length ? await input.getPrimaryAudioTrack() : null, had = own ? (await own.computePacketStats(200)).averageBitrate : null;
   let soundRate = silent ? 0 : s?.soundRate ?? soundRateFor(quality, had), rate: number, lowered = false;
   if (s?.mode === 'size') {
@@ -570,8 +573,9 @@ async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade>
   // The first guess for a file size is the quality that usually needs this many bits.
   let q = s?.mode === 'size' ? nextQuantizer([{ q: quantizerFor(55), size: bits(55) }], rate) : quantizerFor(quality);
   const wish = () => new Quality({ bitrate: rate, ...(steady && { quantizer: q }) });
+  const smallest = slow ? useSmallest(job.av1!, fps, Math.max(1, Math.round(fps * seconds))) : null;
   if (!(await canEncodeVideo(codec, { width: size.w, height: size.h, quality: wish() }))) {
-    throw new Error(`This browser can't make ${to !== 'webm' ? `an ${formatName[to]}` : format === 'av1' ? 'an AV1 video' : 'a WebM'} of ${size.w} × ${size.h} pixels. Choose another format, or make it smaller with Resize.`);
+    throw new Error(`This browser can't make ${to !== 'webm' ? `an ${formatName[to]}` : codec === 'av1' ? 'an AV1 video' : 'a WebM'} of ${size.w} × ${size.h} pixels. Choose another format, or make it smaller with Resize.`);
   }
   // Frames go straight to the encoder unless something has to be drawn.
   const parts: Part[] | null = speed === 1 && !cut && !laid.length && !slower ? null : pieces({ doc, info, picture: track, sound: await input.getPrimaryAudioTrack(), w, h });
@@ -585,7 +589,8 @@ async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade>
   for (let attempt = 0; attempt < most; attempt++) {
     const keepSound = !trim && !volume && info.sound === soundCodec && limit === Infinity && !s?.soundRate;
     const done = (n: number) => share(ceiling === Infinity ? n : (attempt + n) / (attempt + (limit === Infinity ? 1.05 : 1.5)));
-    const r = parts ? await assemble(parts, spans, { to, codec, quality: wish(), rate, soundRate, size, ...(slower && { most: s!.rate! }) }, attempt, done) : await write(input, to, attempt, ((rate + soundRate) * seconds) / 8, {
+    const reading = smallest ? smallest.watch(done) : done;
+    const r = parts ? await assemble(parts, spans, { to, codec, quality: wish(), rate, soundRate, size, ...(slower && { most: s!.rate! }) }, attempt, reading) : await write(input, to, attempt, ((rate + soundRate) * seconds) / 8, {
       trim,
       video: {
         codec, quality: wish(), forceTranscode: true, keyFrameInterval,
@@ -593,12 +598,13 @@ async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade>
       },
       audio: silent ? { discard: true } : keepSound ? {} : { codec: soundCodec, quality: new Quality({ bitrate: soundRate }), forceTranscode: true, ...(volume && { process: louder(volume) }) },
       ...(trim && { copy: false as const }), // a copied sound could keep some of what was cut
-    }, done);
+    }, reading);
     tries.push({ ...base, width: size.w, height: size.h, to, value: Math.round((r.size * 8) / seconds), attempt, lowered, soundLost: r.soundLost, size: r.size, q });
     if (r.size <= ceiling && (limit === Infinity || r.size > limit * 0.92 || (steady ? q <= quantizerFor(100) : rate >= bits(100)))) break;
     if (steady) {
       const next = limit === Infinity ? Math.min(quantizerFor(15), nextQuantizer(tries, ceiling)) : Math.max(quantizerFor(100), nextQuantizer(tries, limit));
-      if (tries.some((t) => t.q === next)) break;
+      // Our encoder has fewer steps, and the same one again would take long and change nothing.
+      if (tries.some((t) => (slow ? av1Crf(t.q) === av1Crf(next) : t.q === next))) break;
       q = next;
     } else {
       const next = nextBitrate(rate, r.size, limit);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { detectFormat, outputName } from '../../src/lib/files';
 import { hdrCorrection } from '../../src/lib/hdr';
-import { aimBelow, clipRange, containSize, evenSize, nextBitrate, nextQuantizer, noClip, quantizerFor, soundRateFor, readTime, timeText, videoBitrate } from '../../src/lib/video';
+import { aimBelow, av1Crf, av1Preset, clipRange, timeLeftText, containSize, evenSize, nextBitrate, nextQuantizer, noClip, quantizerFor, soundRateFor, readTime, timeText, videoBitrate } from '../../src/lib/video';
 
 const bytes = (...parts: (string | number[])[]) =>
   new Uint8Array(parts.flatMap((p) => (typeof p === 'string' ? [...p].map((c) => c.charCodeAt(0)) : p)));
@@ -112,5 +112,23 @@ describe('HDR to standard colour', () => {
       }
       expect(last).toBeGreaterThan(0.97);
     }
+  });
+});
+
+describe('the slow encoder', () => {
+  it('has a finer setting for a higher quality, within its range', () => {
+    expect(av1Crf(quantizerFor(75))).toBeLessThan(av1Crf(quantizerFor(55)));
+    expect(av1Crf(quantizerFor(55))).toBeLessThan(av1Crf(quantizerFor(40)));
+    expect(av1Crf(250)).toBeLessThanOrEqual(63);
+    expect(av1Crf(0)).toBeGreaterThanOrEqual(1);
+  });
+  it('works harder only on short or small videos', () => {
+    expect(av1Preset(1280, 720, 600)).toBe(6);
+    expect(av1Preset(1920, 1080, 1800)).toBe(8);
+  });
+  it('says how long is left', () => {
+    expect(timeLeftText(12)).toBe('under a minute left');
+    expect(timeLeftText(200)).toBe('about 3 min left');
+    expect(timeLeftText(7300)).toBe('about 2 hours left');
   });
 });

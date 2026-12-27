@@ -19,8 +19,8 @@ export interface Clip { start: number; end: number | null; mute: boolean; fast: 
   fadeIn: number; fadeOut: number;
 }
 export interface VideoSettings {
-  /** `av1` is a WebM too, with a newer kind of picture. */
-  format: 'webm' | 'av1' | 'mp4' | 'mov' | 'mkv' | 'gif';
+  /** `av1` and `smallest` are a WebM too, with a newer kind of picture. `smallest` is made by our own slow encoder. */
+  format: 'webm' | 'av1' | 'smallest' | 'mp4' | 'mov' | 'mkv' | 'gif';
   /** `copy` only changes the kind of file, and keeps picture and sound as they are. */
   mode: 'quality' | 'size' | 'copy'; quality: number; targetMB: number;
   /** Make the picture smaller when the bitrate would be too low for it. */
@@ -76,7 +76,19 @@ export function soundRateFor(quality: number, had: number | null) {
  * WebM holds VP9, which needs about 40% fewer bits than the H.264 in an MP4 to look the same. Measured in Edge and
  * Chrome on real footage. AV1 needs another 11 to 18% less in Chrome. HEVC was larger and missing from Edge.
  */
-export const formatShare = { webm: 0.6, av1: 0.5, mp4: 1, mov: 1, mkv: 1 } as const;
+export const formatShare = { webm: 0.6, av1: 0.5, smallest: 0.4, mp4: 1, mov: 1, mkv: 1 } as const;
+
+/**
+ * The setting of our own AV1 encoder (SVT-AV1, 1 to 63) that matches a quantizer of Chrome's. At 52, 46 and 37 the
+ * mean VMAF over four real clips is within 3 points of Chrome at 184, 163 and 135, with 10 to 20% fewer bits in all.
+ * Single clips differ by up to 10 points either way, because the two encoders share bits out differently.
+ */
+export const av1Crf = (quantizer: number) => Math.round(Math.min(63, Math.max(10, 46 + 0.3 * (quantizer - 163))));
+/**
+ * How hard the encoder works. Preset 6 makes files about 15% smaller than 8 and takes over twice as long, so only short
+ * or small videos get it: this many pixels are 20 seconds of 720p, a few minutes' work.
+ */
+export const av1Preset = (width: number, height: number, frames: number) => (width * height * frames <= 6e8 ? 6 : 8);
 
 /** How much of the original's data a quality may use: half for a low one, all of it for the highest. */
 export const shareOfOriginal = (quality: number) => Math.min(1, 0.1 + quality / 100);
@@ -113,4 +125,7 @@ export function readTime(text: string): number | null {
   if (!/^\s*(\d+:){0,2}\d+(\.\d*)?\s*$/.test(text)) return null;
   return text.split(':').reduce((sum, part) => sum * 60 + Number(part), 0);
 }
+/** Roughly, because the speed changes with what is in the picture. */
+export const timeLeftText = (seconds: number) =>
+  seconds < 60 ? 'under a minute left' : seconds < 5400 ? `about ${Math.round(seconds / 60)} min left` : `about ${Math.round(seconds / 3600)} hours left`;
 export const rateText = (bits: number) => (bits >= 1e6 ? `${(bits / 1e6).toFixed(bits >= 1e7 ? 0 : 1)} Mbps` : `${Math.round(bits / 1e3)} kbps`);

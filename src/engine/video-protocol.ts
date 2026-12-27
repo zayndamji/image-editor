@@ -40,7 +40,7 @@ export type VideoJob =
   /** Several frames with the edits, `width` wide, each sent as a `thumb`. */
   | { type: 'frames'; times: number[]; width: number; doc: Doc; info: VideoInfo }
   /** Without `settings`, the video is saved close to the original, copying whatever wasn't edited. */
-  | { type: 'convert'; doc: Doc; info: VideoInfo; settings: Settings | null }
+  | { type: 'convert'; doc: Doc; info: VideoInfo; settings: Settings | null; /** Our own AV1 encoder, for that format. */ av1?: WebAssembly.Module }
   /** `turn` is how one clip becomes the next, over so many `seconds`: at once, blended together, or through black. */
   | { type: 'join'; parts: JoinPart[]; turn: Turn; seconds: number };
 export type ToVideoWorker = { job: VideoJob; sizes: number[] } | { answer: number; bytes: ArrayBuffer };

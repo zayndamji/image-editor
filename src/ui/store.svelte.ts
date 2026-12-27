@@ -143,7 +143,7 @@ export interface Result { data: EncodeResult & { soundLost?: boolean }; url: str
 interface State { doc: Doc; output: Settings | null }
 type Snapshot = Map<string, State>;
 
-export const outputOf = (item: Item, s: Settings): Output | VideoFormat => (item.video ? (s.video.format === 'av1' ? 'webm' : s.video.format) : s.format === 'same' ? sameFormat(item.format) : s.format);
+export const outputOf = (item: Item, s: Settings): Output | VideoFormat => (item.video ? (s.video.format === 'av1' || s.video.format === 'smallest' ? 'webm' : s.video.format) : s.format === 'same' ? sameFormat(item.format) : s.format);
 /** For saving without compressing: the same format, close to the original. */
 const plain = (item: Item): Settings => ({ ...defaultSettings, format: 'same', quality: 92, lossless: sameFormat(item.format) === 'png' });
 

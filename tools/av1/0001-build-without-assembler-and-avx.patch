@@ -1,0 +1,57 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -101,7 +101,9 @@
+     add_definitions(-DMOBILE_BUILD=1)
+ endif()
+ 
+-if(NOT COMPILE_C_ONLY AND HAVE_X86_PLATFORM)
++if(EMSCRIPTEN AND NOT COMPILE_C_ONLY AND HAVE_X86_PLATFORM)
++    add_definitions(-DARCH_X86_64=1)
++elseif(NOT COMPILE_C_ONLY AND HAVE_X86_PLATFORM)
+     include(CheckLanguage)
+     check_language(ASM_NASM)
+     if(CMAKE_ASM_NASM_COMPILER MATCHES "nasm")
+@@ -519,6 +521,7 @@
+ 
+ # ASM compiler macro
+ macro(ASM_COMPILE_TO_TARGET target)
++    if(NOT EMSCRIPTEN)
+     if(CMAKE_GENERATOR STREQUAL "Xcode")
+         if(CMAKE_BUILD_TYPE MATCHES Release)
+             set(ASM_FLAGS "${CMAKE_ASM_NASM_FLAGS_RELEASE}")
+@@ -558,6 +561,7 @@
+             target_sources(${target} PUBLIC ${filename})
+         endforeach()
+     endif()
++    endif()
+ endmacro()
+ 
+ check_symbol_exists(strnlen_s "string.h" HAVE_STRNLEN_S)
+--- a/Source/Lib/CMakeLists.txt
++++ b/Source/Lib/CMakeLists.txt
+@@ -48,8 +48,12 @@
+     add_subdirectory(ASM_SSE2)
+     add_subdirectory(ASM_SSSE3)
+     add_subdirectory(ASM_SSE4_1)
++    if(NOT EMSCRIPTEN)
+     add_subdirectory(ASM_SSE4_2)
++    endif()
++    if(NOT EMSCRIPTEN)
+     add_subdirectory(ASM_AVX2)
++    endif()
+     if(ENABLE_AVX512)
+         add_subdirectory(ASM_AVX512)
+     endif()
+@@ -90,8 +94,10 @@
+         $<TARGET_OBJECTS:ASM_SSE2>
+         $<TARGET_OBJECTS:ASM_SSSE3>
+         $<TARGET_OBJECTS:ASM_SSE4_1>
+-        $<TARGET_OBJECTS:ASM_SSE4_2>
+-        $<TARGET_OBJECTS:ASM_AVX2>)
++        )
++    if(NOT EMSCRIPTEN)
++        target_sources(SvtAv1Enc PRIVATE $<TARGET_OBJECTS:ASM_SSE4_2> $<TARGET_OBJECTS:ASM_AVX2>)
++    endif()
+     if(ENABLE_AVX512)
+         target_sources(SvtAv1Enc PRIVATE
+             $<TARGET_OBJECTS:ASM_AVX512>)

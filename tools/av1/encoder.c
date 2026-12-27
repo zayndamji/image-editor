@@ -1,16 +1,17 @@
-// A small door to SVT-AV1 for one-threaded WebAssembly. Frames are I420, 8 bits.
+// A small door to SVT-AV1 for one-threaded WebAssembly. Frames are I420, 8 bits. One encoder for each instance.
 #include <emscripten.h>
 #include <stdlib.h>
 #include <string.h>
 #include "EbSvtAv1Enc.h"
 static EbComponentType *enc; static EbSvtAv1EncConfiguration cfg; static EbBufferHeaderType in; static EbSvtIOFormat pic; static uint8_t *frame; static int W, H; static EbBufferHeaderType *out;
-EMSCRIPTEN_KEEPALIVE int enc_open(int w, int h, int num, int den, int preset, int crf, int keyint, int tune, int grain, int maxkbps) {
+EMSCRIPTEN_KEEPALIVE int enc_open(int w, int h, int num, int den, int preset, int crf, int keyint, int tune, int grain, int maxkbps,
+                                  int primaries, int transfer, int matrix, int full) {
   if (svt_av1_enc_init_handle(&enc, &cfg)) return 1;
   W = w; H = h;
   cfg.enc_mode = preset; cfg.source_width = w; cfg.source_height = h; cfg.frame_rate_numerator = num; cfg.frame_rate_denominator = den;
   cfg.encoder_bit_depth = 8; cfg.encoder_color_format = EB_YUV420; cfg.rate_control_mode = SVT_AV1_RC_MODE_CQP_OR_CRF; cfg.qp = crf; cfg.intra_period_length = keyint; cfg.intra_refresh_type = SVT_AV1_KF_REFRESH;
   cfg.level_of_parallelism = 1; cfg.tune = tune; cfg.film_grain_denoise_strength = grain; if (maxkbps) cfg.max_bit_rate = maxkbps * 1000;
-  cfg.color_primaries = 1; cfg.transfer_characteristics = 1; cfg.matrix_coefficients = 1; cfg.color_range = 0;
+  cfg.color_primaries = primaries; cfg.transfer_characteristics = transfer; cfg.matrix_coefficients = matrix; cfg.color_range = full;
   if (svt_av1_enc_set_parameter(enc, &cfg)) return 2;
   if (svt_av1_enc_init(enc)) return 3;
   frame = malloc(w * h + 2 * ((w + 1) / 2) * ((h + 1) / 2));

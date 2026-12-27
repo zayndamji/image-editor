@@ -1,7 +1,7 @@
 <script lang="ts">
   import { fileSize, formatName, savedText } from '../lib/files';
   import { layout } from '../lib/layout';
-  import { rateText } from '../lib/video';
+  import { rateText, timeLeftText } from '../lib/video';
   import { editor, type Item } from './store.svelte';
 
   /** What was made of a file, and the buttons to undo and save. Gone with its file, so it can't keep the result in memory. */
@@ -17,7 +17,6 @@
     if (!began || progress < 0.01) began = now;
     left = progress > 0.05 && now - began > 3000 ? Math.ceil(((now - began) / progress) * (1 - progress) / 1000) : null;
   });
-  const lasts = (s: number) => (s < 60 ? `about ${s < 10 ? s : Math.round(s / 5) * 5} s` : `about ${Math.round(s / 60)} min`);
   // The page's title says how far it is, for when another window is in front.
   $effect(() => { const busy = item.working && item.video; document.title = busy ? `${Math.round(item.progress * 100)}%, Media editor` : 'Media editor'; return () => { document.title = 'Media editor'; }; });
   const all = $derived(editor.items.length > 1 && editor.items.every((i) => i.current) ? { before: editor.items.reduce((n, i) => n + i.size, 0), after: editor.items.reduce((n, i) => n + i.current!.data.blob.size, 0) } : null);
@@ -28,7 +27,7 @@
 {#if item.error}<p role="alert">{item.error}</p>
 {:else if item.upscaling}<p class="soft">Upscaling… {Math.round(item.progress * 100)}%</p>
   <div class="row stop"><progress value={item.progress} aria-label="Progress"></progress><button onclick={() => editor.stopUpscale(item)}>Stop</button></div>
-{:else if item.working && item.video}<p class="soft">Working… {Math.round(item.progress * 100)}%{left === null ? '' : `, ${lasts(left)} left`}</p>
+{:else if item.working && item.video}<p class="soft">Working… {Math.round(item.progress * 100)}%{left === null ? '' : `, ${timeLeftText(left)}`}</p>
   <div class="row stop"><progress value={item.progress} aria-label="Progress"></progress>{#if editor.tool !== 'compress'}<button onclick={() => editor.stop(item)}>Stop</button>{/if}</div>
 {:else if item.working}<div class="row stop"><p class="soft">Working…</p>{#if waiting.length < 2}<button onclick={() => editor.stop(item)}>Stop</button>{/if}</div>
 {:else if made && r}
