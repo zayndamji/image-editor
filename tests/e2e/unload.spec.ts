@@ -36,6 +36,7 @@ const compress = async (page: Page, name: string) => {
 test('a closed photo leaves nothing behind', async ({ editor: page }) => {
   await open(page, { name: 'a.jpg', buffer: await picture(page, 900, 600) });
   await tool(page, 'Picture on top');
+  await expect(page.getByText('Add a picture')).toBeVisible(); // `evaluate` below doesn't wait for it
   // Playwright would hold on to the file input, and with it everything around it.
   await page.evaluate(async () => {
     const list = new DataTransfer(), input = document.querySelector<HTMLInputElement>('.options input[type=file]')!;

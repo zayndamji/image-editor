@@ -100,7 +100,7 @@ self.onmessage = async ({ data: r }: MessageEvent<Request>) => {
       held?.bitmap.close();
       held = r.image;
     }
-    const preview = (render(held!, r.doc, r.maxSide).canvas as OffscreenCanvas).transferToImageBitmap();
+    const preview = (render(held!, r.doc, r.maxSide, r.mark).canvas as OffscreenCanvas).transferToImageBitmap();
     send({ id: r.id, ok: true, preview }, [preview]);
   } catch (e) {
     send({ id: r.id, ok: false, error: e instanceof Error ? e.message : String(e) });

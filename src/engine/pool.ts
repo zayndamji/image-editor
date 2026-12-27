@@ -3,6 +3,7 @@ import jpeg from '@jsquash/jpeg/codec/enc/mozjpeg_enc.wasm?url';
 import png from '@jsquash/oxipng/codec/pkg/squoosh_oxipng_bg.wasm?url';
 import heic from 'libheif-js/libheif-wasm/libheif.wasm?url';
 import webp from '@jsquash/webp/codec/enc/webp_enc_simd.wasm?url';
+import type { Area } from '../lib/area';
 import type { Pieces } from '../lib/cuts';
 import { writes } from '../lib/exif';
 import { samePixels, type Doc, type FrameRef, type Settings } from '../lib/doc';
@@ -122,7 +123,7 @@ export function encode(key: string, job: EncodeJob, urgent: boolean): Promise<En
 }
 
 // Previews use their own worker and skip ahead to the newest request.
-interface PreviewJob { from: Source; doc: Doc; maxSide: number; show: (b: ImageBitmap) => void; fail: (message: string) => void }
+interface PreviewJob { from: Source; doc: Doc; maxSide: number; mark?: Area | null; show: (b: ImageBitmap) => void; fail: (message: string) => void }
 let painter: Worker | null = null, painting: PreviewJob | null = null, latest: PreviewJob | null = null;
 let shown = { source: null as Blob | null, frame: 0 as FrameRef['at'], up: null as Upscaled | null }; // the image the painter already has
 
@@ -140,7 +141,7 @@ async function paint() {
   painting = latest;
   latest = null;
   if (!painting) return;
-  const { from, doc, maxSide } = painting, frame = shownFrame(from, doc).at, up = from.upscaled?.(doc) ?? null;
+  const { from, doc, maxSide, mark } = painting, frame = shownFrame(from, doc).at, up = from.upscaled?.(doc) ?? null;
   let image: Still | null = null;
   if (from.source !== shown.source || up !== shown.up || frame !== shown.frame) {
     const mine = painting;
@@ -166,7 +167,7 @@ async function paint() {
     painting?.fail('The preview ran out of memory.');
     void paint();
   };
-  painter.postMessage({ type: 'preview', id: 0, image, doc, maxSide } satisfies Request, image ? [image.bitmap] : []);
+  painter.postMessage({ type: 'preview', id: 0, image, doc, maxSide, mark } satisfies Request, image ? [image.bitmap] : []);
 }
 
 /** One-off work in a worker of its own. */

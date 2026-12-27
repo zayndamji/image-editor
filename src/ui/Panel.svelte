@@ -7,6 +7,9 @@
   import { effectiveCrop, flip, roundCrop, setAngle, turnLeft, turnRight, type Edits, type Resize } from '../lib/geometry';
   import { layout } from '../lib/layout';
   import AdjustOptions from './AdjustOptions.svelte';
+  import AreaNote from './AreaNote.svelte';
+  import AreaTool from './AreaTool.svelte';
+  import BlurOptions from './BlurOptions.svelte';
   import TextOptions from './TextOptions.svelte';
   import LooksOptions from './LooksOptions.svelte';
   import TransparencyOptions from './TransparencyOptions.svelte';
@@ -37,7 +40,7 @@
   const to = $derived(outputOf(item, s));
 
   const part = <K extends keyof Doc>(name: K, change: Partial<Doc[K]>) =>
-    editor.edit(`${name}-${Object.keys(change)}`, (d) => ({ ...d, [name]: { ...d[name], ...change } }));
+    editor.edit(`${name}-${Object.keys(change)}`, (d) => ({ ...d, [name]: { ...(d[name] as object), ...change } }));
   const shape = (label: string, change: (e: Edits, i: Item) => Edits) => editor.edit(label, (d, i) => ({ ...d, shape: change(d.shape, i) }));
 
   // Straightening starts from the crop as it was when the drag began.
@@ -78,6 +81,8 @@
   const moving = $derived(!item.video && listOf(doc.animation.frames, item.frames).length > 1);
   const verb = $derived(to === item.format ? 'Compress' : `Convert to ${formatName[to]}`);
 </script>
+
+{#if !item.video && doc.area && ['adjust', 'curves', 'looks', 'effects', 'recolor', 'motion', 'denoise'].includes(editor.tool)}<AreaNote />{/if}
 
 {#if (item.video && editor.tool === 'compress') || editor.tool === 'trim' || editor.tool === 'sound' || editor.tool === 'speed' || editor.tool === 'fade'}
   <VideoPanel {item} />
@@ -222,6 +227,12 @@
   {#if !item.video && doc.resize.mode !== 'none'}<label class="check"><input type="checkbox" checked={doc.resize.sharp ?? false} onchange={(e) => part('resize', { sharp: e.currentTarget.checked })}> Keep hard pixel edges (for pixel art)</label>{/if}
   <p>{before.w} × {before.h} becomes {result.w} × {result.h} px</p>
   {#if sized.inner.w > sized.crop.w * doc.upscale.scale || sized.inner.h > sized.crop.h * doc.upscale.scale}<p class="soft">Enlarging here can't add detail, so the image will look softer.{item.video ? '' : ' The AI upscaler keeps it sharper.'}</p>{/if}
+
+{:else if editor.tool === 'area'}
+  <AreaTool {item} {doc} />
+
+{:else if editor.tool === 'motion' || editor.tool === 'bokeh' || editor.tool === 'denoise'}
+  <BlurOptions {item} {doc} />
 
 {:else if editor.tool === 'upscale'}
   <Upscale {item} />

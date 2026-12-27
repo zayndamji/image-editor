@@ -308,9 +308,9 @@ test('finds tools by what they do, and explains files it cannot open', async ({ 
   await page.getByLabel('Find a tool').fill('watermark');
   await page.keyboard.press('Enter');
   await expect(page.locator('.tools').getByRole('button', { name: 'Text', exact: true })).toHaveAttribute('aria-current', 'true');
-  // PDFs open in their own tab now, so this needs a kind of file that still can't be opened.
-  await page.locator('input[type=file]').setInputFiles({ name: 'notes.zip', mimeType: '', buffer: Buffer.from([0x50, 0x4b, 3, 4, 0, 0, 0, 0]) });
-  await expect(page.getByRole('alert')).toContainText('notes.zip is not a file this editor can open');
+  // PDFs and ZIP files open now, so this needs a kind of file that still can't be opened.
+  await page.locator('input[type=file]').setInputFiles({ name: 'setup.exe', mimeType: '', buffer: Buffer.from([0x4d, 0x5a, 0x90, 0, 3, 0, 0, 0]) });
+  await expect(page.getByRole('alert')).toContainText('setup.exe is not a file this editor can open');
 });
 
 test('blocks uploads, from the page and from its workers', async ({ page }) => {

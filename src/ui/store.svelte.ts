@@ -7,6 +7,7 @@ import { upscaleImage, type Upscaled } from '../engine/upscale';
 import { drawn, pictureFile } from '../engine/picture-file';
 import { defaultDoc, defaultSettings, isUntouched, type Doc, type HideBox, type Mark, type Settings } from '../lib/doc';
 import { detectFormat, formatName, isVideo, outputName, sameFormat, uniqueNames, type Format, type Output, type VideoFormat } from '../lib/files';
+import type { Area } from '../lib/area';
 import type { Pieces } from '../lib/cuts';
 import type { Histogram } from '../lib/histogram';
 import { covers, noUpscale, tooLarge, wanted, type Wanted } from '../lib/upscale';
@@ -176,6 +177,8 @@ class Editor {
   private rooms = $state.raw({ photo: new Room(), video: new Room() });
   settings = $state.raw<Settings>(savedSettings());
   pieces = $state.raw<Pieces>({ by: 'grid', columns: 3, rows: 3, width: 1000, height: 1000, across: '', down: '' });
+  /** What a drag selects, in the tools that select a part of the image. */
+  selecting = $state<Area['shape']>('rect');
   /** The shape the next covered area is drawn in. */
   hiding = $state<NonNullable<HideBox['shape']>>('rect');
   /** What a drag on the image does in the drawing tool. */

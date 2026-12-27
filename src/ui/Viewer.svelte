@@ -5,6 +5,7 @@
   import { still } from '../engine/source';
   import { defaultDoc, paints, samePixels, type HideBox, type Mark, type Stamp, type TextItem } from '../lib/doc';
   import { fileSize, formatName } from '../lib/files';
+  import { boxArea, type Area } from '../lib/area';
   import { edges } from '../lib/cuts';
   import { histogram } from '../lib/histogram';
   import { apply, invert, type Matrix } from '../lib/geometry';
@@ -41,7 +42,7 @@
     void item.made; // drawn again once it is upscaled
     const count = editor.tool === 'adjust' || editor.tool === 'curves';
     preview({
-      from: item, doc, maxSide: comparing || editor.tool === 'upscale' ? 8192 : 1600, // comparing needs the real pixels
+      from: item, doc, mark: editor.tool === 'area' ? doc.area : null, maxSide: comparing || editor.tool === 'upscale' || editor.tool === 'denoise' ? 8192 : 1600, // comparing and noise need the real pixels
       show: (b) => {
         error = '';
         if (!canvas) return b.close();
@@ -170,24 +171,62 @@
   async function pickColor(e: PointerEvent) {
     const wait = editor.picking!, p = wait.source ? onSource(e.clientX, e.clientY) : onImage(e.clientX, e.clientY);
     begin(e, () => {});
-    const from = item.video ? player.picture(wait.source ? defaultDoc : doc) : wait.source ? (await still(item, doc)).bitmap : canvas!;
-    if (!from) return;
-    const x = Math.floor(wait.source ? p.x : (p.x / size.w) * from.width), y = Math.floor(wait.source ? p.y : (p.y / size.h) * from.height);
+    const color = await colorAt(p, wait.source);
+    if (!color || editor.picking !== wait) return;
+    wait.done(color);
+    editor.picking = null;
+  }
+  /** `p` is in the original's pixels with `source`, otherwise in the finished image's. */
+  async function colorAt(p: { x: number; y: number }, source: boolean): Promise<string | null> {
+    const from = item.video ? player.picture(source ? defaultDoc : doc) : source ? (await still(item, doc)).bitmap : canvas!;
+    if (!from) return null;
+    const x = Math.floor(source ? p.x : (p.x / size.w) * from.width), y = Math.floor(source ? p.y : (p.y / size.h) * from.height);
     const c = new OffscreenCanvas(3, 3).getContext('2d')!;
     c.drawImage(from, 1 - x, 1 - y);
     if (from instanceof ImageBitmap) from.close();
     const { data } = c.getImageData(0, 0, 3, 3), sum = [0, 0, 0];
     let weight = 0;
     for (let i = 0; i < data.length; i += 4) { weight += data[i + 3]; for (let k = 0; k < 3; k++) sum[k] += data[i + k] * data[i + 3]; }
-    if (!weight || editor.picking !== wait) return; // outside the image, or on a clear part
-    wait.done(`#${sum.map((v) => Math.round(v / weight).toString(16).padStart(2, '0')).join('')}`);
-    editor.picking = null;
+    if (!weight) return null; // outside the image, or on a clear part
+    return `#${sum.map((v) => Math.round(v / weight).toString(16).padStart(2, '0')).join('')}`;
+  }
+
+  /** Draws a selection, or takes the color that was clicked. */
+  function startArea(e: PointerEvent) {
+    const a = onSource(e.clientX, e.clientY), shape = editor.selecting, behind = editor.tool === 'bokeh', was = behind ? doc.bokeh.keep : doc.area;
+    const keep = { ...boxArea(0, 0, 0, 0), ...(was && { feather: was.feather, invert: was.invert, tolerance: was.tolerance, connected: was.connected }), shape };
+    const put = (label: string, area: Area) => editor.edit(label, (d) => (behind ? { ...d, bokeh: { amount: d.bokeh.amount || 40, keep: area } } : { ...d, area }));
+    if (shape === 'color') {
+      begin(e, () => {});
+      void colorAt(a, true).then((color) => { if (color) put(`area-${Date.now()}`, { ...keep, color, at: [a.x, a.y] }); });
+      return;
+    }
+    const label = `area-${Date.now()}`, points: [number, number][] = [[a.x, a.y]];
+    begin(e, (x, y) => {
+      const b = onSource(x, y);
+      if (shape === 'free') points.push([b.x, b.y]);
+      const at = shape === 'free' ? { points: [...points], ...boundsOf(points) } : { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+      if (at.w * scale >= 3 || at.h * scale >= 3) put(label, { ...keep, ...at });
+    });
   }
   /** Comes before everything on the image that can be dragged. */
   function pickFirst(e: PointerEvent) { if (editor.picking && !e.button) { e.stopPropagation(); void pickColor(e); } }
 
+  /** Sets the point a spin or zoom blur turns around. */
+  function moveCenter(e: PointerEvent) {
+    const label = `smear-center-${Date.now()}`;
+    const put = (x: number, y: number) => {
+      const p = onImage(x, y), at = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
+      editor.edit(label, (d) => ({ ...d, smear: { ...d.smear, x: at((p.x - sizes.inset.x - sizes.space.x) / sizes.inner.w), y: at((p.y - sizes.inset.y - sizes.space.y) / sizes.inner.h) } }));
+    };
+    begin(e, put);
+    put(e.clientX, e.clientY);
+  }
+  const centered = $derived(editor.tool === 'motion' && (doc.smear.kind === 'spin' || doc.smear.kind === 'zoom'));
   function press(e: PointerEvent) {
     if (editor.tool === 'draw' && editor.drawing !== 'select') return startMark(e, editor.drawing);
+    if (editor.tool === 'area' || editor.tool === 'bokeh') return startArea(e);
+    if (centered && !e.button) return moveCenter(e);
     if (editor.tool !== 'hide') return startPan(e);
     const a = onSource(e.clientX, e.clientY), id = Date.now(), last = doc.hide.at(-1);
     const look = last ? { style: last.style, color: last.color, strength: last.strength } : { style: 'solid' as const, color: '#000000', strength: 50 };
@@ -241,7 +280,7 @@
 
 <svelte:window onkeydown={keys} onkeyup={peek} onblur={() => (held = false)} />
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class={['stage', { draw: editor.tool === 'hide' || !!editor.picking || (editor.tool === 'draw' && editor.drawing !== 'select') }]} onpointerdowncapture={pickFirst} bind:this={stage} bind:clientWidth={width} bind:clientHeight={height}
+<div class={['stage', { draw: editor.tool === 'hide' || editor.tool === 'area' || editor.tool === 'bokeh' || centered || !!editor.picking || (editor.tool === 'draw' && editor.drawing !== 'select') }]} onpointerdowncapture={pickFirst} bind:this={stage} bind:clientWidth={width} bind:clientHeight={height}
   {@attach onwheel} onpointerdown={press} onpointermove={moved} onpointerup={ended} onpointercancel={ended}>
   <div class={['image', { pixels: scale * devicePixelRatio >= 3 }]} style:left="{box.x}px" style:top="{box.y}px" style:width="{box.w}px" style:height="{box.h}px">
     {#if item.video}<div class="moving" style:background={doc.resize.fill ?? '#000'}><VideoPicture {item} {clip} before={!before ? 0 : held ? 100 : split} m={toImage.map((v) => v * scale) as Matrix} onpaint={() => { if (!finish) sketch = null; }} /></div>
@@ -260,6 +299,9 @@
         <Original {item} {doc} />
       </div>{/if}
       {#if !held}<div class="split" style:left="{split}%" onpointerdown={moveSplit}><i></i></div>{/if}
+    {/if}
+    {#if centered}
+      <i class="center" style:left="{((sizes.inset.x + sizes.space.x + doc.smear.x * sizes.inner.w) / size.w) * 100}%" style:top="{((sizes.inset.y + sizes.space.y + doc.smear.y * sizes.inner.h) / size.h) * 100}%"></i>
     {/if}
     {#if editor.tool === 'hide'}
       <svg viewBox="0 0 {size.w} {size.h}">
@@ -361,6 +403,7 @@
   circle { pointer-events: all; fill: #fff; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: nwse-resize; }
   .highlighter { mix-blend-mode: multiply; }
   .hit { stroke: transparent; stroke-linecap: round; cursor: move; } .chosen { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+  .center { position: absolute; width: 18px; height: 18px; margin: -9px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #000a, inset 0 0 0 1px #000a; pointer-events: none; }
   .cut { position: absolute; top: 0; bottom: 0; width: 1px; background: #fff; box-shadow: 0 0 0 1px #0007; pointer-events: none; }
   .cut.across { top: auto; bottom: auto; left: 0; right: 0; width: auto; height: 1px; }
   .text { position: absolute; white-space: pre; overflow: hidden; text-align: center; line-height: 1.2; color: transparent; outline: 1px dashed #fff; box-shadow: 0 0 0 1px #0008; cursor: move; min-width: 1em; }

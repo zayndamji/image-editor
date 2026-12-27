@@ -1,3 +1,4 @@
+import type { Area } from '../lib/area';
 import type { Pieces } from '../lib/cuts';
 import type { Doc, Settings } from '../lib/doc';
 import type { Output } from '../lib/files';
@@ -16,7 +17,7 @@ export type Request =
   | { type: 'encode'; id: number; frames: Still[]; original: ArrayBuffer | null; canClean: boolean; limit: number | null; to: Output; doc: Doc; settings: Settings; loops?: number;
       /** The opened file, when its details are to be read, and whether nothing but those changes. */
       details?: ArrayBuffer; plain?: boolean }
-  | { type: 'preview'; id: number; image: Still | null; doc: Doc; maxSide: number } // null: same image as last time
+  | { type: 'preview'; id: number; image: Still | null; doc: Doc; maxSide: number; mark?: Area | null } // null: same image as last time
   | { type: 'import'; id: number; format: 'heic' | 'tiff'; bytes: ArrayBuffer }
   | { type: 'split'; id: number; image: Still; to: Output; doc: Doc; settings: Settings; pieces: Pieces }
   /** PNG icons of each size, on `background` where one is given for that size. */

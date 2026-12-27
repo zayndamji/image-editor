@@ -1,3 +1,5 @@
+import { areaMask, mixByMask, shade, type Area, type Target } from '../lib/area';
+import { backgroundBlur, denoise, motionBlur, spinBlur, zoomBlur } from '../lib/blurs';
 import { defaultDoc, showsAt, type Doc, type HideBox, type Mark, type Picture, type Stamp, type TextItem } from '../lib/doc';
 import * as fx from '../lib/effects';
 import { apply, matrix, type Matrix } from '../lib/geometry';
@@ -25,9 +27,10 @@ const scaled = (p: { x: number; y: number }, k: number): [number, number] => [p.
 
 /**
  * Applies every edit. The order is fixed: shape, upscale, resize, transparency, colour, effects, space for an exact
- * size, hidden areas, frame, drawings, pictures, text. With `maxSide`, everything is drawn smaller for a quick preview.
+ * size, hidden areas, frame, drawings, pictures, text. With `maxSide`, everything is drawn smaller for a quick preview,
+ * and with `mark`, what lies outside that area is darkened, to show it.
  */
-export function render({ bitmap: source, place }: Pick<Still, 'bitmap' | 'place'>, doc: Doc, maxSide = Infinity): Ctx {
+export function render({ bitmap: source, place }: Pick<Still, 'bitmap' | 'place'>, doc: Doc, maxSide = Infinity, mark: Area | null = null): Ctx {
   // Edits are in the original's pixels. An upscaled source has `grow` of its own for each of those.
   const { x, y, scale: grow, w: W, h: H } = place ?? { x: 0, y: 0, scale: 1, w: source.width, h: source.height };
   const full = layout(doc, W, H), cw = full.crop.w * grow, ch = full.crop.h * grow;
@@ -53,7 +56,9 @@ export function render({ bitmap: source, place }: Pick<Still, 'bitmap' | 'place'
     ctx.imageSmoothingEnabled = true;
   }
 
-  pixels(ctx, doc, w, h);
+  // The original's pixels to these, for a selected area.
+  const to = matrix(finalShape(doc, W, H), W, H), tx = w / full.crop.w, ty = h / full.crop.h;
+  pixels(ctx, doc, w, h, { w, h, m: [to[0] * tx, to[1] * ty, to[2] * tx, to[3] * ty, to[4] * tx, to[5] * ty], short: Math.min(W, H) }, mark);
   if (doc.shape.circle) {
     ctx.globalCompositeOperation = 'destination-in';
     ctx.beginPath();
@@ -135,15 +140,21 @@ export function drawOnTop(ctx: Ctx, doc: Doc, m: Matrix, W: number, H: number, t
   if (time !== null && doc.subtitles.burn) subtitles(ctx, doc.subtitles, time);
 }
 
-function pixels(ctx: Ctx, doc: Doc, w: number, h: number) {
+function pixels(ctx: Ctx, doc: Doc, w: number, h: number, place: Target, mark: Area | null) {
   const e = doc.effects, a = doc.adjust, t = doc.transparency, short = Math.min(w, h);
-  const preset = presetAdjust(e);
+  const preset = presetAdjust(e), smeared = doc.smear.kind !== 'none' && doc.smear.amount > 0, behind = doc.bokeh.amount > 0 && doc.bokeh.keep;
   const idle = Object.values(a).every((v) => v === 0) && Object.values(doc.curves).every(fx.isStraight) && e.look === 'none' && !e.blur && !e.sharpen && !e.pixelate
-    && !e.noise && !e.vignette && !e.glow && !preset && !t.remove.on && !doc.recolor.on && t.opacity >= 100;
-  if (idle) return;
+    && !e.noise && !e.vignette && !e.glow && !preset && !t.remove.on && !doc.recolor.on && t.opacity >= 100
+    && !smeared && !behind && !doc.denoise;
+  if (idle && !mark) return;
   let d = ctx.getImageData(0, 0, w, h).data as Uint8ClampedArray;
   fx.removeColor(d, w, h, t.remove);
   if (t.remove.on && t.remove.soft) fx.softenEdges(d, w, h, Math.max(1, (t.remove.soft / 100) * short * 0.03));
+  // A selection is judged by the colors before they change.
+  const before = doc.area && !idle ? d.slice() : null;
+  const marked = mark && areaMask(mark, { ...place, pixels: d });
+  const inside = before && areaMask(doc.area!, { ...place, pixels: before });
+  denoise(d, w, h, doc.denoise, Math.max(2, short / 700));
   fx.recolor(d, doc.recolor);
   fx.tone(d, a.highlights, a.shadows);
   fx.adjust(d, a);
@@ -157,8 +168,20 @@ function pixels(ctx: Ctx, doc: Doc, w: number, h: number) {
   if (e.noise) fx.noise(d, e.noise);
   if (e.vignette) fx.vignette(d, w, h, e.vignette);
   fx.look(d, w, h, e.look, e.level, e);
+  if (smeared) d = smear(d, w, h, doc.smear);
+  if (before) mixByMask(before, d, inside!);
+  // Judged on the picture as it is now, so a similar color means the color seen.
+  if (behind) backgroundBlur(d, w, h, areaMask(behind, { ...place, pixels: d }), (doc.bokeh.amount / 100) * short * 0.04);
   fx.opacity(d, t.opacity);
+  if (marked) shade(d, marked);
   ctx.putImageData(new ImageData(d as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
+}
+
+function smear(d: Uint8ClampedArray, w: number, h: number, { kind, amount, angle, x, y }: Doc['smear']): Uint8ClampedArray {
+  if (kind === 'spin') return spinBlur(d, w, h, amount, x, y);
+  if (kind === 'zoom') return zoomBlur(d, w, h, amount, x, y);
+  motionBlur(d, w, h, (amount / 100) * Math.min(w, h) * 0.12, angle);
+  return d;
 }
 
 function draw(ctx: Ctx, mark: Mark, m: Matrix, W: number, H: number) {

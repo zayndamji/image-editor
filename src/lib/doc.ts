@@ -1,3 +1,4 @@
+import type { Area } from './area';
 import { noChoice, type Choice } from './exif';
 import type { Output } from './files';
 import type { Layer } from './mix';
@@ -33,6 +34,10 @@ export interface Transparency {
 }
 /** One color swapped for another, keeping lighter and darker shades of it. */
 export interface Recolor { on: boolean; from: string; to: string; tolerance: number }
+/** A blur along a line, or around a point given as fractions of the picture. Amount is 0 to 100, angle in degrees. Photos only. */
+export interface Smear { kind: 'none' | 'motion' | 'spin' | 'zoom'; amount: number; angle: number; x: number; y: number }
+/** Blurs what lies around `keep`. Photos only. */
+export interface Bokeh { amount: number; keep: Area | null }
 /** When something shows in a video, in seconds of the original. Without these, always. Photos ignore it. */
 export interface Timed { from?: number; to?: number }
 /** `time` is null for a photo. */
@@ -115,6 +120,11 @@ export interface Frame {
 export interface Doc {
   shape: Edits; upscale: Upscale; resize: Resize; adjust: Adjust; curves: Curves; effects: Effects; transparency: Transparency; recolor: Recolor;
   hide: HideBox[]; marks: Mark[]; text: TextItem[]; stamps: Stamp[]; frame: Frame; animation: Animation;
+  /** For photos only: color, looks, blur and sharpen change only this part. Null changes all of it. */
+  area: Area | null;
+  smear: Smear; bokeh: Bokeh;
+  /** How strongly noise is taken out, from 0 to 100. Photos only. */
+  denoise: number;
   /** For videos only. */
   clip: Clip; subtitles: Subtitles; music: Music[]; steady: Steady | null;
   /** For photos only: the details kept or written into the saved file. By default all are removed. */
@@ -146,6 +156,10 @@ export const defaultDoc: Doc = {
   effects: { look: 'none', level: 50, blur: 0, sharpen: 0, pixelate: 0, noise: 0, vignette: 0, glow: 0, preset: 'none', strength: 100, dark: '#1b1f5e', light: '#ffd9a0' },
   transparency: { remove: { on: false, color: '#ffffff', tolerance: 12, edgesOnly: true }, opacity: 100, fill: null },
   recolor: { on: false, from: '#ff0000', to: '#0000ff', tolerance: 20 },
+  area: null,
+  smear: { kind: 'none', amount: 30, angle: 0, x: 0.5, y: 0.5 },
+  bokeh: { amount: 0, keep: null },
+  denoise: 0,
   hide: [],
   marks: [],
   text: [],

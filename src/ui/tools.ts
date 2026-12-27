@@ -1,6 +1,6 @@
 import { defaultDoc, type Doc, type Effects } from '../lib/doc';
 
-export type ToolId = 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'green' | 'steady' | 'slideshow' | 'fade' | 'record' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips' | 'recolor' | 'code' | 'collage' | 'zip' | 'meta';
+export type ToolId = 'area' | 'motion' | 'bokeh' | 'denoise' | 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'green' | 'steady' | 'slideshow' | 'fade' | 'record' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips' | 'recolor' | 'code' | 'collage' | 'zip' | 'meta';
 export interface Tool { id: ToolId; name: string; group: string; words: string[]; for?: 'video' | 'both' }
 
 /** `words` are the things people look for. Search shows the matching one next to the tool. */
@@ -27,10 +27,14 @@ export const tools: Tool[] = [
   { id: 'split', name: 'Split into pieces', group: 'Shape', words: ['slice', 'tiles', 'cut into strips', 'Instagram grid', 'carousel', 'pixel size', 'custom cuts'] },
   { id: 'join', name: 'Join images', group: 'Shape', words: ['collage', 'merge', 'combine', 'side by side', 'stitch', 'sprite sheet', 'make a GIF', 'images to GIF', 'duplicate'] },
   { id: 'collage', name: 'Collage', group: 'Shape', words: ['free collage', 'photo collage', 'mood board', 'scrapbook', 'layout', 'combine photos', 'arrange pictures', 'picture grid'] },
+  { id: 'area', name: 'Select an area', group: 'Color and detail', words: ['selection', 'mask', 'lasso', 'marquee', 'magic wand', 'similar color', 'feather', 'soft edge', 'invert selection', 'part of the image', 'edit one area', 'local adjustment'] },
   { id: 'adjust', name: 'Adjust color', for: 'both', group: 'Color and detail', words: ['brightness', 'contrast', 'saturation', 'hue', 'warmth', 'temperature', 'lightness', 'highlights', 'shadows', 'exposure', 'vibrance', 'tint', 'whites', 'blacks', 'auto fix', 'automatic', 'histogram', 'enhance'] },
   { id: 'curves', name: 'Curves', for: 'both', group: 'Color and detail', words: ['tone curve', 'levels', 'RGB', 'black point', 'white point', 'color balance'] },
   { id: 'looks', name: 'Looks', for: 'both', group: 'Color and detail', words: ['grayscale', 'black and white', 'sepia', 'invert', 'negative', 'dither', 'posterize', 'threshold', 'filter', 'retro', 'presets', 'vintage', 'duotone', 'halftone', 'solarize', 'glitch', 'emboss', 'edges', 'outline drawing'] },
   { id: 'effects', name: 'Blur and sharpen', for: 'both', group: 'Color and detail', words: ['blur', 'sharpen', 'pixelate', 'mosaic', 'noise', 'grain', 'vignette', 'glow', 'bloom'] },
+  { id: 'motion', name: 'Motion and zoom blur', group: 'Color and detail', words: ['motion blur', 'speed blur', 'directional blur', 'radial blur', 'spin blur', 'zoom blur', 'panning'] },
+  { id: 'bokeh', name: 'Background blur', group: 'Color and detail', words: ['blur background', 'bokeh', 'portrait mode', 'depth of field', 'blur around', 'keep sharp', 'focus'] },
+  { id: 'denoise', name: 'Reduce noise', group: 'Color and detail', words: ['noise reduction', 'denoise', 'remove grain', 'grainy photo', 'despeckle', 'clean up', 'smooth', 'high ISO'] },
   { id: 'recolor', name: 'Replace a color', group: 'Color and detail', words: ['change color', 'swap color', 'recolor', 'color replacement'] },
   { id: 'green', name: 'Green screen', for: 'video', group: 'Color and detail', words: ['chroma key', 'blue screen', 'remove background', 'replace background', 'remove a color', 'virtual background', 'keying'] },
   { id: 'transparency', name: 'Transparency', group: 'Color and detail', words: ['remove background', 'remove white background', 'green screen', 'chroma key', 'remove color', 'add background', 'opacity', 'semitransparent', 'gradient background', 'picture background', 'soft edges', 'feather'] },
@@ -57,6 +61,10 @@ export const parts: Partial<Record<ToolId, (d: Doc) => Partial<Doc>>> = {
   resize: (d) => ({ resize: d.resize }),
   upscale: (d) => ({ upscale: d.upscale }),
   frame: (d) => ({ frame: d.frame }),
+  area: (d) => ({ area: d.area }),
+  motion: (d) => ({ smear: d.smear }),
+  bokeh: (d) => ({ bokeh: d.bokeh }),
+  denoise: (d) => ({ denoise: d.denoise }),
   adjust: (d) => ({ adjust: d.adjust }),
   curves: (d) => ({ curves: d.curves }),
   looks: (d) => ({ effects: { ...defaultDoc.effects, ...looks(d.effects) } }),

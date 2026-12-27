@@ -4,7 +4,7 @@ An editor for photos, videos, sound, text and PDF on one page, with a tab for ea
 
 ## What it does
 
-- Open JPG, PNG, WebP, AVIF, GIF, BMP, SVG, ICO, HEIC and TIFF, or an image as Base64 text.
+- Open JPG, PNG, WebP, AVIF, GIF, BMP, SVG, ICO, HEIC and TIFF, the preview picture in camera RAW files, or an image as Base64 text. Open a ZIP and take files out of it.
 - Open MP4, MOV, WebM and MKV videos. Play, trim, crop, rotate and resize them, change their speed or volume, or remove the sound.
 - Put text, a logo or drawings on a video, and cover or blur areas, for all of it or only between two times.
 - Take the shaking out of a video.
@@ -16,7 +16,7 @@ An editor for photos, videos, sound, text and PDF on one page, with a tab for ea
 - Write subtitles or open SRT and VTT files, retime them, draw them into the video, and save them.
 - Split a video, by hand, where it falls silent or where a new scene begins, leave parts out, or save the parts as separate files.
 - Join video clips, each with its own edits, straight or with fades between them. Open a video's sound in the audio editor.
-- Compress a video with a ready-made setup, to a quality, or to a file size in MB. Save it as AV1, a very slow but smallest AV1, WebM, MP4, MOV, MKV or GIF, or change only the kind of file without losing quality, or save frames as images, one, many or on a contact sheet.
+- Compress a video with a ready-made setup, to a quality, or to a file size in MB. Save it as AV1, a very slow but smallest AV1, WebM, MP4, MOV, MKV, GIF or animated WebP, or change only the kind of file without losing quality, or save frames as images, one, many or on a contact sheet.
 - Compress an image with a ready-made setup (AVIF, WebP or JPG), to a quality, or to a file size in KB. Save as JPG, PNG, WebP, AVIF, GIF, BMP or ICO.
 - Crop, also to a circle or by trimming empty edges, rotate, flip, straighten, resize by one side, by megapixels or to an exact size, and add borders, frames, shadows, space or rounded corners.
 - Make icons and a full favicon set.
@@ -27,10 +27,13 @@ An editor for photos, videos, sound, text and PDF on one page, with a tab for ea
 - Draw arrows, lines, boxes, ovals, highlights and freehand lines, and add numbered steps, speech bubbles and stickers.
 - Make colors transparent, hide private areas of any shape, add styled or curved text in your own font, a logo or a watermark. Pick any color from the image.
 - Turn photos into a video slideshow with fades, a slow zoom and music.
-- Edit an animated GIF and keep it moving, change its speed, or save its frames.
+- Make or edit an animated GIF, WebP or PNG: add, remove, reorder and time its frames, or save them.
+- See a photo's metadata, choose what to keep, and set its date, author, copyright and print resolution.
+- Limit color, looks, blur and sharpening to an area you select. Blur the background, add motion blur, or take out noise.
+- Make a free-form collage, or a QR code or barcode, and read the codes in a picture.
 - See dimensions and main colors, or copy an image as Base64.
 - Open MP3, M4A, AAC, WAV, FLAC, Ogg and Opus sounds. Trim, cut, copy and paste parts, zoom in, change volume, speed or pitch, fade, reverse, and save as Opus, MP3, M4A, WAV or FLAC.
-- Set a sound's loudness (LUFS), use an equalizer, echo or compressor, remove pauses and steady noise. Join, mix, split or record sounds, edit their tags and cover, make ringtones, or convert many at once.
+- Set a sound's loudness (LUFS), use an equalizer, echo or compressor, remove pauses and steady noise. Join, mix, split or record sounds, edit their tags and cover, make ringtones, or convert many at once. Cut and convert recordings of many hours.
 - Write or open plain text. Find and replace, also with patterns, change case, clean up lines, compare two texts, encode and hash, and check and format JSON, XML and CSV. See Markdown as a page and save it as HTML.
 - Make a PDF from pictures, or save its pages as pictures. Join, split and arrange pages, compress, sign, number, add a watermark, remove private parts for good, fill in forms, copy text, compare two versions, and add or remove a password.
 - Copy a picture or share it, choose light or dark, and use the keyboard for everything (press ? for the keys). Installed, it opens files from the system's Open with menu and takes what phones share.
@@ -44,7 +47,7 @@ An editor for photos, videos, sound, text and PDF on one page, with a tab for ea
 - PDFs are written with pdf-lib (the @cantoo version) and shown with pdf.js.
 - Image encoding uses MozJPEG, OxiPNG, libwebp and libaom, and HEIC opens with libheif, all built as WebAssembly. Their licences are in `licences.txt` in the build.
 - The AI upscaler runs a LocalSR model by Hermes Reisner (CC BY 4.0) on your graphics card through WebGPU.
-- Saved files leave out location and camera details.
+- Saved files leave out location and camera details, unless you choose to keep them.
 - The page's security policy tells the browser to refuse connections to other sites.
 
 ## Run it on your computer

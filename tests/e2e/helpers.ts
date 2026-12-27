@@ -68,3 +68,12 @@ export async function look(page: Page, bytes: Buffer, ...points: [number, number
     return { w: b.width, h: b.height, at: points.map(([u, v]) => [...x.getImageData(Math.min(b.width - 1, u * b.width), Math.min(b.height - 1, v * b.height), 1, 1).data]) };
   }, { bytes: [...bytes], points });
 }
+
+/** Drags over the preview, through points given as fractions of it. */
+export async function drag(page: Page, ...points: [number, number][]) {
+  const box = (await page.getByLabel(/^Preview of/).boundingBox())!, at = ([x, y]: [number, number]) => [box.x + x * box.width, box.y + y * box.height] as const;
+  await page.mouse.move(...at(points[0]));
+  await page.mouse.down();
+  for (const p of points.slice(1)) await page.mouse.move(...at(p), { steps: 4 });
+  await page.mouse.up();
+}
