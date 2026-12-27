@@ -3,27 +3,47 @@ import type { Channels } from '../sound';
 
 export interface Span { from: number; to: number }
 
-/** The stretches of at least `pause` seconds in which every channel stays under `threshold` dB, in seconds. */
-export function findSilences(source: Channels, rate: number, threshold: number, pause: number): Span[] {
-  const length = source[0].length, step = Math.max(1, Math.round(rate / 100)), floor = (10 ** (threshold / 20)) ** 2, out: Span[] = [];
-  let start: number | null = null;
-  const close = (end: number) => {
-    if (start !== null && (end - start) / rate >= pause) out.push({ from: start / rate, to: end / rate });
-    start = null;
-  };
-  for (let at = 0; at < length; at += step) {
-    const end = Math.min(length, at + step);
-    let most = 0;
-    for (const c of source) {
-      let sum = 0;
-      for (let i = at; i < end; i++) sum += c[i] * c[i];
-      most = Math.max(most, sum / (end - at));
-    }
-    if (most < floor) start ??= at;
-    else close(at);
+/** Finds the stretches of at least `pause` seconds in which every channel stays under `threshold` dB, from a sound that comes in pieces. */
+export class SilenceFinder {
+  private readonly out: Span[] = [];
+  private readonly step: number;
+  private readonly floor: number;
+  private at = 0; private filled = 0; private sums: number[] = []; private start: number | null = null;
+  constructor(private readonly rate: number, threshold: number, private readonly pause: number) {
+    this.step = Math.max(1, Math.round(rate / 100));
+    this.floor = 10 ** (threshold / 10);
   }
-  close(length);
-  return out;
+  private close(end: number) {
+    if (this.start !== null && (end - this.start) / this.rate >= this.pause) this.out.push({ from: this.start / this.rate, to: end / this.rate });
+    this.start = null;
+  }
+  private block() {
+    if (!this.filled) return;
+    if (Math.max(...this.sums) / this.filled < this.floor) this.start ??= this.at; else this.close(this.at);
+    this.at += this.filled;
+    this.filled = 0;
+    this.sums = [];
+  }
+  push(source: Channels) {
+    for (let at = 0; at < source[0].length;) {
+      const n = Math.min(this.step - this.filled, source[0].length - at);
+      source.forEach((c, k) => {
+        let sum = this.sums[k] ?? 0;
+        for (let i = at; i < at + n; i++) sum += c[i] * c[i];
+        this.sums[k] = sum;
+      });
+      at += n;
+      this.filled += n;
+      if (this.filled === this.step) this.block();
+    }
+  }
+  /** The stretches found, in seconds, once everything has been pushed. */
+  end(): Span[] { this.block(); this.close(this.at); return this.out; }
+}
+export function findSilences(source: Channels, rate: number, threshold: number, pause: number): Span[] {
+  const finder = new SilenceFinder(rate, threshold, pause);
+  finder.push(source);
+  return finder.end();
 }
 
 /** The parts to take out so that each pause is only `keep` seconds. At the start and end, half of that stays. */

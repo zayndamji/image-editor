@@ -31,7 +31,7 @@
   const toImage = $derived(fullMatrix(doc, item.w, item.h));
   // Before and after: the original in place of the edits while something is held, or left of a line.
   let held = $state(false), splitView = $state(false);
-  const changed = $derived(!item.video && !isUntouched(doc) && editor.tool !== 'compress');
+  const changed = $derived((item.video ? paints(doc) : !isUntouched(doc)) && editor.tool !== 'compress');
   const before = $derived(changed && (held || splitView));
   $effect(() => { void item.id; void editor.tool; untrack(() => { held = false; splitView = false; }); });
 
@@ -244,7 +244,7 @@
 <div class={['stage', { draw: editor.tool === 'hide' || !!editor.picking || (editor.tool === 'draw' && editor.drawing !== 'select') }]} onpointerdowncapture={pickFirst} bind:this={stage} bind:clientWidth={width} bind:clientHeight={height}
   {@attach onwheel} onpointerdown={press} onpointermove={moved} onpointerup={ended} onpointercancel={ended}>
   <div class={['image', { pixels: scale * devicePixelRatio >= 3 }]} style:left="{box.x}px" style:top="{box.y}px" style:width="{box.w}px" style:height="{box.h}px">
-    {#if item.video}<div class="moving" style:background={doc.resize.fill ?? '#000'}><div class="moving" style:clip-path={paints(doc) ? 'none' : clip}><VideoPicture {item} m={toImage.map((v) => v * scale) as Matrix} onpaint={() => { if (!finish) sketch = null; }} /></div></div>
+    {#if item.video}<div class="moving" style:background={doc.resize.fill ?? '#000'}><VideoPicture {item} {clip} before={!before ? 0 : held ? 100 : split} m={toImage.map((v) => v * scale) as Matrix} onpaint={() => { if (!finish) sketch = null; }} /></div>
     {:else}<canvas bind:this={canvas} aria-label="Preview of {item.name}"></canvas>{/if}
     {#if comparing && tried}
       <div class="after" style:clip-path="inset(0 0 0 {split}%)"><!-- svelte-ignore a11y_media_has_caption --><video src={tried.url} aria-label="Trial result" muted playsinline preload="auto" {@attach unloads} {@attach (el) => player.showAfter(el as HTMLVideoElement, tried.from)}></video></div>
@@ -255,10 +255,10 @@
       <div class="split" style:left="{split}%" onpointerdown={moveSplit}><i></i></div>
     {/if}
     {#if before}
-      <div class="original" style:clip-path={held ? 'none' : `inset(0 ${Math.max(0, 100 - ((split / 100) * size.w - sizes.inset.x - sizes.space.x) / sizes.inner.w * 100)}% 0 0)`}
+      {#if !item.video}<div class="original" style:clip-path={held ? 'none' : `inset(0 ${Math.max(0, 100 - ((split / 100) * size.w - sizes.inset.x - sizes.space.x) / sizes.inner.w * 100)}% 0 0)`}
         style:left="{(sizes.inset.x + sizes.space.x) * scale}px" style:top="{(sizes.inset.y + sizes.space.y) * scale}px" style:width="{sizes.inner.w * scale}px" style:height="{sizes.inner.h * scale}px">
         <Original {item} {doc} />
-      </div>
+      </div>{/if}
       {#if !held}<div class="split" style:left="{split}%" onpointerdown={moveSplit}><i></i></div>{/if}
     {/if}
     {#if editor.tool === 'hide'}

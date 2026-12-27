@@ -1,20 +1,34 @@
 <script lang="ts">
-  import { equalParts, joinPart, keptParts, keptSeconds, moveSplit, setKept, splitAt, type VideoPart } from '../lib/parts';
+  import { equalParts, joinPart, partsAt, partsWithout, keptParts, keptSeconds, moveSplit, setKept, splitAt, type VideoPart } from '../lib/parts';
   import { readTime, timeText } from '../lib/video';
+  import Slider from './Slider.svelte';
   import { player } from './player.svelte';
   import { editor, videoEngine, type Item } from './store.svelte';
 
   let { item }: { item: Item } = $props();
   const duration = $derived(item.video!.info.duration), clip = $derived(editor.view(item).clip), parts = $derived(clip.parts), apart = $derived(keptParts(item.doc.clip, duration, true));
-  let count = $state(2), note = $state(''), busy = $state(false), progress = $state(0), stop: AbortController | null = null;
+  let count = $state(2), note = $state(''), busy = $state(''), threshold = $state(-40), pause = $state(0.6), sensitivity = $state(50), progress = $state(0), stop: AbortController | null = null;
   const set = (label: string, next: VideoPart[]) => editor.edit(`parts-${label}`, (d, i) => (i === item ? { ...d, clip: { ...d.clip, parts: next } } : d));
   function split() {
     const next = splitAt(parts, duration, item.time);
     note = next === parts ? 'That is too close to a split or to the end.' : '';
     if (next !== parts) set(`split-${item.time}`, next);
   }
+  /** Fills the list below with parts found in the video, to look over before applying. */
+  async function find(what: 'quiet' | 'scenes') {
+    busy = what === 'quiet' ? 'Listening' : 'Looking for new scenes';
+    note = '';
+    progress = 0;
+    stop = new AbortController();
+    try {
+      const engine = await videoEngine(), watch = (p: number) => { progress = p; };
+      const found = what === 'quiet' ? partsWithout(duration, await engine.findQuiet(item.original, threshold, pause, watch, stop.signal), 0.1)
+        : partsAt(duration, await engine.findScenes(item.original, sensitivity, watch, stop.signal));
+      if (found.length) set(what, found); else note = what === 'quiet' ? 'There are no pauses that long and quiet.' : 'No new scenes were found.';
+    } catch (e) { if (!stop.signal.aborted) note = (e as Error).message; } finally { busy = ''; }
+  }
   async function saveApart() {
-    busy = true;
+    busy = 'Saving the parts';
     note = '';
     progress = 0;
     stop = new AbortController();
@@ -28,7 +42,7 @@
         if (files.reduce((sum, f) => sum + f.data.length, 0) > 1.5e9) throw new Error('These parts are too large for one zip. Compress the video first, or save fewer parts.');
       }
       editor.saveZip(files, `${base}-parts.zip`);
-    } catch (e) { if (!stop.signal.aborted) note = (e as Error).message; } finally { busy = false; }
+    } catch (e) { if (!stop.signal.aborted) note = (e as Error).message; } finally { busy = ''; }
   }
   $effect(() => () => stop?.abort());
 </script>
@@ -42,6 +56,16 @@
   <label class="field">Equal parts<input type="number" min="2" max="50" value={count} onchange={(e) => { const v = Math.round(e.currentTarget.valueAsNumber); if (v >= 2 && v <= 50 && duration / v > 0.2) count = v; else e.currentTarget.value = String(count); }}></label>
   <button onclick={() => { note = ''; set('even', equalParts(duration, count)); }}>Split evenly</button>
 </div>
+<details>
+  <summary>Find the parts for me</summary>
+  {#if item.video!.info.sound}
+    <Slider label="Quieter than" value={threshold} min={-70} max={-15} unit=" dB" onchange={(v) => (threshold = v)} />
+    <Slider label="For at least" value={pause} min={0.2} max={5} step={0.1} unit=" s" onchange={(v) => (pause = v)} />
+    <button onclick={() => find('quiet')} disabled={!!busy}>Leave out silent parts</button>
+  {/if}
+  <Slider label="Sensitivity" value={sensitivity} min={0} max={100} onchange={(v) => (sensitivity = v)} />
+  <button onclick={() => find('scenes')} disabled={!!busy}>Split at new scenes</button>
+</details>
 {#if parts.length}
   <ol>
     {#each parts as p, i}
@@ -58,7 +82,7 @@
 {/if}
 {#if note}<p role="alert">{note}</p>{/if}
 {#if busy}
-  <p class="soft">Saving the parts… {Math.round(progress * 100)}%</p>
+  <p class="soft">{busy}… {Math.round(progress * 100)}%</p>
   <progress value={progress} aria-label="Progress"></progress>
   <button onclick={() => stop?.abort()}>Stop</button>
 {:else if apart.length > 1}<button onclick={saveApart} disabled={!!editor.draft}>Save {apart.length} parts as separate files</button>{/if}
@@ -71,5 +95,6 @@
   li input[type='text'] { padding: 4px 8px; } .first { padding-left: 9px; font-variant-numeric: tabular-nums; }
   .show { border: 0; background: none; text-align: left; padding: 6px 0; font-variant-numeric: tabular-nums; } .show:hover { text-decoration: underline; }
   .join { border: 0; background: none; padding: 4px 8px; color: var(--soft); font-size: 17px; }
+  details { display: grid; gap: 12px; } summary { cursor: pointer; } details button { width: 100%; }
   p { margin: 0; } progress { width: 100%; height: 6px; accent-color: var(--accent); }
 </style>

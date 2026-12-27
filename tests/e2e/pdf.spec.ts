@@ -250,3 +250,18 @@ test('PDFs open and save with no connection, once the site has been visited', as
   expect(await words((await savePdf(page)).bytes)).toEqual(['alphaDRAFT']);
   await context.setOffline(false);
 });
+
+test('stops saving pages as pictures, and saves nothing', async ({ editor: page }) => {
+  await pdfTab(page);
+  await openPdfs(page, { name: 'long.pdf', buffer: await textPdf(...Array.from({ length: 150 }, (_, i) => `page ${i}`)) });
+  await tool(page, 'Pages to images');
+  let saved = 0;
+  page.on('download', () => saved++);
+  await page.getByRole('button', { name: 'Save all as zip' }).click();
+  await expect(page.getByText(/^Page \d+ of 150$/).first()).toBeVisible();
+  await page.locator('footer').getByRole('button', { name: 'Stop' }).click();
+  await expect(page.getByRole('button', { name: 'Save all as zip' })).toBeEnabled();
+  await expect(page.locator('footer').getByRole('button', { name: 'Stop' })).toHaveCount(0);
+  await page.waitForTimeout(300);
+  expect(saved).toBe(0);
+});

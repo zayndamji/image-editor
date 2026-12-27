@@ -21,6 +21,7 @@
   // The page's title says how far it is, for when another window is in front.
   $effect(() => { const busy = item.working && item.video; document.title = busy ? `${Math.round(item.progress * 100)}%, Media editor` : 'Media editor'; return () => { document.title = 'Media editor'; }; });
   const all = $derived(editor.items.length > 1 && editor.items.every((i) => i.current) ? { before: editor.items.reduce((n, i) => n + i.size, 0), after: editor.items.reduce((n, i) => n + i.current!.data.blob.size, 0) } : null);
+  const waiting = $derived(editor.items.filter((i) => i.working));
   const made = $derived(item.current), r = $derived(made?.data), out = $derived(layout(item.doc, item.w, item.h).out);
 </script>
 
@@ -29,7 +30,7 @@
   <div class="row stop"><progress value={item.progress} aria-label="Progress"></progress><button onclick={() => editor.stopUpscale(item)}>Stop</button></div>
 {:else if item.working && item.video}<p class="soft">Working… {Math.round(item.progress * 100)}%{left === null ? '' : `, ${lasts(left)} left`}</p>
   <div class="row stop"><progress value={item.progress} aria-label="Progress"></progress>{#if editor.tool !== 'compress'}<button onclick={() => editor.stop(item)}>Stop</button>{/if}</div>
-{:else if item.working}<p class="soft">Working…</p>
+{:else if item.working}<div class="row stop"><p class="soft">Working…</p>{#if waiting.length < 2}<button onclick={() => editor.stop(item)}>Stop</button>{/if}</div>
 {:else if made && r}
   <p class="result" role="status"><b>{fileSize(r.blob.size)}</b> {item.size ? `${savedText(item.size, r.blob.size)} ` : ''}<br>
     <span class="soft">{#if item.size}{`was ${fileSize(item.size)} ${formatName[item.format]}, now `}{/if}{formatName[made.to]}, {r.width} × {r.height} px{#if item.video}{#if r.value}, {rateText(r.value)}{/if}{:else if made.output?.mode === 'size' && !r.kept}, {['png', 'gif'].includes(made.to) ? `${r.value} colors` : `quality ${r.value}`}{/if}</span></p>
@@ -53,6 +54,9 @@
   {:else if !item.video}<button onclick={async () => { copied = await editor.copy(); setTimeout(() => (copied = false), 2500); }} disabled={!!editor.draft || item.working}>{copied ? 'Copied' : 'Copy'}</button>{/if}
   <button class="main" onclick={() => editor.save()} disabled={!!editor.draft || !(item.changed || item.fresh) || item.working}>Save</button>
 </div>
+{#if waiting.length > 1}
+  <div class="row stop"><p class="soft" role="status">{waiting.length} of {editor.items.length} still being made</p><button onclick={() => editor.stop(...waiting)}>Stop all</button></div>
+{/if}
 {#if editor.items.length > 1}
   <button class="all" onclick={() => editor.saveAll()} disabled={!!editor.draft || !editor.items.some((i) => i.changed || i.fresh)}>Save all {editor.items.length} as a zip</button>
 {/if}

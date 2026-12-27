@@ -12,7 +12,7 @@ function answer(id: number, blob: Blob | null) {
   waiting.delete(id);
   if (waiting.size) return;
   clearTimeout(rest);
-  rest = setTimeout(() => { worker?.terminate(); worker = null; }, 5000);
+  rest = setTimeout(() => { worker?.terminate(); worker = null; }, 1000);
 }
 function start(): Worker {
   const made = new PictureWorker();

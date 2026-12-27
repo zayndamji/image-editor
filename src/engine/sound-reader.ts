@@ -1,4 +1,5 @@
 import { ALL_FORMATS, AudioSampleSink, BlobSource, Input, type AudioSample, type InputAudioTrack } from 'mediabunny';
+import { SilenceFinder, type Span } from '../lib/audio/silence';
 import { Resampler, type Channels } from '../lib/sound';
 
 /** The samples of a decoded piece, one array for each channel. */
@@ -15,6 +16,23 @@ async function soundTrack(file: Blob): Promise<InputAudioTrack> {
   return track;
 }
 export const soundSeconds = async (file: Blob) => (await soundTrack(file)).computeDuration();
+
+/** Where its sound stays under `threshold` dB for at least `pause` seconds, in seconds from the start of the file. */
+export async function quietSpans(file: Blob, threshold: number, pause: number, progress: (share: number) => void): Promise<Span[]> {
+  const track = await soundTrack(file), seconds = await track.computeDuration();
+  let finder: SilenceFinder | null = null, at = 0;
+  for await (const s of new AudioSampleSink(track).samples()) {
+    finder ??= new SilenceFinder(s.sampleRate, threshold, pause);
+    // A gap in the sound is silent too.
+    const gap = Math.round((s.timestamp - at) * s.sampleRate);
+    if (gap > s.sampleRate / 100) finder.push([new Float32Array(gap)]);
+    at = Math.max(at, s.timestamp) + s.duration;
+    finder.push(samplesOf(s));
+    s.close();
+    progress(Math.min(1, at / seconds));
+  }
+  return finder?.end() ?? [];
+}
 
 /** Reads a sound file in stereo at a chosen rate, as many samples at a time as asked for, so a long one never fills the memory. */
 export class SoundReader {

@@ -46,3 +46,28 @@ test('shows a picture behind it, together with a color change and a look', async
   expect(Math.max(...at[4].slice(0, 3)) - Math.min(...at[4].slice(0, 3))).toBeLessThan(10);
   near(at[6], at[4], 14);
 });
+
+test('shows the original while a button is held, or left of a line', async ({ editor: page }) => {
+  await openVideo(page, 'green.webm');
+  await tool(page, 'Looks');
+  await expect(page.getByRole('button', { name: 'See original' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Invert', exact: true }).click();
+  // The corners on the screen: left, then right. The green is bright, and its opposite is a purple.
+  const seen = async () => {
+    const stage = page.locator('.stage .image'), shot = await stage.screenshot(), box = (await stage.boundingBox())!;
+    return page.evaluate(async ({ data, w }) => {
+      const m = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))])), x = new OffscreenCanvas(m.width, m.height).getContext('2d')!;
+      x.drawImage(m, 0, 0);
+      return [0.08, 0.92].map((u) => { const [r, g] = x.getImageData(m.width * u, m.height * 0.2, 1, 1).data; return g > r ? 'before' : 'after'; }).join(' ') + (w ? '' : '!');
+    }, { data: shot.toString('base64'), w: box.width });
+  };
+  await expect.poll(seen).toBe('after after');
+  const hold = page.getByRole('button', { name: 'See original' });
+  await hold.hover();
+  await page.mouse.down();
+  await expect.poll(seen).toBe('before before');
+  await page.mouse.up();
+  await expect.poll(seen).toBe('after after');
+  await page.getByRole('button', { name: 'Split view' }).click();
+  await expect.poll(seen).toBe('before after');
+});

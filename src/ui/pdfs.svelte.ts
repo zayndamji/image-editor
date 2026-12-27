@@ -170,11 +170,12 @@ async function asPicture(mark: Mark): Promise<Mark> {
 }
 
 /** A picture of each page with a box on it, unturned, with the boxes painted black. It takes the page's place in the file. */
-async function paintCovered(file: PdfFile, state: PdfState): Promise<Record<number, Uint8Array>> {
+async function paintCovered(file: PdfFile, state: PdfState, signal?: AbortSignal): Promise<Record<number, Uint8Array>> {
   const pictures: Record<number, Uint8Array> = {}, canvas = new OffscreenCanvas(1, 1);
   for (const page of state.pages) {
     const covers = state.covers?.filter((c) => c.page === page.id);
     if (!covers?.length) continue;
+    signal?.throwIfAborted();
     const { reader } = file.sources[page.src], { box: [x0, y0, x1, y1], rotate } = reader.pages[page.index];
     await reader.fill(file.answers(page.src, state.values ?? {}));
     await reader.draw(page.index, canvas, pageScale(x1 - x0, y1 - y0, 200), (360 - rotate) % 360).done;
@@ -205,6 +206,15 @@ class Pdfs {
   pen = $state({ mode: 'text' as 'text' | 'draw' | 'picture', text: '', size: 16, color: '#1a1a1a', width: 2, pictureWidth: 160, picture: null as { name: string; bytes: Uint8Array; width: number; height: number } | null });
   /** What is being worked on, in words, or nothing. */
   busy = $state('');
+  private stopper: AbortController | null = null;
+  /** Stops what `busy` names. Nothing is saved or changed. */
+  stop() { this.stopper?.abort(); }
+  /** Work that can be stopped. Only one at a time. */
+  private async work(name: string, job: (signal: AbortSignal) => Promise<void>) {
+    const stopper = this.stopper = new AbortController();
+    this.busy = name;
+    try { await job(stopper.signal); } catch (e) { if (!stopper.signal.aborted) throw e; } finally { if (this.stopper === stopper) { this.stopper = null; this.busy = ''; } }
+  }
   /** Counts up when everything is closed, so that work still running gives up. */
   private session = 0;
 
@@ -269,15 +279,14 @@ class Pdfs {
   }
   async makeFromImages() {
     const session = this.session;
-    this.busy = 'Making the PDF';
-    try {
+    await this.work('Making the PDF', async (signal) => {
       const pictures = this.images.map(({ bytes, width, height, turn }) => ({ bytes, width, height, turn }));
-      const bytes = await (await writing()).writePdf('imagesToPdf', pictures, $state.snapshot(this.imagePage));
+      const bytes = await (await writing()).writePdfUntil(signal, 'imagesToPdf', pictures, $state.snapshot(this.imagePage));
       const source = await this.read('images.pdf', bytes);
-      if (session !== this.session) return source.reader.close();
+      if (session !== this.session || signal.aborted) return source.reader.close();
       for (const i of [...this.images]) this.removeImage(i.id);
       this.add(new PdfFile(source.name, source, true), true);
-    } finally { this.busy = ''; }
+    });
   }
 
   remove(file: PdfFile) {
@@ -354,11 +363,11 @@ class Pdfs {
     return (await this.read(file.name, await this.output(file, state), password)).reader;
   }
   /** The file as it would be saved. */
-  async output(file: PdfFile, state = file.state): Promise<Uint8Array<ArrayBuffer>> {
+  async output(file: PdfFile, state = file.state, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
     if (isUntouched(state, file.sources[0].reader.pages.length)) return file.sources[0].bytes.slice() as Uint8Array<ArrayBuffer>;
     const sources = file.sources.map(({ bytes, password }) => ({ bytes, password }));
     const marks = state.marks && await Promise.all(state.marks.map(asPicture));
-    const made = await (await writing()).writePdf('build', sources, { ...state, marks }, await paintCovered(file, state));
+    const made = await (await writing()).writePdfUntil(signal, 'build', sources, { ...state, marks }, await paintCovered(file, state, signal));
     // Compressing alone never makes a file larger.
     const plain = isUntouched({ ...state, compress: null }, file.sources[0].reader.pages.length);
     return plain && made.length >= sources[0].bytes.length ? sources[0].bytes.slice() as Uint8Array<ArrayBuffer> : made;
@@ -380,24 +389,23 @@ class Pdfs {
     } finally { if (!own) reader.close(); }
   }
   async saveSelected(file: PdfFile) {
-    this.busy = 'Saving';
-    try {
+    await this.work('Saving', async (signal) => {
       const pages = file.state.pages.filter((p) => file.selected.has(p.id));
-      this.put(new Blob([await this.output(file, { ...file.state, pages })], { type: 'application/pdf' }), `${baseName(file.name)}-pages.pdf`);
-    } finally { this.busy = ''; }
+      this.put(new Blob([await this.output(file, { ...file.state, pages }, signal)], { type: 'application/pdf' }), `${baseName(file.name)}-pages.pdf`);
+    });
   }
   /** One file for each group of page places, all in a zip. */
   async split(file: PdfFile, groups: number[][]) {
     const session = this.session, state = file.state, files: Record<string, Uint8Array> = {};
-    try {
+    await this.work('Splitting', async (signal) => {
       for (const [i, group] of groups.entries()) {
         this.busy = `File ${i + 1} of ${groups.length}`;
-        files[pageName(file.name, i + 1, groups.length, 'pdf').replace('-page-', '-part-')] = await this.output(file, { ...state, pages: group.map((at) => state.pages[at]) });
+        files[pageName(file.name, i + 1, groups.length, 'pdf').replace('-page-', '-part-')] = await this.output(file, { ...state, pages: group.map((at) => state.pages[at]) }, signal);
         if (session !== this.session) return;
       }
       const { zipSync } = await import('fflate');
       this.put(new Blob([zipSync(files, { level: 0 })], { type: 'application/zip' }), `${baseName(file.name)}-split.zip`);
-    } finally { this.busy = ''; }
+    });
   }
   private put(data: Blob, name: string) {
     const url = URL.createObjectURL(data);
@@ -408,23 +416,22 @@ class Pdfs {
     const file = this.chosen;
     if (!file || this.busy) return;
     const state = file.state;
-    this.busy = 'Saving';
-    try {
-      this.put(new Blob([await this.output(file, state)], { type: 'application/pdf' }), `${baseName(file.name)}.pdf`);
+    await this.work('Saving', async (signal) => {
+      this.put(new Blob([await this.output(file, state, signal)], { type: 'application/pdf' }), `${baseName(file.name)}.pdf`);
       file.saved = state;
-    } catch (e) { tabs.message = `The PDF could not be saved. ${e instanceof Error ? e.message : ''}`; } finally { this.busy = ''; }
+    }).catch((e) => { tabs.message = `The PDF could not be saved. ${e instanceof Error ? e.message : ''}`; });
   }
   /** Draws pages of the edited file and saves them as pictures, several in a zip. */
   async savePictures(file: PdfFile) {
     const session = this.session, { type, dpi, which, page } = this.picture, extension = type === 'png' ? 'png' : 'jpg';
-    this.busy = 'Making pictures';
     let reader: Reader | null = null;
-    try {
+    await this.work('Making pictures', async (signal) => {
       reader = await this.reopen(file);
       const total = reader.pages.length, wanted = which === 'one' ? [page - 1] : reader.pages.map((_, i) => i).filter((i) => which === 'all' || file.selected.has(file.state.pages[i].id));
       const made: [string, Blob][] = [], canvas = new OffscreenCanvas(1, 1);
       for (const i of wanted) {
         if (session !== this.session) return;
+        signal.throwIfAborted();
         this.busy = `Page ${made.length + 1} of ${wanted.length}`;
         const { box: [x0, y0, x1, y1] } = reader.pages[i];
         await reader.draw(i, canvas, pageScale(x1 - x0, y1 - y0, dpi)).done;
@@ -436,10 +443,7 @@ class Pdfs {
       const { zipSync } = await import('fflate');
       const entries = await Promise.all(made.map(async ([name, blob]) => [name, new Uint8Array(await blob.arrayBuffer())] as const));
       this.put(new Blob([zipSync(Object.fromEntries(entries), { level: 0 })], { type: 'application/zip' }), `${baseName(file.name)}-pages.zip`);
-    } finally {
-      reader?.close();
-      this.busy = '';
-    }
+    }).finally(() => reader?.close());
   }
 }
 export const pdfs = new Pdfs();

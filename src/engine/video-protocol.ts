@@ -3,6 +3,7 @@ import type { Output, VideoFormat } from '../lib/files';
 import type { Layer } from '../lib/mix';
 import type { Motion } from '../lib/steady';
 import type { SlideOptions } from '../lib/slides';
+import type { Span } from '../lib/audio/silence';
 import type { VideoInfo } from '../lib/video';
 
 // Pictures cross as bitmaps, and the page makes the files.
@@ -30,6 +31,10 @@ export type VideoJob =
   | { type: 'frame'; time: number; doc: Doc; info: VideoInfo }
   /** How the camera shook, frame by frame. */
   | { type: 'shake' }
+  /** The stretches of its sound that stay under `threshold` dB for at least `pause` seconds. */
+  | { type: 'quiet'; file: Blob; threshold: number; pause: number }
+  /** The times at which a new scene begins. */
+  | { type: 'scenes'; sensitivity: number }
   /** A video made of pictures. */
   | { type: 'slides'; pictures: Blob[]; options: SlideOptions; music: SlideMusic | null }
   /** Several frames with the edits, `width` wide, each sent as a `thumb`. */
@@ -44,5 +49,5 @@ export type FromVideoWorker =
   | { type: 'progress'; share: number }
   | { type: 'chunk'; attempt: number; position: number; bytes: Uint8Array<ArrayBuffer> }
   | { type: 'thumb'; index: number; bitmap: ImageBitmap }
-  | { type: 'done'; result: VideoOpened | VideoMade | ImageBitmap | Shaking | number | null }
+  | { type: 'done'; result: VideoOpened | VideoMade | ImageBitmap | Shaking | Span[] | number[] | number | null }
   | { type: 'error'; message: string };

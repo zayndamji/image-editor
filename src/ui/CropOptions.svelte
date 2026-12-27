@@ -10,7 +10,7 @@
   let { item, doc, ratio = $bindable() }: { item: Item; doc: Doc; ratio: number | null } = $props();
   const full = $derived(orientedSize(item.w, item.h, doc.shape.turns));
   const crop = $derived(roundCrop(effectiveCrop(doc.shape, item.w, item.h), doc.shape.angle !== 0));
-  const ratios = $derived<[string, number | null][]>([['Free', null], ['Original', full.w / full.h], ['1:1', 1], ['4:3', 4 / 3], ['3:2', 3 / 2], ['16:9', 16 / 9], ['3:4', 3 / 4], ['2:3', 2 / 3], ['9:16', 9 / 16], ['4:5', 4 / 5]]);
+  const ratios = $derived<[string, number | null][]>([['Free', null], ['Original', full.w / full.h], ['1:1', 1], ['4:3', 4 / 3], ['3:2', 3 / 2], ['16:9', 16 / 9], ['3:4', 3 / 4], ['2:3', 2 / 3], ['9:16', 9 / 16], ['4:5', 4 / 5], ['5:4', 5 / 4]]);
   let chosen = $state('Free'), wide = $state(5), high = $state(7), note = $state('');
   const shown = $derived(doc.shape.circle ? 'Circle' : chosen);
 
@@ -71,7 +71,8 @@
 {/if}
 
 <style>
-  fieldset { display: flex; flex-wrap: wrap; gap: 6px; }
+  fieldset { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  fieldset button { padding-inline: 4px; }
   summary { cursor: pointer; }
   .own { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; align-items: end; margin-top: 10px; }
   p { margin: 0; }

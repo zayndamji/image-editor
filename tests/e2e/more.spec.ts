@@ -127,3 +127,22 @@ test('says what to do when a format makes the file larger', async ({ editor: pag
   await compress(page, 'bmp');
   await expect(page.getByText(/^This is larger than the original/)).toBeVisible();
 });
+
+test('stops one photo or all of them, and asks for nothing they had not finished', async ({ editor: page }) => {
+  const buffer = await picture(page, 4000, 3000);
+  await open(page, ...[1, 2, 3, 4, 5, 6].map((n) => ({ name: `big${n}.jpg`, buffer })));
+  await page.getByLabel('Format').selectOption('avif');
+  await page.getByRole('button', { name: /^Convert all to AVIF|^Compress all/ }).click();
+  await page.getByRole('button', { name: 'Stop all' }).click();
+  await expect(page.getByText('Working…')).toHaveCount(0);
+  await expect(page.getByText('Nothing to save yet')).toBeVisible();
+  await page.getByRole('button', { name: 'Only this image' }).click();
+  await page.locator('footer').getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(page.getByText('Working…')).toHaveCount(0);
+  await expect(page.locator('footer')).toContainText('original');
+  // It still works afterwards.
+  await page.getByLabel('Format').selectOption('jpeg');
+  await page.getByRole('button', { name: 'Only this image' }).click();
+  await done(page);
+  await expect(page.locator('footer')).toContainText(/smaller|larger/);
+});

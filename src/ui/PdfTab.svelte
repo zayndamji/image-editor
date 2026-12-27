@@ -83,6 +83,7 @@
       <label class="field">Margins<select bind:value={() => pdfs.imagePage.margin, (margin: number) => (pdfs.imagePage.margin = margin)}>
         {#each Object.entries(margins) as [name, points]}<option value={points}>{name}</option>{/each}</select></label>
       {@render picker('Add pictures')}
+      {#if pdfs.busy}<button onclick={() => pdfs.stop()}>Stop</button>{/if}
       <button class="main" onclick={make} disabled={!pdfs.images.length || !!pdfs.busy}>{pdfs.busy || 'Make PDF'}</button>
       <p class="soft">{pdfs.images.length ? `${pdfs.images.length} ${pdfs.images.length === 1 ? 'page' : 'pages'}. Drag a picture or use its arrows to reorder.` : 'JPG pictures go in without being encoded again.'}</p>
     {:else if !file}<p class="soft">Options appear here once a PDF is open.</p>
@@ -115,6 +116,7 @@
     <div class="row">
       <button onclick={() => file.undo()} disabled={!file.canUndo}>Undo</button>
       <button onclick={() => file.redo()} disabled={!file.canRedo}>Redo</button>
+      {#if pdfs.busy}<button onclick={() => pdfs.stop()}>Stop</button>{/if}
       <button class="main" onclick={() => pdfs.save()} disabled={!!pdfs.busy}>{pdfs.busy || 'Save'}</button>
     </div>
   {/if}

@@ -414,9 +414,11 @@ class Editor {
   /** Stops the upscaler and takes it off this image. */
   stopUpscale(item: Item) { this.change(() => { item.doc = { ...item.doc, upscale: noUpscale }; }); }
   /** Stops making a video. If it was being compressed, that request goes too. */
-  stop(item: Item) {
-    item.stop();
-    if (item.output && !item.current) this.change(() => { item.output = null; });
+  /** Stops making files. What was asked for but not finished is taken back, and finished ones stay. */
+  stop(...items: Item[]) {
+    for (const i of items) i.stop();
+    const undone = items.filter((i) => i.output && !i.current);
+    if (undone.length) this.change(() => { for (const i of undone) i.output = null; });
   }
   saveZip(files: { name: string; data: Uint8Array }[], name: string) {
     zip(Object.fromEntries(files.map((f) => [f.name, [f.data, { level: 0 }] as const])), (error, data) => {

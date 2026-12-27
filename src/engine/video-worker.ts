@@ -10,6 +10,7 @@ import { layout } from '../lib/layout';
 import { layerEnd, layerGain, mixInto } from '../lib/mix';
 import { placeAt, playlist, resultSeconds, shade, stepSeconds, type Step } from '../lib/playlist';
 import { gain, Resampler, Stretcher, type Channels } from '../lib/sound';
+import { SceneFinder, sceneSize } from '../lib/scenes';
 import { measure, pyramid, type Grey } from '../lib/steady';
 import { slideshowSeconds } from '../lib/slides';
 import { aimBelow, containSize, evenSize, formatShare, nextBitrate, nextQuantizer, poorest, quantizerFor, shareOfOriginal, soundRateFor, videoBitrate, type VideoInfo } from '../lib/video';
@@ -19,7 +20,7 @@ import rampPq from './ramp-pq.mp4?inline';
 import rampPqAvc from './ramp-pq-h264.mp4?inline';
 import { obeysQuantizer } from './quantizer';
 import { writeSlides } from './slides';
-import { samplesOf, SoundReader, soundSeconds } from './sound-reader';
+import { quietSpans, samplesOf, SoundReader, soundSeconds } from './sound-reader';
 import { painter } from './video-paint';
 import { onlySound, type FromVideoWorker, type JoinPart, type ToVideoWorker, type Shaking, type VideoJob, type VideoMade, type VideoOpened } from './video-protocol';
 
@@ -469,6 +470,20 @@ async function shake(size: number): Promise<Shaking> {
   return out;
 }
 
+async function scenes(size: number, sensitivity: number): Promise<number[]> {
+  const track = await pictureTrack(openInput(size)), duration = await track.computeDuration(), { w, h } = sceneSize, finder = new SceneFinder();
+  const ctx = new OffscreenCanvas(w, h).getContext('2d', { alpha: false, willReadFrequently: true })!;
+  ctx.imageSmoothingQuality = 'medium';
+  for await (const sample of new VideoSampleSink(track).samples()) {
+    const time = sample.timestamp;
+    sample.draw(ctx, 0, 0, w, h);
+    sample.close();
+    finder.push(time, ctx.getImageData(0, 0, w, h).data);
+    send({ type: 'progress', share: Math.min(1, time / duration) });
+  }
+  return finder.cuts(sensitivity);
+}
+
 async function slides({ pictures, options: o, music }: Of<'slides'>): Promise<VideoMade> {
   const can = (codec: 'avc' | 'vp9') => canEncodeVideo(codec, { width: o.w, height: o.h, quality: new Quality({ bitrate: videoBitrate(75, o.w, o.h, 30) }) });
   const to = (await can('avc')) ? 'mp4' as const : (await can('vp9')) ? 'webm' as const : null;
@@ -631,7 +646,7 @@ self.onmessage = async ({ data }: MessageEvent<ToVideoWorker>) => {
   }
   const { job, sizes } = data, [size] = sizes;
   try {
-    const result = job.type === 'shake' ? await shake(size) : job.type === 'slides' ? await slides(job) : job.type === 'sound' ? await soundSeconds(job.file) : job.type === 'open' ? await open(job, size) : job.type === 'frame' ? await frame(job, size) : job.type === 'frames' ? (await frames(job, size), null) : job.type === 'convert' ? await convert(job, size) : job.type === 'join' ? await join(job, sizes) : (await thumbs(job, size), null);
+    const result = job.type === 'shake' ? await shake(size) : job.type === 'scenes' ? await scenes(size, job.sensitivity) : job.type === 'quiet' ? await quietSpans(job.file, job.threshold, job.pause, (share) => send({ type: 'progress', share })) : job.type === 'slides' ? await slides(job) : job.type === 'sound' ? await soundSeconds(job.file) : job.type === 'open' ? await open(job, size) : job.type === 'frame' ? await frame(job, size) : job.type === 'frames' ? (await frames(job, size), null) : job.type === 'convert' ? await convert(job, size) : job.type === 'join' ? await join(job, sizes) : (await thumbs(job, size), null);
     send({ type: 'done', result }, result instanceof ImageBitmap ? [result] : result && typeof result === 'object' && 'poster' in result ? [result.poster] : []);
   } catch (e) { send({ type: 'error', message: e instanceof Error ? e.message : String(e) }); }
 };

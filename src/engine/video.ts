@@ -1,4 +1,5 @@
 import { drawn, pictureFile } from './picture-file';
+import type { Span } from '../lib/audio/silence';
 import type { Doc, Settings } from '../lib/doc';
 import { mimeType, type Output, type VideoFormat } from '../lib/files';
 import { ShakePath } from '../lib/steady';
@@ -97,6 +98,9 @@ export const joinVideos = (clips: ({ file: Blob } & JoinPart)[], { turn, seconds
 /** Makes a video of pictures, one after another. */
 export const makeSlides = (pictures: Blob[], options: SlideOptions, music: SlideMusic | null, progress: (share: number) => void, signal: AbortSignal) =>
   make([], { type: 'slides', pictures, options, music }, progress, signal);
+export const findQuiet = (file: Blob, threshold: number, pause: number, progress: (share: number) => void, signal: AbortSignal) =>
+  run<Span[]>([], { type: 'quiet', file, threshold, pause }, { progress, signal });
+export const findScenes = (file: Blob, sensitivity: number, progress: (share: number) => void, signal: AbortSignal) => run<number[]>(file, { type: 'scenes', sensitivity }, { progress, signal });
 export async function measureShaking(file: Blob, progress: (share: number) => void, signal: AbortSignal) {
   const { times, motions } = await run<Shaking>(file, { type: 'shake' }, { progress, signal });
   return new ShakePath(crypto.randomUUID(), times, motions);

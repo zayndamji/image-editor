@@ -14,6 +14,28 @@ export function splitAt(parts: VideoPart[], duration: number, time: number): Vid
 export const equalParts = (duration: number, count: number): VideoPart[] =>
   Array.from({ length: count }, (_, i) => ({ from: (duration * i) / count, to: (duration * (i + 1)) / count, keep: true }));
 
+/** Splits at each of these times. */
+export const partsAt = (duration: number, times: number[]): VideoPart[] => {
+  const next = times.reduce<VideoPart[]>((parts, t) => splitAt(parts, duration, t), []);
+  return next.length > 1 ? next : [];
+};
+/** Leaves these stretches out, except for `margin` seconds at each side where something goes on. */
+export function partsWithout(duration: number, spans: { from: number; to: number }[], margin: number): VideoPart[] {
+  const out: VideoPart[] = [], add = (from: number, to: number, keep: boolean) => { if (to - from > 0.001) out.push({ from, to, keep }); };
+  let at = 0;
+  for (const s of spans) {
+    let from = s.from < least ? 0 : s.from + margin;
+    const to = s.to > duration - least ? duration : s.to - margin;
+    if (from - at < least) from = at; // too short to be a part
+    if (to - from < least) continue;
+    add(at, from, true);
+    add(from, to, false);
+    at = to;
+  }
+  if (duration - at < least && out.length) out.at(-1)!.to = duration; else add(at, duration, true);
+  return out.some((p) => p.keep) && out.some((p) => !p.keep) ? out : [];
+}
+
 /** Keeps a part or leaves it out. The last one that is kept always stays. */
 export function setKept(parts: VideoPart[], index: number, keep: boolean): VideoPart[] {
   const next = parts.map((p, i) => (i === index ? { ...p, keep } : p));

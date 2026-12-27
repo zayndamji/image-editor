@@ -74,3 +74,32 @@ test('splits into equal parts, and joins them again', async ({ editor: page }) =
   await page.getByRole('button', { name: 'Join part 2 to the one before' }).click();
   await expect(page.getByLabel(/^Keep part/)).toHaveCount(3);
 });
+
+// talk.webm is 6 seconds long. It is silent from 1.5 to 3.5 seconds, and shows something else from 3 seconds on.
+test('leaves out the silent parts it finds', async ({ editor: page }) => {
+  await openVideo(page, 'talk.webm');
+  await tool(page, 'Cut and split');
+  await page.getByText('Find the parts for me').click();
+  await page.getByRole('button', { name: 'Leave out silent parts' }).click();
+  await expect(page.getByLabel(/^Keep part/)).toHaveCount(3);
+  await expect(page.getByLabel('Keep part 2')).not.toBeChecked();
+  await expect(page.getByLabel('Part 2 starts at')).toHaveValue('0:01.6');
+  await expect(page.getByLabel('Part 3 starts at')).toHaveValue('0:03.4');
+  await apply(page);
+  const heard = await hear(page, (await save(page)).bytes);
+  expect(Math.abs(heard.seconds - 4.2)).toBeLessThan(0.15);
+});
+
+test('splits where a new scene begins, and says so when there is none', async ({ editor: page }) => {
+  await openVideo(page, 'talk.webm');
+  await tool(page, 'Cut and split');
+  await page.getByText('Find the parts for me').click();
+  await page.getByRole('button', { name: 'Split at new scenes' }).click();
+  await expect(page.getByLabel(/^Keep part/)).toHaveCount(2);
+  await expect(page.getByLabel('Part 2 starts at')).toHaveValue('0:03.0');
+  await openVideo(page, 'green.webm');
+  await page.getByRole('button', { name: /^green\.webm/ }).click();
+  await page.getByText('Find the parts for me').click();
+  await page.getByRole('button', { name: 'Split at new scenes' }).click();
+  await expect(page.getByText('No new scenes were found.')).toBeVisible();
+});
