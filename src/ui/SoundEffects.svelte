@@ -37,6 +37,9 @@
   <Slider label="Quieter than" value={pauses.threshold} min={-70} max={-15} step={1} unit="dB" onchange={(v) => sound.try({ ...pauses, threshold: v })} />
   <Slider label="Shortest pause" value={pauses.pause} min={0.1} max={5} step={0.1} unit="s" onchange={(v) => sound.try({ ...pauses, pause: v, keep: Math.min(pauses.keep, v) })} />
   <Slider label="Pause to leave" value={pauses.keep} min={0} max={2} step={0.05} unit="s" onchange={(v) => sound.try({ ...pauses, keep: v, pause: Math.max(pauses.pause, v) })} />
+  {#if draft?.type === 'shorten'}
+    <p role="status">{sound.drawn !== draft ? 'Looking for pauses…' : sound.nothingToCut ? 'No pauses that long and quiet were found.' : `Takes out ${timeText(sound.shorter)}.`}</p>
+  {/if}
   <p class="soft">Pauses at the very start and end are cut to half of what you leave.</p>
 {:else if tool === 'noise'}
   <p class="soft">For steady noise such as hiss, hum or a fan. It does not remove other voices or sudden sounds.</p>

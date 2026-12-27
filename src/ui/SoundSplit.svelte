@@ -6,7 +6,9 @@
 
   /** Saves the sound as several files in one zip. */
   let { sound }: { sound: Sound } = $props();
-  let by = $state<'time' | 'parts' | 'pauses'>('parts'), each = $state(60), count = $state(2), threshold = $state(-40), pause = $state(1);
+  let by = $state<'time' | 'parts' | 'pauses'>('parts'), chosenEach = $state<number | null>(null), count = $state(2), threshold = $state(-40), pause = $state(1);
+  /** A minute, or half of a sound that is shorter than that. */
+  const each = $derived(chosenEach ?? (sound.seconds > 60 ? 60 : Math.max(1, Math.ceil(sound.seconds / 2))));
   const spans = $derived.by(() => {
     if (by === 'time') return splitByTime(sound.seconds, Math.max(1, each));
     if (by === 'parts') return splitEqual(sound.seconds, count);
@@ -18,7 +20,7 @@
 
 <fieldset class="ways"><legend>Split into parts</legend>{#each ways as [id, name]}<button aria-pressed={by === id} onclick={() => (by = id)}>{name}</button>{/each}</fieldset>
 {#if by === 'parts'}<Slider label="Number of parts" value={count} min={2} max={50} onchange={(v) => (count = Math.round(v))} />
-{:else if by === 'time'}<label class="field">Seconds in each part<input type="number" min="1" step="1" value={each} onchange={(e) => (each = Math.max(1, e.currentTarget.valueAsNumber || 60))}></label>
+{:else if by === 'time'}<label class="field">Seconds in each part<input type="number" min="1" step="1" value={each} onchange={(e) => (chosenEach = e.currentTarget.valueAsNumber ? Math.max(1, e.currentTarget.valueAsNumber) : null)}></label>
 {:else}
   <Slider label="Quieter than" value={threshold} min={-70} max={-15} step={1} unit="dB" onchange={(v) => (threshold = v)} />
   <Slider label="Shortest pause" value={pause} min={0.2} max={5} step={0.1} unit="s" onchange={(v) => (pause = v)} />

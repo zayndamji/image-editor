@@ -52,6 +52,9 @@ export class Sound {
   private drawing: Promise<void> = Promise.resolve();
   private wanted = 0;
   private job: AbortController | null = null;
+  /** The draft the sound was last worked out with, and its length without one. */
+  drawn = $state.raw<SoundOp | null>(null);
+  private undrafted = $state(0);
   constructor(id: string, readonly name: string, readonly size: number, readonly format: AudioFormat, readonly info: SoundInfo) {
     this.id = id;
     if (info.bitrate) this.settings = { ...lastUsed, kbps: nearRate(lastUsed.kbps, info.bitrate) };
@@ -69,6 +72,10 @@ export class Sound {
   get changed() { return this.fresh || this.edited || !!this.state.output; }
   /** Closing it now would lose something. */
   get unsaved() { return !!this.draft || (this.changed && this.state !== this.saved); }
+  /** How much shorter the draft makes it. */
+  get shorter() { return this.undrafted - this.seconds; }
+  /** Pauses were looked for, and none were found. */
+  get nothingToCut() { return this.draft?.type === 'shorten' && this.drawn === this.draft && this.shorter < 0.01; }
   get current() { return this.result?.state === this.state ? this.result : null; }
   get canUndo() { return !!this.draft || this.past.length > 0; }
   get canRedo() { return !this.draft && this.future.length > 0; }
@@ -81,11 +88,13 @@ export class Sound {
     const own: Promise<void> = (async () => {
       if (wait) await new Promise((r) => setTimeout(r, wait));
       if (mine !== this.wanted) return later();
-      const ops = this.draft ? [...this.state.ops, this.draft] : this.state.ops;
+      const draft = this.draft, ops = draft ? [...this.state.ops, draft] : this.state.ops;
       try {
         const view = await (await engine()).renderSound(this.id, this.info.rate, ops, sounds.tool === 'loudness' && sounds.chosen === this);
         if (mine !== this.wanted) return later();
         const at = soundPlayer.playing && sounds.chosen === this;
+        this.drawn = draft;
+        if (!draft) this.undrafted = view.buffer.duration;
         this.view = view;
         this.length = view.buffer.duration;
         this.error = '';
@@ -125,6 +134,7 @@ export class Sound {
     if (!op) return;
     // What is being tried comes first, since times given now are times in what is heard.
     if (this.draft && op !== this.draft) this.apply();
+    if (op === this.draft && this.nothingToCut) return this.try(null);
     this.draft = null;
     this.change({ ...this.state, ops: [...this.state.ops, op] });
     if (op.type === 'keep' || op.type === 'remove') { this.selection = null; this.time = op.type === 'remove' ? op.from : 0; }

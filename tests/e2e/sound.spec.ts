@@ -482,3 +482,27 @@ test('selects everything, lets go, and removes a part with the keyboard', async 
   await page.keyboard.press('Delete');
   await expect(page.locator('.document')).toContainText('0:02.0');
 });
+
+test('says what removing silence does', async ({ editor: page }) => {
+  await openSound(page);
+  await tool(page, 'Remove silence');
+  await page.getByRole('button', { name: 'Find and shorten pauses' }).click();
+  await expect(page.getByText('No pauses that long and quiet were found.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
+  await tool(page, 'Volume');
+  await expect(page.locator('.document')).toContainText('0:04.0 original');
+  const rate = 16_000;
+  await open(page, { name: 'gap.wav', buffer: wavOf(Float32Array.from({ length: rate * 5 }, (_, i) => (i > rate && i < rate * 4 ? 0 : 0.4 * Math.sin((2 * Math.PI * 300 * i) / rate))), rate) });
+  await page.getByRole('button', { name: /^gap\.wav/ }).click();
+  await tool(page, 'Remove silence');
+  await page.getByRole('button', { name: 'Find and shorten pauses' }).click();
+  await expect(page.getByText(/^Takes out 0:02\.\d\./)).toBeVisible();
+});
+
+test('splits a short sound by a length that fits it', async ({ editor: page }) => {
+  await openSound(page);
+  await tool(page, 'Split into files');
+  await page.getByRole('button', { name: 'By length' }).click();
+  await expect(page.getByLabel('Seconds in each part')).toHaveValue('2');
+  await expect(page.getByRole('button', { name: 'Save 2 files as zip' })).toBeEnabled();
+});

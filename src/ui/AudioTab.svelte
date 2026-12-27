@@ -165,7 +165,7 @@
     {/if}
     {#if sound && ['volume', 'loudness', 'fade', 'speed', 'pitch', 'eq', 'echo', 'compress', 'silence', 'noise'].includes(sounds.tool)}
       <div class="apply">
-        <button class="main wide" onclick={() => sound.apply()} disabled={!draft}>Apply</button>
+        <button class="main wide" onclick={() => sound.apply()} disabled={!draft || sound.nothingToCut}>Apply</button>
         {#if draft}<button class="wide" onclick={() => sound.try(null)}>Discard</button>{/if}
       </div>
     {/if}
