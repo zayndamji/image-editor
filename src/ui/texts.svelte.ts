@@ -1,3 +1,4 @@
+import { guessKind, type TextKind } from '../lib/formats';
 import { decodeText, encodeText, lineRange, type Eol } from '../lib/text';
 import { download } from './store.svelte';
 
@@ -18,6 +19,10 @@ export class TextFile {
   private last = { at: 0, kind: '' };
   /** Counts up when the text was changed by a tool, so the text box moves its cursor. */
   moved = $state(0);
+  /** The kind picked for Check and format, or nothing to go by the file. */
+  kind = $state<TextKind | null>(null);
+  /** Stands in while nothing is open, so that the tools can be set already. */
+  blank = false;
   /** Whether this CSV text is shown as a table. */
   table = $state(false);
   /** For Compare: the id of another open text, or nothing for the pasted one. */
@@ -89,16 +94,32 @@ export class TextFile {
   }
 }
 
+const standIn = () => Object.assign(new TextFile('', '', '\n'), { blank: true });
+
 class Texts {
   items = $state.raw<TextFile[]>([]);
   chosen = $state.raw<TextFile | null>(null);
+  blank = $state.raw(standIn());
+  /** What the tools show: the text on screen, or the stand-in. */
+  get subject() { return this.chosen ?? this.blank; }
   tool = $state<TextTool>('find');
   ignoreSpaces = $state(false);
   numbers = $state(false);
   colors = $state(false);
   /** What the Markdown tool shows. Phones start with the preview alone, which has no room to share. */
   view = $state<'both' | 'preview' | 'text'>(matchMedia('(max-width: 800px)').matches ? 'preview' : 'both');
+  /** What was set with nothing open goes to the first text. */
+  private take(file: TextFile) {
+    const plan = this.blank;
+    this.blank = standIn();
+    file.kind = plan.kind;
+    file.pasted = plan.pasted;
+    file.table = plan.table && (plan.kind ?? guessKind(file.name, file.text.slice(0, 1000))) === 'csv';
+    if (plan.name.trim()) file.name = plan.name;
+    if (plan.eol !== '\n') file.eol = plan.eol;
+  }
   private add(file: TextFile, show: boolean) {
+    if (!this.items.length) this.take(file);
     this.items = [...this.items, file];
     if (!this.chosen || show) this.chosen = file;
   }

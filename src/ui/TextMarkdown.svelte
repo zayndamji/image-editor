@@ -16,7 +16,7 @@
 <div class="views" role="group" aria-label="What to show">
   {#each views as [id, name]}<button aria-pressed={texts.view === id} onclick={() => (texts.view = id)}>{name}</button>{/each}
 </div>
-<button onclick={saveHtml}>Save as HTML</button>
+<button onclick={saveHtml} disabled={file.blank}>Save as HTML</button>
 <p class="soft">HTML in the text shows as written and never runs. Pictures on other sites are not loaded: only pictures held in the text itself are shown.</p>
 
 <style>

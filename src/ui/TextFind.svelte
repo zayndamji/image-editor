@@ -88,8 +88,8 @@
 <label class="check"><input type="checkbox" bind:checked={asked.words} onchange={fresh}> Whole words only</label>
 <label class="check"><input type="checkbox" bind:checked={asked.pattern} onchange={fresh}> Use a pattern (regular expression)</label>
 {#if asked.pattern}<p class="soft">For example \d+ finds numbers. In “Replace with”, $1 is the first part in brackets and \n starts a new line.</p>{/if}
-<p class="soft" role="status">{problem || note || (!asked.query ? 'Type something to find.' : busy ? 'Looking…' : at >= 0 ? `${at + 1} of ${found.length}` : `${found.length} found`)}</p>
+<p class="soft" role="status">{problem || note || (!asked.query ? 'Type something to find.' : file.blank ? 'Open a text to search it.' : busy ? 'Looking…' : at >= 0 ? `${at + 1} of ${found.length}` : `${found.length} found`)}</p>
 <div class="pair">
   <button onclick={() => next(-1)} disabled={!found.length}>Previous</button><button onclick={() => next(1)} disabled={!found.length}>Next</button>
-  <button onclick={replaceOne} disabled={!found.length || busy}>Replace</button><button onclick={replaceEvery} disabled={!found.length || busy}>Replace all</button>
+  <button onclick={replaceOne} disabled={!found.length || busy || file.blank}>Replace</button><button onclick={replaceEvery} disabled={!found.length || busy || file.blank}>Replace all</button>
 </div>

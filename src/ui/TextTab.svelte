@@ -1,3 +1,8 @@
+<script lang="ts" module>
+  /** Typed into the tools, and kept while moving between them and between tabs. */
+  const typed = $state({ paragraphs: 3, before: '', after: '', between: ' ' });
+</script>
+
 <script lang="ts">
   import { fileSize } from '../lib/files';
   import { addAffixes, changeCase, changeLines, countText, countWords, joinLines, numberLines, removeAccents, type CaseChange, type Eol, type LineChange } from '../lib/text';
@@ -22,21 +27,31 @@
   const jobs = [{ name: 'Compare two texts', tool: 'compare' }, { name: 'Check and format JSON', tool: 'format' }, { name: 'See a CSV as a table', tool: 'format' }, { name: 'Preview Markdown', tool: 'markdown' }, { name: 'Clean up lines', tool: 'lines' }, { name: 'Encode or decode Base64', tool: 'encode' }];
   let { choose }: { choose: () => void } = $props();
   let area = $state<HTMLTextAreaElement>(), size = $state(15), wrap = $state(true);
-  let paragraphs = $state(3), before = $state(''), after = $state(''), between = $state(' ');
-  const file = $derived(texts.chosen), text = $derived(file?.text ?? ''), chosen = $derived(!!file?.hasSelection);
+  /** Something was set with nothing open, so a new text is offered to use it on. */
+  let started = $state(false);
+  const file = $derived(texts.chosen), text = $derived(file?.text ?? ''), on = $derived(texts.subject), chosen = $derived(on.hasSelection);
   const counts = $derived(texts.tool === 'details' ? countText(text) : null), total = $derived(countWords(text));
   const find = (id: string) => texts.items.find((i) => i.id === id)!;
 
   const cases: [CaseChange, string][] = [['upper', 'UPPER CASE'], ['lower', 'lower case'], ['title', 'Title Case'], ['sentence', 'Sentence case']];
   const lines: [LineChange, string][] = [['sort', 'Sort A to Z'], ['sortDown', 'Sort Z to A'], ['reverse', 'Reverse the order'], ['unique', 'Remove repeated lines'], ['empty', 'Remove empty lines'], ['trim', 'Remove spaces at both ends']];
-  const count = $derived(Math.max(1, Math.min(100, Math.round(paragraphs) || 1)));
+  const count = $derived(Math.max(1, Math.min(100, Math.round(typed.paragraphs) || 1)));
   /** What the open text is compared with: another open text, or a pasted one. */
   function against(f: TextFile) {
     const other = texts.items.find((t) => t.id === f.against && t !== f);
     return other ? { text: other.text, name: other.name } : f.pasted ? { text: f.pasted, name: 'the pasted text' } : null;
   }
-  function close(f: TextFile) { if (!f.changed || !f.text || confirm(`Close ${f.name} without saving?`)) texts.remove(f); }
+  /** The last tool that changed nothing, and on which text, to say so. */
+  let said = $state.raw<{ of: string; tool: TextTool } | null>(null);
+  function run(change: (t: string) => string, whole = false) {
+    const before = on.text;
+    on.change(change, whole);
+    said = on.text === before ? { of: before, tool: texts.tool } : null;
+  }
+  function close(f: TextFile) { if (!f.changed || !f.text || confirm(`Close ${f.name || 'untitled.txt'} without saving?`)) texts.remove(f); }
 </script>
+
+<svelte:window oninput={(e) => { if (!file && (e.target as Element).closest('#options')) started = true; }} />
 
 <Shell waiting={file || texts.tool === 'draft' ? undefined : 'Open a text'} label="Text" tools={textTools} bind:tool={texts.tool} files={texts.items.map((i) => ({ id: i.id, name: i.name || 'untitled.txt', note: `${fileSize(i.size)}${i.changed ? ', edited' : ''}` }))} chosen={file?.id ?? null}
   onselect={(id) => (texts.chosen = find(id))} onclose={(id) => close(find(id))} more="Add texts" onmore={choose} bar={file ? bar : undefined}>
@@ -69,59 +84,62 @@
     {/if}
   {/snippet}
   {#snippet options()}
-    {#if !file}<p class="soft">Options appear here once a text is open.</p>
-    {:else if texts.tool === 'find'}
-      {#key file.id}<TextFind {file} />{/key}
+    {#if said?.of === text && said.tool === texts.tool}<p role="status">Nothing to change.</p>{/if}
+    {#if texts.tool === 'find'}
+      {#key on.id}<TextFind file={on} />{/key}
     {:else if texts.tool === 'case'}
       <p class="soft">{chosen ? 'Changes the selected text.' : 'Changes everything. Select some text to change only that.'}</p>
-      {#each cases as [id, name]}<button onclick={() => file.change((t) => changeCase(t, id))}>{name}</button>{/each}
+      {#each cases as [id, name]}<button onclick={() => run((t) => changeCase(t, id))} disabled={on.blank}>{name}</button>{/each}
     {:else if texts.tool === 'lines'}
       <p class="soft">{chosen ? 'Changes the selected lines.' : 'Changes every line. Select some lines to change only those.'}</p>
-      {#each lines as [id, name]}<button onclick={() => file.change((t) => changeLines(t, id), true)}>{name}</button>{/each}
-      <button onclick={() => file.change(numberLines, true)}>Number the lines</button>
-      <button onclick={() => file.change(removeAccents)}>Remove accents</button>
+      {#each lines as [id, name]}<button onclick={() => run((t) => changeLines(t, id), true)} disabled={on.blank}>{name}</button>{/each}
+      <button onclick={() => run(numberLines, true)} disabled={on.blank}>Number the lines</button>
+      <button onclick={() => run(removeAccents)} disabled={on.blank}>Remove accents</button>
       <fieldset class="group">
         <legend>Add text to every line</legend>
-        <label class="field">Before each line<input type="text" bind:value={before} spellcheck="false"></label>
-        <label class="field">After each line<input type="text" bind:value={after} spellcheck="false"></label>
-        <button onclick={() => file.change((t) => addAffixes(t, before, after), true)} disabled={!before && !after}>Add to each line</button>
+        <label class="field">Before each line<input type="text" bind:value={typed.before} spellcheck="false"></label>
+        <label class="field">After each line<input type="text" bind:value={typed.after} spellcheck="false"></label>
+        <button onclick={() => run((t) => addAffixes(t, typed.before, typed.after), true)} disabled={on.blank || !typed.before && !typed.after}>Add to each line</button>
+        {#if !on.blank && !typed.before && !typed.after}<p class="soft">Type what to add first.</p>{/if}
       </fieldset>
       <fieldset class="group">
         <legend>Join into one line</legend>
-        <label class="field">Put between joined lines<input type="text" bind:value={between} spellcheck="false"></label>
-        <button onclick={() => file.change((t) => joinLines(t, between), true)}>Join the lines</button>
+        <label class="field">Put between joined lines<input type="text" bind:value={typed.between} spellcheck="false"></label>
+        <button onclick={() => run((t) => joinLines(t, typed.between), true)} disabled={on.blank}>Join the lines</button>
       </fieldset>
     {:else if texts.tool === 'view'}
-      {#key file.id}<TextView {file} />{/key}
+      {#key on.id}<TextView file={on} />{/key}
     {:else if texts.tool === 'draft'}
       <TextDraft />
     {:else if texts.tool === 'format'}
-      {#key file.id}<TextCheck {file} />{/key}
+      {#key on.id}<TextCheck file={on} />{/key}
     {:else if texts.tool === 'compare'}
-      {#key file.id}<TextCompare {file} />{/key}
+      {#key on.id}<TextCompare file={on} />{/key}
     {:else if texts.tool === 'markdown'}
-      {#key file.id}<TextMarkdown {file} />{/key}
+      {#key on.id}<TextMarkdown file={on} />{/key}
     {:else if texts.tool === 'encode'}
-      {#key file.id}<TextEncode {file} />{/key}
+      {#key on.id}<TextEncode file={on} />{/key}
     {:else if texts.tool === 'filler'}
-      <label class="field">Paragraphs<input type="number" min="1" max="100" bind:value={paragraphs}></label>
+      <label class="field">Paragraphs<input type="number" min="1" max="100" bind:value={typed.paragraphs}></label>
       <p class="soft">Made-up Latin, put where the cursor is{chosen ? ', in place of the selected text' : ''}.</p>
-      <button onclick={() => file.insert(placeholder(count))}>Insert</button>
-    {:else if counts}
+      <button onclick={() => on.insert(placeholder(count))} disabled={on.blank}>Insert</button>
+    {:else if texts.tool === 'details'}
+      {#if on.blank}<p class="soft">Counted from the open text.</p>{/if}
       <dl>
-        <dt>Words</dt><dd>{counts.words.toLocaleString()}</dd>
-        <dt>Characters</dt><dd>{counts.characters.toLocaleString()}</dd>
-        <dt>Without spaces</dt><dd>{counts.withoutSpaces.toLocaleString()}</dd>
-        <dt>Lines</dt><dd>{counts.lines.toLocaleString()}</dd>
-        <dt>Paragraphs</dt><dd>{counts.paragraphs.toLocaleString()}</dd>
-        <dt>Reading time</dt><dd>{counts.words < 240 ? 'Under a minute' : `About ${Math.round(counts.words / 240)} min`}</dd>
+        <dt>Words</dt><dd>{on.blank ? '–' : counts!.words.toLocaleString()}</dd>
+        <dt>Characters</dt><dd>{on.blank ? '–' : counts!.characters.toLocaleString()}</dd>
+        <dt>Without spaces</dt><dd>{on.blank ? '–' : counts!.withoutSpaces.toLocaleString()}</dd>
+        <dt>Lines</dt><dd>{on.blank ? '–' : counts!.lines.toLocaleString()}</dd>
+        <dt>Paragraphs</dt><dd>{on.blank ? '–' : counts!.paragraphs.toLocaleString()}</dd>
+        <dt>Reading time</dt><dd>{on.blank ? '–' : counts!.words < 240 ? 'Under a minute' : `About ${Math.round(counts!.words / 240)} min`}</dd>
       </dl>
     {:else}
-      <label class="field">File name<input type="text" bind:value={file.name} spellcheck="false"></label>
+      <label class="field">File name<input type="text" bind:value={on.name} spellcheck="false"></label>
       <p class="soft">End it with .txt, .md, .csv or whatever suits the text.</p>
-      <label class="field">Line endings<select value={file.eol} onchange={(e) => (file.eol = e.currentTarget.value as Eol)}><option value={'\n'}>Mac, Linux and web (LF)</option><option value={'\r\n'}>Windows (CRLF)</option></select></label>
+      <label class="field">Line endings<select value={on.eol} onchange={(e) => (on.eol = e.currentTarget.value as Eol)}><option value={'\n'}>Mac, Linux and web (LF)</option><option value={'\r\n'}>Windows (CRLF)</option></select></label>
       <p class="soft">Saved as UTF-8, which every current app reads.</p>
     {/if}
+    {#if !file && started && texts.tool !== 'draft'}<button onclick={() => texts.create()}>New text</button>{/if}
   {/snippet}
 </Shell>
 {#snippet bar()}{#if file}<Bar undo={() => file.undo()} redo={() => file.redo()} canUndo={file.canUndo} canRedo={file.canRedo} {about} {actions} />{/if}{/snippet}

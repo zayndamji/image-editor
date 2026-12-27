@@ -62,5 +62,7 @@ describe('CSV', () => {
     expect(guessKind('x', '<a/>')).toBe('xml');
     expect(guessKind('x.tsv', '')).toBe('csv');
     expect(guessKind('x', 'a,b')).toBe('csv');
+    expect(guessKind('x.txt', 'Hello, world.\nBye')).toBeNull();
+    expect(guessKind('notes', '')).toBeNull();
   });
 });

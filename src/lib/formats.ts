@@ -13,13 +13,23 @@ export class TextMistake extends Error {
   }
 }
 
-export function guessKind(name: string, text: string): TextKind {
+/** What the name or the start of a text says it is, or nothing when neither does. */
+export function guessKind(name: string, text: string): TextKind | null {
   const ext = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
   if (ext === 'json') return 'json';
   if (['xml', 'svg', 'html', 'xhtml', 'rss', 'plist', 'gpx'].includes(ext)) return 'xml';
   if (ext === 'csv' || ext === 'tsv') return 'csv';
   const first = text.trimStart()[0];
-  return first === '{' || first === '[' ? 'json' : first === '<' ? 'xml' : 'csv';
+  return first === '{' || first === '[' ? 'json' : first === '<' ? 'xml' : looksSeparated(text) ? 'csv' : null;
+}
+
+/** Two or more cells on every line, none starting with a space as words after a comma do. */
+function looksSeparated(text: string): boolean {
+  try {
+    // The last line of a long text may be cut off.
+    const { rows } = parseCsv(text.length >= 1000 ? text.slice(0, text.lastIndexOf('\n') + 1) : text);
+    return rows.length > 0 && rows[0].length > 1 && rows.every((r) => r.length === rows[0].length && !r.some((c) => c.startsWith(' ')));
+  } catch { return false; }
 }
 
 const space = /[ \t\n\r]*/y;
