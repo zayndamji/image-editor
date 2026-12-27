@@ -1,21 +1,23 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { preview } from '../engine/pool';
-  import { textBlock } from '../engine/render';
   import { still } from '../engine/source';
-  import { defaultDoc, paints, samePixels, type HideBox, type Mark, type Stamp, type TextItem } from '../lib/doc';
+  import { defaultDoc, paints, samePixels, type HideBox, type Mark } from '../lib/doc';
   import { fileSize, formatName } from '../lib/files';
   import { boxArea, type Area } from '../lib/area';
   import { edges } from '../lib/cuts';
   import { histogram } from '../lib/histogram';
   import { apply, invert, type Matrix } from '../lib/geometry';
-  import { corners, fullMatrix, layout } from '../lib/layout';
-  import { boundsOf, outline, reshape } from '../lib/outline';
-  import { hasCorners, markPath, moveMark, setCorner } from '../lib/marks';
+  import { fullMatrix, layout } from '../lib/layout';
+  import { boundsOf } from '../lib/outline';
+  import { markPath } from '../lib/marks';
   import { brushRadius, pickSource, type Stroke } from '../lib/retouch';
   import BrushLayer from './BrushLayer.svelte';
   import { distorts, mapping, withPerspective, type Corners } from '../lib/warp';
   import PerspectiveHandles from './PerspectiveHandles.svelte';
+  import { elsewhere } from './keys';
+  import { findObject, type Kind } from '../lib/objects';
+  import Objects from './Objects.svelte';
   import { player, unloads } from './player.svelte';
   import { editor, type Item } from './store.svelte';
   import Original from './Original.svelte';
@@ -90,13 +92,14 @@
   // One drag at a time. Two fingers pinch.
   const fingers = new Map<number, { x: number; y: number }>();
   let drag: ((x: number, y: number) => void) | null = null;
-  function begin(e: PointerEvent, move: (x: number, y: number) => void) {
+  function begin(e: PointerEvent, move: (x: number, y: number) => void, done?: () => void) {
     if (e.button) return;
     if (fingers.size) { finish = null; sketch = null; } // a second finger means zooming, not drawing
     e.stopPropagation();
     stage.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     drag = move;
+    if (done) finish = done;
   }
   let stage: HTMLElement;
   function moved(e: PointerEvent) {
@@ -126,9 +129,20 @@
   };
   const onSource = (x: number, y: number) => { const p = onImage(x, y); return apply(invert(toImage), p.x, p.y); };
 
+  /** A drag moves the view. A click without one lets go of what was selected, or else plays or pauses a video. */
   function startPan(e: PointerEvent) {
-    const from = { x: e.clientX, y: e.clientY }, start = pan;
-    begin(e, (x, y) => { pan = { x: start.x + x - from.x, y: start.y + y - from.y }; });
+    if (e.button) return;
+    const from = { x: e.clientX, y: e.clientY }, start = pan, second = fingers.size > 0;
+    let moved = false;
+    begin(e, (x, y) => {
+      moved ||= Math.hypot(x - from.x, y - from.y) >= 4;
+      if (moved) pan = { x: start.x + x - from.x, y: start.y + y - from.y };
+    }, () => {
+      if (moved || second || spaced) return;
+      const selected = selectable.some((k) => k === editor.tool && findObject(doc, k, active));
+      active = 0;
+      if (item.video && !selected && !comparing) player.toggle();
+    });
   }
   /** What is being drawn. It shows at once, and joins the edits when the finger lifts. */
   let sketch = $state.raw<Mark | null>(null);
@@ -146,35 +160,53 @@
     if (free || step) sketch = mark;
     finish = () => {
       const made = sketch;
-      if (!made) return;
+      if (!made) return void (active = 0); // a click lets go of what was selected
       active = made.id;
       editor.edit(`mark-${made.id}`, (d) => ({ ...d, marks: [...d.marks, made] }));
+      // As in other editors, a shape is left selected to adjust. Pens and steps go on drawing.
+      if (!free && !step) editor.drawing = 'select';
     };
-  }
-  const editMark = (id: number, change: (m: Mark) => Mark) => editor.edit(`mark-${id}`, (d) => ({ ...d, marks: d.marks.map((m) => (m.id === id ? change(m) : m)) }));
-  function dragMark(e: PointerEvent, mark: Mark, corner: number | null) {
-    active = mark.id;
-    const a = onSource(e.clientX, e.clientY), from = { x: e.clientX, y: e.clientY };
-    let moved = false;
-    begin(e, (x, y) => {
-      if (!moved && Math.hypot(x - from.x, y - from.y) < 3) return; // a click only selects
-      moved = true;
-      const p = onSource(x, y);
-      editMark(mark.id, () => (corner === null ? moveMark(mark, p.x - a.x, p.y - a.y) : setCorner(mark, corner, p.x, p.y)));
-    });
   }
   /** Holding B shows the original, unless a field is being typed in. */
   function peek(e: KeyboardEvent) {
-    if (e.key.toLowerCase() === 'b' && !e.ctrlKey && !e.metaKey && !(e.target as HTMLElement).matches('input:not([type=range]):not([type=checkbox]), textarea, select')) held = e.type === 'keydown';
+    if (e.key.toLowerCase() === 'b' && !e.ctrlKey && !e.metaKey && !elsewhere(e)) held = e.type === 'keydown';
   }
   const holds = (e: KeyboardEvent) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); held = e.type === 'keydown'; } };
   function keys(e: KeyboardEvent) {
     peek(e);
     if (e.key === 'Escape' && editor.picking) { editor.picking = null; return; }
-    if ((e.key !== 'Delete' && e.key !== 'Backspace') || editor.tool !== 'draw' || editor.drawing !== 'select' || (e.target as HTMLElement).matches('input, textarea, select')) return;
-    if (doc.marks.some((m) => m.id === active)) { e.preventDefault(); editor.removeMark(active); }
+    if (!(e.metaKey || e.ctrlKey) || elsewhere(e)) return;
+    // The keys that zoom a page zoom the picture here.
+    const to = ({ '=': scale * 1.5, '+': scale * 1.5, '-': scale / 1.5, '0': null, '1': 1 / devicePixelRatio } as Record<string, number | null>)[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    zoomTo(to);
   }
 
+  /** Whether Space is held, which makes a drag move the view. */
+  let spaced = $state(false), panned = false;
+  /** Taken before anything else sees Space, so that holding it can pan a video, which it otherwise plays. */
+  function space(e: KeyboardEvent) {
+    if (e.key !== ' ') return;
+    if (e.type === 'keydown') {
+      if (!spaced && (elsewhere(e) || (e.target as Element).closest('button, input, summary, a, [role=button], [role=application]:not(.stage)'))) return;
+      if (!e.repeat) panned = false;
+      spaced = true;
+    } else {
+      if (!spaced) return;
+      spaced = false;
+      if (item.video && !panned) player.toggle();
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+  $effect(() => {
+    addEventListener('keydown', space, true); addEventListener('keyup', space, true);
+    return () => { removeEventListener('keydown', space, true); removeEventListener('keyup', space, true); };
+  });
+  function pressFirst(e: PointerEvent) {
+    if (spaced && !e.button) { e.stopPropagation(); panned = true; startPan(e); } else pickFirst(e);
+  }
   /** Reads the color under the pointer, averaged over 3 by 3 pixels so grain doesn't matter. */
   async function pickColor(e: PointerEvent) {
     const wait = editor.picking!, p = wait.source ? onSource(e.clientX, e.clientY) : onImage(e.clientX, e.clientY);
@@ -310,48 +342,44 @@
       active = id;
       editor.edit(`hide-${id}`, (d) => ({ ...d, hide: [...d.hide.filter((h) => h.id !== id), next] }));
     });
+    active = 0;
   }
-  const editBox = (b: HideBox, change: Partial<HideBox>) => editor.edit(`hide-${b.id}`, (d) => ({ ...d, hide: d.hide.map((h) => (h.id === b.id ? { ...h, ...change } : h)) }));
-  function moveBox(e: PointerEvent, b: HideBox) {
-    active = b.id;
-    const a = onSource(e.clientX, e.clientY);
-    begin(e, (x, y) => { const p = onSource(x, y); editBox(b, reshape(b, { x: b.x + p.x - a.x, y: b.y + p.y - a.y, w: b.w, h: b.h })); });
+  /** Without a mouse or finger, Enter puts a mark or a covered area in the middle. Arrows then move it. */
+  function addInMiddle(e: KeyboardEvent) {
+    if (!adding || e.key !== 'Enter' || e.target !== stage) return;
+    e.preventDefault();
+    const id = Date.now(), at = (u: number, v: number) => tenths(onMiddle(u, v));
+    if (editor.tool === 'hide') {
+      const [x, y] = at(0.35, 0.35), [x2, y2] = at(0.65, 0.65), last = doc.hide.at(-1), shape = editor.hiding === 'oval' ? 'oval' as const : 'rect' as const;
+      const next: HideBox = { id, style: last?.style ?? 'solid', color: last?.color ?? '#000000', strength: last?.strength ?? 50, shape, x: Math.min(x, x2), y: Math.min(y, y2), w: Math.abs(x2 - x), h: Math.abs(y2 - y) };
+      editor.edit(`hide-${id}`, (d) => ({ ...d, hide: [...d.hide, next] }));
+    } else if (editor.drawing !== 'select') {
+      const kind = editor.drawing, level = kind === 'box' || kind === 'oval' ? [0.35, 0.65] : [0.5, 0.5];
+      const mark: Mark = { id, kind, ...editor.ink(kind), points: kind === 'step' ? [at(0.5, 0.5)] : [at(0.35, level[0]), at(0.65, level[1])], ...(kind === 'step' && { n: Math.max(0, ...doc.marks.map((m) => m.n ?? 0)) + 1 }) };
+      editor.edit(`mark-${id}`, (d) => ({ ...d, marks: [...d.marks, mark] }));
+      editor.drawing = 'select';
+    }
+    active = id;
   }
-  function sizeBox(e: PointerEvent, b: HideBox, corner: number) {
-    const ax = corner === 0 || corner === 3 ? b.x + b.w : b.x, ay = corner < 2 ? b.y + b.h : b.y;
-    begin(e, (x, y) => {
-      const p = onSource(x, y);
-      editBox(b, reshape(b, { x: Math.min(ax, p.x), y: Math.min(ay, p.y), w: Math.max(1, Math.abs(p.x - ax)), h: Math.max(1, Math.abs(p.y - ay)) }));
-    });
-  }
-  function moveText(e: PointerEvent, t: TextItem) {
-    active = t.id;
-    const a = onImage(e.clientX, e.clientY);
-    begin(e, (x, y) => {
-      const p = onImage(x, y), at = (v: number) => Math.min(1, Math.max(0, Math.abs(v - 0.5) < 0.012 ? 0.5 : v)); // snaps to the middle
-      editor.edit(`text-${t.id}`, (d) => ({ ...d, text: d.text.map((o) => (o.id === t.id ? { ...o, x: at(t.x + (p.x - a.x) / size.w), y: at(t.y + (p.y - a.y) / size.h) } : o)) }));
-    });
-  }
-  /** The space a text takes on the finished image, to drag it by. */
-  const ruler = new OffscreenCanvas(1, 1).getContext('2d')!;
-  const textArea = (t: TextItem) => textBlock(ruler, t, Math.min(size.w, size.h));
-  function moveStamp(e: PointerEvent, s: Stamp) {
-    active = s.id;
-    const a = onImage(e.clientX, e.clientY);
-    begin(e, (x, y) => {
-      const p = onImage(x, y), at = (v: number) => Math.min(1, Math.max(0, v));
-      editor.edit(`stamp-${s.id}`, (d) => ({ ...d, stamps: d.stamps.map((o) => (o.id === s.id ? { ...o, x: at(s.x + (p.x - a.x) / size.w), y: at(s.y + (p.y - a.y) / size.h) } : o)) }));
-    });
-  }
+  const onMiddle = (u: number, v: number) => apply(invert(toImage), u * size.w, v * size.h);
+  const adding = $derived(editor.tool === 'hide' || (editor.tool === 'draw' && editor.drawing !== 'select'));
+  /** What can be picked up now. Tools that drag over the picture for something else take the pointer for themselves. */
+  const selectable = $derived.by((): Kind[] => {
+    if (editor.picking || ['area', 'bokeh', 'retouch'].includes(editor.tool) || cornering || centered || (comparing && (tried || (made && item.output)))) return [];
+    if (editor.tool === 'hide') return ['hide'];
+    if (editor.tool === 'draw' && editor.drawing !== 'select') return ['draw'];
+    return ['hide', 'draw', 'picture', 'text'];
+  });
   function moveSplit(e: PointerEvent) {
     begin(e, (x) => { split = Math.min(100, Math.max(0, (onImage(x, 0).x / size.w) * 100)); });
   }
 </script>
 
-<svelte:window onkeydown={keys} onkeyup={peek} onblur={() => (held = false)} />
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class={['stage', { draw: editor.tool === 'hide' || editor.tool === 'area' || editor.tool === 'bokeh' || editor.tool === 'retouch' || centered || !!editor.picking || (editor.tool === 'draw' && editor.drawing !== 'select') }]} onpointerdowncapture={pickFirst} bind:this={stage} bind:clientWidth={width} bind:clientHeight={height}
-  {@attach onwheel} onpointerdown={press} onpointermove={moved} onpointerup={ended} onpointercancel={ended}>
+<svelte:window onkeydown={keys} onkeyup={peek} onblur={() => { held = false; spaced = false; }} />
+<!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex -->
+<div class={['stage', { spaced, draw: editor.tool === 'hide' || editor.tool === 'area' || editor.tool === 'bokeh' || editor.tool === 'retouch' || centered || !!editor.picking || (editor.tool === 'draw' && editor.drawing !== 'select') }]} onpointerdowncapture={pressFirst} bind:this={stage} bind:clientWidth={width} bind:clientHeight={height}
+  {@attach onwheel} onpointerdown={press} onpointermove={moved} onpointerup={ended} onpointercancel={ended}
+  tabindex={adding ? 0 : undefined} role={adding ? 'application' : undefined} aria-label={adding ? `Picture. Enter adds ${editor.tool === 'hide' ? 'a covered area' : 'a drawing'} in the middle.` : undefined} onkeydown={addInMiddle}>
   <div class={['image', { pixels: scale * devicePixelRatio >= 3 }]} style:left="{box.x}px" style:top="{box.y}px" style:width="{box.w}px" style:height="{box.h}px">
     {#if item.video}<div class="moving" style:background={doc.resize.fill ?? '#000'}><VideoPicture {item} {clip} before={!before ? 0 : held ? 100 : split} m={toImage.map((v) => v * scale) as Matrix} onpaint={() => { if (!finish) sketch = null; }} /></div>
     {:else}<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role --><canvas bind:this={canvas} role="img" aria-label="Preview of {item.name}"></canvas>{/if}
@@ -381,53 +409,17 @@
         {painting} source={copies && source ? (source.offset && painting ? [painting.at(-1)![0] + source.offset[0], painting.at(-1)![1] + source.offset[1]] : source.from) : null}
         onpaint={(at) => { if (copies && (editor.choosingSource || (editor.brush.kind === 'clone' && !source))) chooseSource(at); else void paint([at]); }} onsource={chooseSource} />
     {/if}
-    {#if editor.tool === 'hide'}
+    {#if editor.tool === 'draw' && sketch}
+      {const p = $derived(markPath(sketch, toImage, item.w, item.h))}
       <svg viewBox="0 0 {size.w} {size.h}">
-        {#each doc.hide as b (b.id)}
-                    <polygon points={outline(b).map(([x, y]) => apply(toImage, x, y)).map((p) => `${p.x},${p.y}`).join(' ')} class={{ active: active === b.id }} onpointerdown={(e) => moveBox(e, b)} />
-          {#if active === b.id}
-            {#each corners(toImage, b) as p, i}<circle cx={p.x} cy={p.y} r={7 / scale} onpointerdown={(e) => sizeBox(e, b, i)} />{/each}
-          {/if}
-        {/each}
-      </svg>
-    {:else if editor.tool === 'draw'}
-      <svg viewBox="0 0 {size.w} {size.h}">
-        {#if sketch}
-          {const p = $derived(markPath(sketch, toImage, item.w, item.h))}
-          <g class={sketch.kind}><path d={p.line} fill="none" stroke={sketch.color} stroke-width={p.width} stroke-linecap="round" stroke-linejoin={sketch.kind === 'box' ? 'miter' : 'round'} /><path d={p.solid} fill={sketch.color} /></g>
-        {/if}
-        {#if editor.drawing === 'select'}
-          {#each doc.marks as mark (mark.id)}
-            {const p = $derived(markPath(mark, toImage, item.w, item.h))}
-            <path class={['hit', { active: active === mark.id }]} d={p.line + p.solid} stroke-width={Math.max(p.width, 16 / scale)} fill={p.solid ? 'transparent' : 'none'} onpointerdown={(e) => dragMark(e, mark, null)} />
-            {#if active === mark.id}
-              <path class="chosen" d={p.line + p.solid} />
-              {#if hasCorners(mark)}{#each mark.points as [x, y], i}{const c = $derived(apply(toImage, x, y))}<circle cx={c.x} cy={c.y} r={7 / scale} onpointerdown={(e) => dragMark(e, mark, i)} />{/each}{/if}
-            {/if}
-          {/each}
-        {/if}
+        <g class={sketch.kind}><path d={p.line} fill="none" stroke={sketch.color} stroke-width={p.width} stroke-linecap="round" stroke-linejoin={sketch.kind === 'box' ? 'miter' : 'round'} /><path d={p.solid} fill={sketch.color} /></g>
       </svg>
     {:else if editor.tool === 'split'}
       {const at = $derived(edges(editor.pieces, size.w, size.h))}
       {#each at.x.slice(1, -1) as x}<i class="cut" style:left="{(x / size.w) * 100}%"></i>{/each}
       {#each at.y.slice(1, -1) as y}<i class="cut across" style:top="{(y / size.h) * 100}%"></i>{/each}
-    {:else if editor.tool === 'picture'}
-      {#each doc.stamps as s (s.id)}
-        {#if !s.repeat}
-          <div class={['text', { active: active === s.id }]} onpointerdown={(e) => moveStamp(e, s)} style:left="{s.x * 100}%" style:top="{s.y * 100}%"
-            style:width="{s.size}%" style:aspect-ratio="{s.picture.width} / {s.picture.height}" style:transform="translate(-50%, -50%) rotate({s.angle}deg)"></div>
-        {/if}
-      {/each}
-    {:else if editor.tool === 'text'}
-      {#each doc.text as t (t.id)}
-        {#if !t.repeat}
-          {const area = $derived(textArea(t))}
-          <div class={['text', { active: active === t.id }]} onpointerdown={(e) => moveText(e, t)}
-            style:left="{t.x * 100}%" style:top="{t.y * 100}%" style:width="{area.w * scale}px" style:height="{area.h * scale}px"
-            style:font-size="{area.size * scale}px" style:transform="translate(-50%, -50%) rotate({t.angle}deg)">{t.text || ' '}</div>
-        {/if}
-      {/each}
     {/if}
+    <Objects {item} {doc} {toImage} {size} {scale} bind:active kinds={selectable} drag={begin} {onImage} />
   </div>
   {#if comparing && tried}
     <p class="tag left">Before</p>
@@ -464,28 +456,24 @@
   .stage { position: relative; overflow: hidden; flex: 1; min-height: 0; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
   .stage:active { cursor: grabbing; }
   .stage.draw { cursor: crosshair; }
+  .stage.spaced, .stage.spaced :global(*) { cursor: grab; }
+  .stage:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .image { position: absolute; background: var(--checks); }
   .image canvas, .after, .after img, .after video, .moving, svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .moving { overflow: hidden; background: #000; } .after video { object-fit: fill; }
   .after { background: var(--checks); }
   .pixels canvas, .pixels img { image-rendering: pixelated; }
-  svg { overflow: visible; }
-  .split { position: absolute; top: 0; bottom: 0; width: 32px; margin-left: -16px; cursor: ew-resize; }
+  svg { overflow: visible; pointer-events: none; }
+  .split { position: absolute; top: 0; bottom: 0; width: 32px; margin-left: -16px; cursor: ew-resize; z-index: 3; }
   .split::before { content: ''; position: absolute; inset: 0 15px; background: #fff; box-shadow: 0 0 0 1px #0006; }
+  @media (pointer: coarse) { .split { width: 44px; margin-left: -22px; } .split::before { inset: 0 21px; } .split i { left: 13px; } }
   .split i { position: absolute; top: 50%; left: 7px; width: 18px; height: 36px; margin-top: -18px; background: #fff; box-shadow: 0 0 0 1px #0006; }
   .split i::before, .split i::after { content: ''; position: absolute; top: 14px; border: solid transparent; border-width: 4px 5px; } .split i::before { left: -2px; border-right-color: #444; } .split i::after { right: -2px; border-left-color: #444; }
   .tag { position: absolute; bottom: 0; margin: 0; padding: 4px 10px; background: var(--panel); font-size: 12px; pointer-events: none; }
   .left { left: 0; } .right { right: 0; }
-  polygon { fill: transparent; stroke: #fff; stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-dasharray: 4 3; cursor: move; filter: drop-shadow(0 0 1px #000); }
-  polygon.active { stroke: var(--accent); stroke-dasharray: none; stroke-width: 2; }
-  circle { pointer-events: all; fill: #fff; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; cursor: nwse-resize; }
-  .highlighter { mix-blend-mode: multiply; }
-  .hit { stroke: transparent; stroke-linecap: round; cursor: move; } .chosen { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; pointer-events: none; }
   .center { position: absolute; width: 18px; height: 18px; margin: -9px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #000a, inset 0 0 0 1px #000a; pointer-events: none; }
   .cut { position: absolute; top: 0; bottom: 0; width: 1px; background: #fff; box-shadow: 0 0 0 1px #0007; pointer-events: none; }
   .cut.across { top: auto; bottom: auto; left: 0; right: 0; width: auto; height: 1px; }
-  .text { position: absolute; white-space: pre; overflow: hidden; text-align: center; line-height: 1.2; color: transparent; outline: 1px dashed #fff; box-shadow: 0 0 0 1px #0008; cursor: move; min-width: 1em; }
-  .text.active { outline: 2px solid var(--accent); }
   .bar { flex-wrap: wrap; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 12px; border-top: 1px solid var(--line); background: var(--panel); min-height: 41px; }
   .bar label { display: flex; align-items: center; gap: 8px; min-width: 0; } .bar input { accent-color: var(--accent); min-width: 0; }
   .zoom { display: flex; align-items: center; gap: 2px; } .zoom button { border-color: transparent; background: none; padding: 4px 8px; white-space: nowrap; }
