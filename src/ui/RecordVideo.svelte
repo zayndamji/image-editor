@@ -29,7 +29,7 @@
     <p class="soft">Chrome and Edge can record the sound of a tab, and on some systems of the whole computer. The browser asks what to share.</p>{/if}
   {#if o.what === 'both'}
     <label class="field">Webcam corner<select bind:value={r.options.corner}><option value="bottom-right">Bottom right</option><option value="bottom-left">Bottom left</option><option value="top-right">Top right</option><option value="top-left">Top left</option></select></label>
-    <Slider label="Webcam size" value={o.size} min={10} max={50} unit="%" onchange={(size) => (r.options.size = size)} />
+    <Slider label="Webcam size" normal={20} value={o.size} min={10} max={50} unit="%" onchange={(size) => (r.options.size = size)} />
   {/if}
   <button class="main" onclick={() => r.start()} disabled={r.state !== 'idle'}>{r.state === 'asking' ? 'Waiting for the browser…' : r.state === 'saving' ? 'Opening the recording…' : 'Start recording'}</button>
   <p class="soft">The recording stays on this device, and opens here when you stop.</p>

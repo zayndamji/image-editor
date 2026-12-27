@@ -33,8 +33,8 @@
   <label class="field">Longest side, px<input type="number" min="200" max="8000" value={collage.longest} onchange={(e) => { collage.longest = whole(e.currentTarget.valueAsNumber); e.currentTarget.value = String(collage.longest); }}></label>
 </div>
 <p class="soft">{collage.size.w} × {collage.size.h} px</p>
-<Slider label="Gap" value={collage.gap} min={0} max={15} step={0.5} unit="%" onchange={(v) => (collage.gap = v)} />
-<Slider label="Round corners" value={collage.radius} min={0} max={50} unit="%" onchange={(v) => (collage.radius = v)} />
+<Slider label="Gap" normal={2} value={collage.gap} min={0} max={15} step={0.5} unit="%" onchange={(v) => (collage.gap = v)} />
+<Slider label="Round corners" normal={0} value={collage.radius} min={0} max={50} unit="%" onchange={(v) => (collage.radius = v)} />
 <label class="color">Background<input type="color" value={collage.background ?? '#ffffff'} disabled={collage.background === null} oninput={(e) => (collage.background = e.currentTarget.value)}></label>
 <label class="check"><input type="checkbox" checked={collage.background === null} onchange={(e) => (collage.background = e.currentTarget.checked ? null : '#ffffff')}> Transparent background</label>
 {#if chosen}
@@ -42,7 +42,7 @@
     <p><b>{editor.items.find((i) => i.id === chosen.id)?.name}</b></p>
     <Slider label="Picture width" value={Math.round(chosen.w * 100)} min={5} max={200} unit="%" onchange={(v) => change('width', { w: v / 100 })} />
     <Slider label="Picture height" value={Math.round(chosen.h * 100)} min={5} max={200} unit="%" onchange={(v) => change('height', { h: v / 100 })} />
-    <Slider label="Angle" value={chosen.angle} min={-180} max={180} unit="°" onchange={(angle) => change('angle', { angle })} />
+    <Slider label="Angle" normal={0} value={chosen.angle} min={-180} max={180} unit="°" onchange={(angle) => change('angle', { angle })} />
     <button onclick={() => collage.front(chosen.id)}>Bring to front</button>
   </div>
 {/if}

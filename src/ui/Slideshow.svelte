@@ -54,15 +54,15 @@
     </div>
   {/each}
 </fieldset>
-<Slider label="Time per photo" value={o.seconds} min={0.5} max={20} step={0.5} unit="s" onchange={(seconds) => (o.seconds = seconds)} />
+<Slider label="Time per photo" normal={4} value={o.seconds} min={0.5} max={20} step={0.5} unit="s" onchange={(seconds) => (o.seconds = seconds)} />
 <label class="field">Between photos<select bind:value={o.turn}><option value="cross">Blend into each other</option><option value="black">Fade through black</option><option value="none">Cut straight over</option></select></label>
-{#if o.turn !== 'none'}<Slider label="Fade length" value={o.fade} min={0.1} max={5} step={0.1} unit="s" onchange={(fade) => (o.fade = fade)} />{/if}
+{#if o.turn !== 'none'}<Slider label="Fade length" normal={1} value={o.fade} min={0.1} max={5} step={0.1} unit="s" onchange={(fade) => (o.fade = fade)} />{/if}
 <label class="check"><input type="checkbox" bind:checked={o.zoom}> Move slowly into each photo</label>
 <label class="field">Size<select bind:value={size}>{#each sizes as [value, name]}<option {value}>{name}</option>{/each}</select></label>
 <label class="field">Around photos of another shape<select bind:value={o.back}><option value="blur">A blurred copy</option><option value="black">Black</option><option value="white">White</option><option value="fill">Nothing, cut the edges off</option></select></label>
 {#if music}
   <p class="music"><span>{music.name}</span> <button onclick={() => (music = null)}>Remove</button></p>
-  <Slider label="Music volume" value={volume} min={-40} max={12} step={0.5} unit="dB" onchange={(v) => (volume = v)} />
+  <Slider label="Music volume" normal={0} value={volume} min={-40} max={12} step={0.5} unit="dB" onchange={(v) => (volume = v)} />
   <p class="soft">It repeats if it is shorter, and fades out at the end.</p>
 {:else}<label class="file">Add music<input type="file" accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg,.opus" onchange={(e) => { void add(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }}></label>{/if}
 {#if busy}

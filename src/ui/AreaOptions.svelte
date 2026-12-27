@@ -31,10 +31,10 @@
     {/each}
   {:else if value.shape === 'color'}
     <ColorField label="Color" value={value.color} source onchange={(color) => onchange({ ...value!, color, at: undefined }, 'color')} />
-    <Slider label="Similar colors too" value={value.tolerance} min={0} max={60} unit="%" onchange={(tolerance) => set({ tolerance })} />
+    <Slider label="Similar colors too" normal={15} value={value.tolerance} min={0} max={60} unit="%" onchange={(tolerance) => set({ tolerance })} />
     {#if value.at}<label class="check"><input type="checkbox" checked={value.connected} onchange={(e) => set({ connected: e.currentTarget.checked })}> Only what touches where you clicked</label>{/if}
   {/if}
-  <Slider label="Soft edge" value={value.feather} min={0} max={100} onchange={(feather) => set({ feather })} />
+  <Slider label="Soft edge" normal={0} value={value.feather} min={0} max={100} onchange={(feather) => set({ feather })} />
   <label class="check"><input type="checkbox" checked={value.invert} onchange={(e) => set({ invert: e.currentTarget.checked })}> Select everything else</label>
   <button onclick={() => onchange(null, 'remove')}>Remove the selection</button>
 {/if}

@@ -60,11 +60,11 @@
   <summary>Find the parts for me</summary>
   <div class="find">
   {#if item.video!.info.sound}
-    <Slider label="Quieter than" value={threshold} min={-70} max={-15} unit=" dB" onchange={(v) => (threshold = v)} />
-    <Slider label="For at least" value={pause} min={0.2} max={5} step={0.1} unit=" s" onchange={(v) => (pause = v)} />
+    <Slider label="Quieter than" normal={-40} value={threshold} min={-70} max={-15} unit=" dB" onchange={(v) => (threshold = v)} />
+    <Slider label="For at least" normal={0.6} value={pause} min={0.2} max={5} step={0.1} unit=" s" onchange={(v) => (pause = v)} />
     <button onclick={() => find('quiet')} disabled={!!busy || item.blank}>Leave out silent parts</button>
   {/if}
-  <Slider label="Sensitivity" value={sensitivity} min={0} max={100} onchange={(v) => (sensitivity = v)} />
+  <Slider label="Sensitivity" normal={50} value={sensitivity} min={0} max={100} onchange={(v) => (sensitivity = v)} />
   <button onclick={() => find('scenes')} disabled={!!busy || item.blank}>Split at new scenes</button>
   </div>
 </details>

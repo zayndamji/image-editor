@@ -38,7 +38,7 @@
   {/each}
 </fieldset>
 <label class="field">Between clips<select bind:value={turn} disabled={busy}><option value="none">Cut straight over</option><option value="cross">Blend into each other</option><option value="black">Fade through black</option></select></label>
-{#if turn !== 'none'}<Slider label="Fade length" value={seconds} min={0.1} max={3} step={0.1} unit="s" onchange={(v) => (seconds = v)} />{/if}
+{#if turn !== 'none'}<Slider label="Fade length" normal={0.5} value={seconds} min={0.1} max={3} step={0.1} unit="s" onchange={(v) => (seconds = v)} />{/if}
 {#if busy}
   <p class="soft">Joining… {Math.round(progress * 100)}%</p>
   <progress value={progress} aria-label="Progress"></progress>

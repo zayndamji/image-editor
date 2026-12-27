@@ -48,7 +48,7 @@
   </label>
   <label class="file">Use a font file of yours<input type="file" accept=".ttf,.otf,.woff,.woff2" onchange={(e) => { void ownFont(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }}></label>
   {#if note}<p role="alert">{note}</p>{/if}
-  <Slider label="Size" value={label.size} min={1} max={50} step={0.5} unit="%" onchange={(size) => edit({ size })} />
+  <Slider label="Size" normal={10} value={label.size} min={1} max={50} step={0.5} unit="%" onchange={(size) => edit({ size })} />
   <ColorField label="Color" value={label.color} onchange={(color) => edit({ color })} />
   <div class="row">
     <label class="check"><input type="checkbox" checked={label.bold} onchange={(e) => edit({ bold: e.currentTarget.checked })}> Bold</label>
@@ -57,8 +57,8 @@
   <fieldset><legend>Lines</legend>
     {#each aligns as [value, name]}<button aria-pressed={(label.align ?? 'center') === value} onclick={() => edit({ align: value })}>{name}</button>{/each}
   </fieldset>
-  <Slider label="Opacity" value={label.opacity} min={5} max={100} unit="%" onchange={(opacity) => edit({ opacity })} />
-  <Slider label="Angle" value={label.angle} min={-180} max={180} unit="°" onchange={(angle) => edit({ angle })} />
+  <Slider label="Opacity" normal={100} value={label.opacity} min={5} max={100} unit="%" onchange={(opacity) => edit({ opacity })} />
+  <Slider label="Angle" normal={0} value={label.angle} min={-180} max={180} unit="°" onchange={(angle) => edit({ angle })} />
   <label class="check"><input type="checkbox" checked={label.outline} onchange={(e) => edit({ outline: e.currentTarget.checked })}> Outline</label>
   {#if label.outline}
     <ColorField label="Outline color" value={label.outlineColor ?? '#000000'} onchange={(outlineColor) => edit({ outlineColor })} />
@@ -70,9 +70,9 @@
     {#if label.background}<label class="check"><input type="checkbox" checked={label.bubble ?? false} onchange={(e) => edit({ bubble: e.currentTarget.checked })}> Speech bubble tail</label>{/if}
     {#if label.background}<ColorField label="Box color" value={label.background} onchange={(background) => edit({ background })} />{/if}
     <label class="check"><input type="checkbox" checked={label.shadow ?? false} onchange={(e) => edit({ shadow: e.currentTarget.checked })}> Shadow</label>
-    <Slider label="Letter spacing" value={label.spacing ?? 0} min={-10} max={100} unit="%" onchange={(spacing) => edit({ spacing })} />
-    <Slider label="Line spacing" value={label.lineHeight ?? 120} min={80} max={250} unit="%" onchange={(lineHeight) => edit({ lineHeight })} />
-    <Slider label="Curve" value={label.curve ?? 0} min={-100} max={100} onchange={(curve) => edit({ curve })} />
+    <Slider label="Letter spacing" normal={0} value={label.spacing ?? 0} min={-10} max={100} unit="%" onchange={(spacing) => edit({ spacing })} />
+    <Slider label="Line spacing" normal={120} value={label.lineHeight ?? 120} min={80} max={250} unit="%" onchange={(lineHeight) => edit({ lineHeight })} />
+    <Slider label="Curve" normal={0} value={label.curve ?? 0} min={-100} max={100} onchange={(curve) => edit({ curve })} />
   </details>
   {#if !label.repeat}<p class="soft">Drag the text on the {thing} to move it.</p>{/if}
   {#if item.video}<TimeSpan {item} value={label} name="This text" onchange={edit} />{/if}

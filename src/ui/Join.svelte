@@ -33,9 +33,9 @@
     </div>
   {/each}
 </fieldset>
-{#if o.layout === 'grid'}<Slider label="Columns" value={o.columns} min={1} max={12} onchange={(v) => (o.columns = v)} />{/if}
-{#if o.layout === 'animation'}<Slider label="Time per image" value={o.delay} min={20} max={5000} step={10} unit="ms" onchange={(v) => (o.delay = v)} />
-{:else}<Slider label="Gap" value={o.gap} min={0} max={30} unit="%" onchange={(v) => (o.gap = v)} />{/if}
+{#if o.layout === 'grid'}<Slider label="Columns" normal={3} value={o.columns} min={1} max={12} onchange={(v) => (o.columns = v)} />{/if}
+{#if o.layout === 'animation'}<Slider label="Time per image" normal={500} value={o.delay} min={20} max={5000} step={10} unit="ms" onchange={(v) => (o.delay = v)} />
+{:else}<Slider label="Gap" normal={0} value={o.gap} min={0} max={30} unit="%" onchange={(v) => (o.gap = v)} />{/if}
 <label class="color">Background<input type="color" value={o.background ?? '#ffffff'} disabled={o.background === null} oninput={(e) => (o.background = e.currentTarget.value)}></label>
 <label class="check"><input type="checkbox" checked={o.background === null} onchange={(e) => (o.background = e.currentTarget.checked ? null : '#ffffff')}> Transparent background</label>
 <button class="main" onclick={run} disabled={busy || chosen.length < 2}>{busy ? 'Joining…' : `Join ${chosen.length} images`}</button>

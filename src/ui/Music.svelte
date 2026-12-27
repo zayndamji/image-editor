@@ -29,9 +29,9 @@
   <fieldset>
     <legend>{m.sound.name}<small>{timeText(m.sound.seconds)}</small></legend>
     <label class="field">Starts at<input type="text" inputmode="decimal" value={timeText(m.at)} onchange={(e) => { const t = readTime(e.currentTarget.value); if (t !== null) edit(m.id, { at: item.blank ? t : Math.min(t, Math.max(0, total - 0.1)) }); e.currentTarget.value = timeText(editor.view(item).music.find((o) => o.id === m.id)!.at); }}></label>
-    <Slider label={i ? `Volume of sound ${i + 1}` : 'Volume'} value={m.volume} min={-40} max={12} step={0.5} unit="dB" onchange={(volume) => edit(m.id, { volume })} />
-    <Slider label={i ? `Fade in of sound ${i + 1}` : 'Fade in'} value={m.fadeIn} min={0} max={10} step={0.1} unit="s" onchange={(fadeIn) => edit(m.id, { fadeIn })} />
-    <Slider label={i ? `Fade out of sound ${i + 1}` : 'Fade out'} value={m.fadeOut} min={0} max={10} step={0.1} unit="s" onchange={(fadeOut) => edit(m.id, { fadeOut })} />
+    <Slider label={i ? `Volume of sound ${i + 1}` : 'Volume'} normal={0} value={m.volume} min={-40} max={12} step={0.5} unit="dB" onchange={(volume) => edit(m.id, { volume })} />
+    <Slider label={i ? `Fade in of sound ${i + 1}` : 'Fade in'} normal={0} value={m.fadeIn} min={0} max={10} step={0.1} unit="s" onchange={(fadeIn) => edit(m.id, { fadeIn })} />
+    <Slider label={i ? `Fade out of sound ${i + 1}` : 'Fade out'} normal={0} value={m.fadeOut} min={0} max={10} step={0.1} unit="s" onchange={(fadeOut) => edit(m.id, { fadeOut })} />
     {#if item.blank || m.sound.seconds < total - m.at || m.loop}<label class="check"><input type="checkbox" checked={m.loop} onchange={(e) => edit(m.id, { loop: e.currentTarget.checked })}> Repeat until the end</label>{/if}
     <button onclick={() => set('remove', (all) => all.filter((o) => o.id !== m.id))}>Remove this sound</button>
   </fieldset>
@@ -40,7 +40,7 @@
   <fieldset>
     <legend>The video's own sound</legend>
     <label class="check"><input type="checkbox" checked={doc.clip.mute} onchange={(e) => { const mute = e.currentTarget.checked; editor.edit('clip-mute', (d, i) => (i === item ? { ...d, clip: { ...d.clip, mute } } : d)); }}> Remove the video's own sound</label>
-    {#if !doc.clip.mute}<Slider label="Its volume" value={doc.clip.volume} min={-30} max={20} step={0.5} unit="dB" onchange={(volume) => editor.edit('clip-volume', (d, i) => (i === item ? { ...d, clip: { ...d.clip, volume } } : d))} />{/if}
+    {#if !doc.clip.mute}<Slider label="Its volume" normal={0} value={doc.clip.volume} min={-30} max={20} step={0.5} unit="dB" onchange={(volume) => editor.edit('clip-volume', (d, i) => (i === item ? { ...d, clip: { ...d.clip, volume } } : d))} />{/if}
   </fieldset>
 {/if}
 {#if list.length}<p class="soft">Play the video to hear them together. A GIF has no sound.</p>{/if}

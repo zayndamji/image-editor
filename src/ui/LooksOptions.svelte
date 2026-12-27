@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Doc, Effects, Look } from '../lib/doc';
+  import { defaultDoc, type Doc, type Effects, type Look } from '../lib/doc';
   import { presets } from '../lib/presets';
   import ColorField from './ColorField.svelte';
   import Slider from './Slider.svelte';
@@ -18,11 +18,11 @@
   <button aria-pressed={e.preset === 'none'} onclick={() => set({ preset: 'none' })}>Original</button>
   {#each presets as p}<button aria-pressed={e.preset === p.id} onclick={() => set({ preset: p.id })}>{p.name}</button>{/each}
 </fieldset>
-{#if e.preset !== 'none'}<Slider label="Filter strength" value={e.strength} min={0} max={100} unit="%" onchange={(strength) => set({ strength })} />{/if}
+{#if e.preset !== 'none'}<Slider label="Filter strength" normal={defaultDoc.effects.strength} value={e.strength} min={0} max={100} unit="%" onchange={(strength) => set({ strength })} />{/if}
 <fieldset><legend>Look</legend>
   {#each looks as [look, name]}<button aria-pressed={e.look === look} onclick={() => set({ look })}>{name}</button>{/each}
 </fieldset>
-{#if levels[e.look]}<Slider label={levels[e.look]!} value={e.level} min={0} max={100} onchange={(level) => set({ level })} />{/if}
+{#if levels[e.look]}<Slider label={levels[e.look]!} normal={defaultDoc.effects.level} value={e.level} min={0} max={100} onchange={(level) => set({ level })} />{/if}
 {#if e.look === 'duotone'}
   <ColorField label="Dark parts" value={e.dark} onchange={(dark) => set({ dark })} />
   <ColorField label="Light parts" value={e.light} onchange={(light) => set({ light })} />

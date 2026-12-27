@@ -26,8 +26,8 @@
   <progress value={progress} aria-label="Progress"></progress>
   <button onclick={() => stop?.abort()}>Stop</button>
 {:else if steady}
-  <Slider label="Smoothness" value={steady.strength} min={5} max={100} onchange={(strength) => set('strength', { ...steady, strength })} />
-  <Slider label="Enlarge at most" value={steady.most} min={2} max={30} unit="%" onchange={(most) => set('most', { ...steady, most })} />
+  <Slider label="Smoothness" normal={50} value={steady.strength} min={5} max={100} onchange={(strength) => set('strength', { ...steady, strength })} />
+  <Slider label="Enlarge at most" normal={12} value={steady.most} min={2} max={30} unit="%" onchange={(most) => set('most', { ...steady, most })} />
   <p class="soft">Play the video to see it. Where the shaking is too strong for this, more of it stays.</p>
 {:else}<button class="main" onclick={measure} disabled={item.blank}>Measure the shaking</button>
   <p class="soft">It reads the whole video once, and nothing changes until you apply it.</p>{/if}

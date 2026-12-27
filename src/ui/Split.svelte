@@ -32,8 +32,8 @@
   <select value={pieces.by} onchange={(e) => set({ by: e.currentTarget.value as Pieces['by'] })}><option value="grid">Columns and rows</option><option value="size">Pieces of a size</option><option value="cuts">Cuts where I say</option></select>
 </label>
 {#if pieces.by === 'grid'}
-  <Slider label="Columns" value={pieces.columns} min={1} max={20} onchange={(columns) => set({ columns })} />
-  <Slider label="Rows" value={pieces.rows} min={1} max={20} onchange={(rows) => set({ rows })} />
+  <Slider label="Columns" normal={3} value={pieces.columns} min={1} max={20} onchange={(columns) => set({ columns })} />
+  <Slider label="Rows" normal={3} value={pieces.rows} min={1} max={20} onchange={(rows) => set({ rows })} />
   {#if !item.blank}<p>Each piece is about {Math.round(size.w / pieces.columns)} × {Math.round(size.h / pieces.rows)} px.</p>{/if}
 {:else if pieces.by === 'size'}
   <div class="pair">

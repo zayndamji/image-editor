@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cutCues, readSubtitles, shiftCues, writeSubtitles, type Cue, type SubtitleStyle, type Subtitles } from '../lib/subtitles';
+  import { cutCues, noSubtitles, readSubtitles, shiftCues, writeSubtitles, type Cue, type SubtitleStyle, type Subtitles } from '../lib/subtitles';
   import { decodeText } from '../lib/text';
   import { readTime, timeText } from '../lib/video';
   import ColorField from './ColorField.svelte';
@@ -58,7 +58,7 @@
 {:else}
   <label class="check"><input type="checkbox" checked={subs.burn} onchange={(e) => { const burn = e.currentTarget.checked; set('burn', () => ({ burn })); }}> Draw them into the video</label>
   {#if subs.burn}<details><summary>How they look</summary><div class="look">
-    <Slider label="Size" value={subs.style.size} min={2} max={15} step={0.5} unit="%" onchange={(size) => style({ size })} />
+    <Slider label="Size" normal={noSubtitles.style.size} value={subs.style.size} min={2} max={15} step={0.5} unit="%" onchange={(size) => style({ size })} />
     <ColorField label="Color" value={subs.style.color} onchange={(color) => style({ color })} />
     <div class="pair">
       <label class="field">Behind them<select value={subs.style.background} onchange={(e) => style({ background: e.currentTarget.value as SubtitleStyle['background'] })}><option value="outline">Outline</option><option value="box">Dark box</option></select></label>

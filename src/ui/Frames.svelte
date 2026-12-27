@@ -96,7 +96,7 @@
   </div>
   {@render adder()}
   <label class="field">Time for every frame in ms<input type="number" min="20" max="60000" placeholder="Each keeps its own" onchange={(e) => { if (e.currentTarget.value) newTime(e, true); }}></label>
-  <Slider label="Speed" value={a.speed} min={25} max={400} step={5} unit="%" onchange={(speed) => set({ speed })} />
+  <Slider label="Speed" normal={100} value={a.speed} min={25} max={400} step={5} unit="%" onchange={(speed) => set({ speed })} />
   <label class="check"><input type="checkbox" checked={a.reverse} onchange={(e) => set({ reverse: e.currentTarget.checked })}> Play backwards</label>
   <label class="check"><input type="checkbox" checked={a.unique ?? false} onchange={(e) => set({ unique: e.currentTarget.checked })}> Drop repeated frames (the one before lasts longer)</label>
   <label class="field">Plays

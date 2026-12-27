@@ -34,7 +34,7 @@
 {#each sliders as group, i}
   <h3>{i ? 'Color' : 'Light'}</h3>
   {#each group as [key, name, max]}
-    <Slider label={name} value={doc.adjust[key]} min={-max} {max} onchange={(v) => set({ [key]: v })} />
+    <Slider label={name} normal={0} value={doc.adjust[key]} min={-max} {max} onchange={(v) => set({ [key]: v })} />
   {/each}
 {/each}
 

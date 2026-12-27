@@ -31,9 +31,9 @@
     </p>
   {/if}
 {/if}
-<Slider label="Brush size" value={b.size} min={0.5} max={40} step={0.5} unit="%" onchange={(size) => set({ size })} />
-<Slider label="Edge sharpness" value={b.hard} min={0} max={100} onchange={(hard) => set({ hard })} />
-<Slider label="Brush strength" value={b.strength[b.kind]} min={5} max={100} onchange={(v) => set({ strength: { ...b.strength, [b.kind]: v } })} />
+<Slider label="Brush size" normal={5} value={b.size} min={0.5} max={40} step={0.5} unit="%" onchange={(size) => set({ size })} />
+<Slider label="Edge sharpness" normal={50} value={b.hard} min={0} max={100} onchange={(hard) => set({ hard })} />
+<Slider label="Brush strength" normal={b.kind === 'dodge' || b.kind === 'burn' ? 30 : 100} value={b.strength[b.kind]} min={5} max={100} onchange={(v) => set({ strength: { ...b.strength, [b.kind]: v } })} />
 {#if doc.retouch.length}
   <p>{doc.retouch.length} {doc.retouch.length === 1 ? 'stroke' : 'strokes'}</p>
   <button onclick={() => editor.edit('retouch-remove', (d) => ({ ...d, retouch: d.retouch.slice(0, -1) }))}>Remove the last stroke</button>

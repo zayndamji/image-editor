@@ -46,11 +46,11 @@
     </div>
   {/each}
   <button onclick={() => remove({ more: [...more, '#000000'] })}>Add another color</button>
-  <Slider label="Similar colors too" value={r.tolerance} min={0} max={60} unit="%" onchange={(tolerance) => remove({ tolerance })} />
-  <Slider label="Soft edges" value={r.soft ?? 0} min={0} max={100} onchange={(soft) => remove({ soft })} />
+  <Slider label="Similar colors too" normal={video ? 18 : defaultDoc.transparency.remove.tolerance} value={r.tolerance} min={0} max={60} unit="%" onchange={(tolerance) => remove({ tolerance })} />
+  <Slider label="Soft edges" normal={video ? 15 : 0} value={r.soft ?? 0} min={0} max={100} onchange={(soft) => remove({ soft })} />
   {#if !video}<label class="check"><input type="checkbox" checked={r.edgesOnly} onchange={(e) => remove({ edgesOnly: e.currentTarget.checked })}> Only areas that touch the edge</label>{/if}
 {/if}
-{#if !video}<Slider label="Opacity" value={t.opacity} min={0} max={100} unit="%" onchange={(opacity) => set({ opacity })} />{/if}
+{#if !video}<Slider label="Opacity" normal={100} value={t.opacity} min={0} max={100} unit="%" onchange={(opacity) => set({ opacity })} />{/if}
 {#if r.on || !video}
 <label class="field">{video ? 'Put behind it' : 'Behind clear areas'}
   <select value={fill} onchange={(e) => fillWith(e.currentTarget.value)}>

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Doc } from '../lib/doc';
-  import { perspectiveRect, withPerspective, type Distort } from '../lib/warp';
+  import { noDistort, perspectiveRect, withPerspective, type Distort } from '../lib/warp';
   import Slider from './Slider.svelte';
   import { editor, type Item } from './store.svelte';
 
@@ -25,10 +25,10 @@
   {/if}
 {:else}
   {#each sliders as [key, name, min]}
-    <Slider label={name} value={doc.distort[key]} {min} max={100} onchange={(v) => set({ [key]: v })} />
+    <Slider label={name} normal={0} value={doc.distort[key]} {min} max={100} onchange={(v) => set({ [key]: v })} />
   {/each}
-  {#if doc.distort.wave}<Slider label="Wave length" value={doc.distort.length} min={5} max={60} unit="%" onchange={(length) => set({ length })} />{/if}
-  <Slider label="Fisheye" value={doc.distort.lens} min={-100} max={100} onchange={(lens) => set({ lens })} />
+  {#if doc.distort.wave}<Slider label="Wave length" normal={noDistort.length} value={doc.distort.length} min={5} max={60} unit="%" onchange={(length) => set({ length })} />{/if}
+  <Slider label="Fisheye" normal={0} value={doc.distort.lens} min={-100} max={100} onchange={(lens) => set({ lens })} />
   <p class="soft">Fisheye to the right bulges the middle. To the left it straightens the curved lines of a wide or fisheye lens.</p>
 {/if}
 

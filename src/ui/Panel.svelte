@@ -1,7 +1,7 @@
 <script lang="ts">
   import { keepsAnimation } from '../engine/source';
   import { listOf } from '../lib/animation';
-  import { goodQuality, sameAsked, setups, type Stamp, type Doc, type Effects, type HideBox, type Settings, } from '../lib/doc';
+  import { defaultDoc, defaultSettings, goodQuality, sameAsked, setups, type Stamp, type Doc, type Effects, type HideBox, type Settings, } from '../lib/doc';
   import { formatName, sameFormat, type Output } from '../lib/files';
   import { takesDetails, writes } from '../lib/exif';
   import { effectiveCrop, flip, roundCrop, setAngle, turnLeft, turnRight, type Edits, type Resize } from '../lib/geometry';
@@ -137,10 +137,10 @@
       <label class="check"><input type="checkbox" checked={s.lossless} onchange={(e) => editor.set({ lossless: e.currentTarget.checked })}> Keep every pixel exact (larger file)</label>
     {/if}
     {#if to === 'gif' || (to === 'png' && !s.lossless)}
-      <Slider label="Colors" value={s.colors} min={2} max={256} onchange={(colors) => editor.set({ colors })} />
+      <Slider label="Colors" normal={defaultSettings.colors} value={s.colors} min={2} max={256} onchange={(colors) => editor.set({ colors })} />
       <p class="soft">Fewer colors make a smaller file. For photos, JPG or WebP is much smaller.</p>
     {:else if !((to === 'webp' || to === 'jxl') && s.lossless) && to !== 'png'}
-      <Slider label="Quality" value={s.quality} min={1} max={100} onchange={(quality) => editor.set({ quality })} />
+      <Slider label="Quality" normal={goodQuality(s.format)} value={s.quality} min={1} max={100} onchange={(quality) => editor.set({ quality })} />
       <label class="check"><input type="checkbox" checked={s.neverLarger} onchange={(e) => editor.set({ neverLarger: e.currentTarget.checked })}> Never larger than the original</label>
     {/if}
   {/if}
@@ -171,9 +171,9 @@
   {#if pictureNote}<p role="alert">{pictureNote}</p>{/if}
   {#if stamp}
     <p class="soft">{stamp.name}</p>
-    <Slider label="Size" value={stamp.size} min={1} max={100} unit="%" onchange={(size) => editStamp({ size })} />
-    <Slider label="Opacity" value={stamp.opacity} min={5} max={100} unit="%" onchange={(opacity) => editStamp({ opacity })} />
-    <Slider label="Angle" value={stamp.angle} min={-180} max={180} unit="°" onchange={(angle) => editStamp({ angle })} />
+    <Slider label="Size" normal={25} value={stamp.size} min={1} max={100} unit="%" onchange={(size) => editStamp({ size })} />
+    <Slider label="Opacity" normal={100} value={stamp.opacity} min={5} max={100} unit="%" onchange={(opacity) => editStamp({ opacity })} />
+    <Slider label="Angle" normal={0} value={stamp.angle} min={-180} max={180} unit="°" onchange={(angle) => editStamp({ angle })} />
     <label class="check"><input type="checkbox" checked={stamp.repeat} onchange={(e) => editStamp({ repeat: e.currentTarget.checked })}> Repeat across the {thing}</label>
     {#if !stamp.repeat}<p class="soft">Drag the picture to move it.</p>{/if}
     {#if item.video}<TimeSpan {item} value={stamp} name="This picture" onchange={editStamp} />{/if}
@@ -199,7 +199,7 @@
     <button onclick={() => shape('flip', (e, i) => flip(e, 'h', i.w, i.h))}>Flip across</button>
     <button onclick={() => shape('flip', (e, i) => flip(e, 'v', i.w, i.h))}>Flip up and down</button>
   </div>
-  <Slider label="Straighten" value={doc.shape.angle} min={-45} max={45} step={0.1} unit="°" onchange={tilt} ondone={() => bases.clear()} />
+  <Slider label="Straighten" normal={0} value={doc.shape.angle} min={-45} max={45} step={0.1} unit="°" onchange={tilt} ondone={() => bases.clear()} />
 
 {:else if editor.tool === 'resize'}
   <label class="field">Resize by
@@ -208,7 +208,7 @@
     </select>
   </label>
   {#if doc.resize.mode === 'percent'}
-    <Slider label="Percent" value={doc.resize.value} min={1} max={400} unit="%" onchange={(value) => part('resize', { value })} />
+    <Slider label="Percent" normal={100} value={doc.resize.value} min={1} max={400} unit="%" onchange={(value) => part('resize', { value })} />
   {:else if doc.resize.mode === 'exact'}
     <div class="pair">
       <label class="field">Width<input type="number" min="1" max="16000" value={doc.resize.value} onchange={(e) => { const value = whole(e.currentTarget.valueAsNumber, doc.resize.value); part('resize', { value }); e.currentTarget.value = String(value); }}></label>
@@ -266,7 +266,7 @@
 
 {:else if editor.tool === 'effects'}
   {#each [['blur', 'Blur'], ['sharpen', 'Sharpen'], ['pixelate', 'Pixelate'], ['noise', 'Grain'], ['vignette', 'Dark edges'], ['glow', 'Glow']] as const as [key, name]}
-    <Slider label={name} value={doc.effects[key]} min={0} max={100} onchange={(v) => part('effects', { [key]: v } as Partial<Effects>)} />
+    <Slider label={name} normal={0} value={doc.effects[key]} min={0} max={100} onchange={(v) => part('effects', { [key]: v } as Partial<Effects>)} />
   {/each}
 
 {:else if editor.tool === 'transparency' || editor.tool === 'green'}
@@ -277,7 +277,7 @@
   {#if doc.recolor.on}
     <ColorField label="Color to replace" value={doc.recolor.from} source onchange={(from) => part('recolor', { from })} />
     <ColorField label="New color" value={doc.recolor.to} onchange={(to) => part('recolor', { to })} />
-    <Slider label="Similar colors too" value={doc.recolor.tolerance} min={0} max={60} unit="%" onchange={(tolerance) => part('recolor', { tolerance })} />
+    <Slider label="Similar colors too" normal={defaultDoc.recolor.tolerance} value={doc.recolor.tolerance} min={0} max={60} unit="%" onchange={(tolerance) => part('recolor', { tolerance })} />
     <p class="soft">Lighter and darker shades of the color keep their differences.</p>
   {:else}<p class="soft">Swap one color of the image for another.</p>{/if}
 
@@ -293,7 +293,7 @@
     {#if box.style === 'solid'}
       <ColorField label="Color" value={box.color} onchange={(color) => editBox({ color })} />
     {:else}
-      <Slider label="Strength" value={box.strength} min={10} max={100} onchange={(strength) => editBox({ strength })} />
+      <Slider label="Strength" normal={50} value={box.strength} min={10} max={100} onchange={(strength) => editBox({ strength })} />
       <p class="soft">Text and numbers can sometimes be worked out from pixels or blur. Use a solid color for anything private.</p>
     {/if}
     {#if item.video}<TimeSpan {item} value={box} name="This area" onchange={editBox} />{/if}

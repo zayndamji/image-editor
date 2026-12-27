@@ -4,7 +4,7 @@
   import { outputTime, resultSeconds } from '../lib/playlist';
   import { repaints, sameAsked } from '../lib/doc';
   import { fileSize } from '../lib/files';
-  import { aimBelow, formatShare, readTime, timeText, soundRateFor, videoBitrate, videoSetups, type Clip } from '../lib/video';
+  import { aimBelow, defaultVideoSettings, formatShare, readTime, timeText, soundRateFor, videoBitrate, videoSetups, type Clip } from '../lib/video';
   import { layout } from '../lib/layout';
   import { player } from './player.svelte';
   import Slider from './Slider.svelte';
@@ -95,14 +95,14 @@
     {#if firefox}<p>Firefox makes WebM slowly, and often larger. Choose MP4 here, or use Edge, Chrome or Safari.</p>{/if}{/if}
   {#if moving}
     <label class="field">Width in pixels, at most<input type="number" min="16" max="2000" value={s.width} onchange={(e) => { const v = Math.round(e.currentTarget.valueAsNumber); if (v >= 16 && v <= 2000) editor.setVideo({ width: v }); else e.currentTarget.value = String(s.width); }}></label>
-    <Slider label="Frames per second" value={s.fps} min={2} max={30} onchange={(fps) => editor.setVideo({ fps })} />
+    <Slider label="Frames per second" normal={defaultVideoSettings.fps} value={s.fps} min={2} max={30} onchange={(fps) => editor.setVideo({ fps })} />
     {#if s.format === 'webp'}
-      <Slider label="Quality" value={s.quality} min={1} max={100} onchange={(quality) => editor.setVideo({ quality })} />
+      <Slider label="Quality" normal={defaultVideoSettings.quality} value={s.quality} min={1} max={100} onchange={(quality) => editor.setVideo({ quality })} />
       <p class="soft">Much smaller than a GIF, with all colors. It opens in browsers and most chat apps.</p>
     {/if}
     <details><summary>More</summary><div class="more">
       {#if s.format === 'gif'}
-      <Slider label="Colors" value={s.colors} min={2} max={256} onchange={(colors) => editor.setVideo({ colors })} />
+      <Slider label="Colors" normal={defaultVideoSettings.colors} value={s.colors} min={2} max={256} onchange={(colors) => editor.setVideo({ colors })} />
       <label class="check"><input type="checkbox" checked={s.dither} onchange={(e) => editor.setVideo({ dither: e.currentTarget.checked })}> Mix dots for smoother colors</label>
       {/if}
       <label class="field">Plays<select value={s.loops} onchange={(e) => editor.setVideo({ loops: Number(e.currentTarget.value) })}><option value={0}>Without end</option><option value={1}>Once</option><option value={2}>Twice</option><option value={3}>3 times</option><option value={5}>5 times</option><option value={10}>10 times</option></select></label>
@@ -125,7 +125,7 @@
       <label class="check"><input type="checkbox" checked={s.shrink} onchange={(e) => editor.setVideo({ shrink: e.currentTarget.checked })}> Make the picture smaller if quality would get poor</label>
       <p class="soft">It may take a few tries to land under this size.</p>
     {:else}
-      <Slider label="Quality" value={s.quality} min={1} max={100} onchange={(quality) => editor.setVideo({ quality })} />
+      <Slider label="Quality" normal={defaultVideoSettings.quality} value={s.quality} min={1} max={100} onchange={(quality) => editor.setVideo({ quality })} />
       <label class="check"><input type="checkbox" checked={editor.settings.neverLarger} onchange={(e) => editor.set({ neverLarger: e.currentTarget.checked })}> Always smaller than the original</label>
       {#if !item.blank}<p class="soft">{`Usually about ${fileSize(((Math.min(limited ? aim : rate, rate) + heard) * length) / 8)}, and less for a calm video. The original is ${fileSize(item.size)}.`}</p>{/if}
       {#if length > 6 && !item.working}
@@ -168,7 +168,7 @@
 {:else if editor.tool === 'sound'}
   {#if info.sound}
     <label class="check"><input type="checkbox" checked={clip.mute} onchange={(e) => { setAll({ mute: e.currentTarget.checked }); }}> Remove the sound</label>
-    {#if !clip.mute}<Slider label="Volume" value={clip.volume} min={-30} max={20} step={0.5} unit="dB" onchange={(volume) => setAll({ volume })} />{/if}
+    {#if !clip.mute}<Slider label="Volume" normal={0} value={clip.volume} min={-30} max={20} step={0.5} unit="dB" onchange={(volume) => setAll({ volume })} />{/if}
     <p class="soft">On its own, this keeps the picture exactly as it is.{clip.volume > 0 ? ' Parts that were already loud can sound distorted.' : ''}</p>
     <button onclick={openSound} disabled={busy || !!editor.draft || item.blank}>{busy ? 'Opening…' : 'Open the sound in Audio'}</button>
     <p class="soft">There you can cut it, or save it as MP3. It keeps this video's cuts, speed and volume.</p>
@@ -176,9 +176,9 @@
   {:else}<p>This video has no sound.</p>{/if}
 
 {:else if editor.tool === 'speed'}
-  <Slider label="Speed" value={clip.speed} min={25} max={400} step={5} unit="%" onchange={(speed) => setAll({ speed })} />
+  <Slider label="Speed" normal={100} value={clip.speed} min={25} max={400} step={5} unit="%" onchange={(speed) => setAll({ speed })} />
   <label class="field">Direction<select value={clip.direction} onchange={(e) => setAll({ direction: e.currentTarget.value as Clip['direction'] })}><option value="forwards">Forwards</option><option value="backwards">Backwards</option><option value="both">Forwards, then backwards</option></select></label>
-  <Slider label="Times it plays" value={clip.times} min={1} max={20} onchange={(times) => setAll({ times })} />
+  <Slider label="Times it plays" normal={1} value={clip.times} min={1} max={20} onchange={(times) => setAll({ times })} />
   <fieldset class="holds"><legend>Freeze a frame</legend>
     <label class="field">Seconds<input type="number" min="0.1" max="60" step="any" value={still} onchange={(e) => { const v = e.currentTarget.valueAsNumber; if (v >= 0.1 && v <= 60) still = v; else e.currentTarget.value = String(still); }}></label>
     <button disabled={item.blank} onclick={() => setClip({ holds: [...clip.holds.filter((h) => Math.abs(h.at - item.time) > 0.01), { at: item.time, seconds: still }].sort((a, b) => a.at - b.at) })}>Freeze at {item.blank ? 'the moment shown' : timeText(item.time)}</button>
@@ -189,8 +189,8 @@
 
 
 {:else if editor.tool === 'fade'}
-  <Slider label="Fade in" value={clip.fadeIn} min={0} max={half} step={0.1} unit="s" onchange={(fadeIn) => setAll({ fadeIn })} />
-  <Slider label="Fade out" value={clip.fadeOut} min={0} max={half} step={0.1} unit="s" onchange={(fadeOut) => setAll({ fadeOut })} />
+  <Slider label="Fade in" normal={0} value={clip.fadeIn} min={0} max={half} step={0.1} unit="s" onchange={(fadeIn) => setAll({ fadeIn })} />
+  <Slider label="Fade out" normal={0} value={clip.fadeOut} min={0} max={half} step={0.1} unit="s" onchange={(fadeOut) => setAll({ fadeOut })} />
   <p class="soft">The picture comes out of black and goes back into it, and the sound does the same. Play the video to see it.</p>
 {/if}
 
