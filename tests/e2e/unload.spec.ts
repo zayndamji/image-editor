@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { apply, done, expect, open, picture, test as base, tool } from './helpers';
+import { openPdfs, pages, pdfTab, textPdf } from './pdf-helpers';
 import { fixture, openVideo } from './video-helpers';
 
 /** Counts what a page keeps: links to files, workers, sound outputs, and the files themselves. */
@@ -168,4 +169,42 @@ test('copied, joined and tagged sounds are gone once closed', async ({ editor: p
   await page.getByRole('tab', { name: /Video/ }).click();
   await page.getByRole('button', { name: 'Close phone.mov' }).click();
   await expect.poll(() => kept(page)).toEqual(nothing);
+});
+
+test('a closed PDF leaves nothing behind', async ({ editor: page }) => {
+  await pdfTab(page);
+  await tool(page, 'Images to PDF');
+  await openPdfs(page, { name: 'a.jpg', buffer: await picture(page, 600, 400) });
+  await page.getByRole('button', { name: 'Make PDF' }).click();
+  await expect(pages(page)).toHaveCount(1);
+  await expect.poll(async () => (await kept(page)).workers).toBe(1);
+  page.once('dialog', (d) => d.accept()); // it was never saved
+  await page.getByRole('button', { name: 'Close images.pdf' }).click();
+  await expect.poll(() => kept(page)).toEqual(nothing);
+});
+
+test('closing PDFs after working on them leaves nothing behind', async ({ editor: page }) => {
+  await openPdfs(page, { name: 'a.pdf', buffer: await textPdf('one', 'two') });
+  await tool(page, 'Text, draw and sign');
+  await page.getByRole('radio', { name: /^Signature or/ }).check();
+  // Set from inside the page, so that Playwright holds on to nothing.
+  await page.evaluate(async () => {
+    const list = new DataTransfer(), input = document.querySelector<HTMLInputElement>('.options input[type=file]')!;
+    const c = new OffscreenCanvas(60, 20);
+    c.getContext('2d')!.fillRect(0, 0, 60, 20);
+    list.items.add(new File([await c.convertToBlob()], 'sig.png'));
+    input.files = list.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await page.getByRole('button', { name: 'Put in the middle of the page' }).click();
+  await tool(page, 'Redact and remove hidden data');
+  await page.getByRole('button', { name: 'Add a box in the middle' }).click();
+  await tool(page, 'Copy text out');
+  await page.getByRole('button', { name: 'All pages' }).click();
+  await expect(page.getByLabel('All pages', { exact: true })).toBeVisible();
+  // Only the open file keeps a worker.
+  await expect.poll(async () => (await kept(page)).workers).toBe(1);
+  await page.getByRole('tab', { name: 'Text' }).click();
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+  await expect.poll(async () => (await kept(page))).toMatchObject({ workers: 0, links: 0, left: '' });
 });

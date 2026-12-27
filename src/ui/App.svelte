@@ -5,6 +5,8 @@
   import AudioTab from './AudioTab.svelte';
   import { draft } from './draft.svelte';
   import { openFiles } from './open';
+  import { pdfs } from './pdfs.svelte';
+  import PdfTab from './PdfTab.svelte';
   import PictureTab from './PictureTab.svelte';
   import { player } from './player.svelte';
   import { screenRecorder } from './screen-recorder.svelte';
@@ -17,11 +19,12 @@
 
   let over = $state(false), picker: HTMLInputElement;
   const mac = /Mac|iP(hone|ad)/.test(navigator.userAgent), names = Object.keys(tabNames) as Tab[];
-  const now = $derived(tabs.now === 'audio' ? sounds : tabs.now === 'text' ? texts : editor);
-  const count = (tab: Tab) => (tab === 'audio' ? sounds.items.length : tab === 'text' ? texts.items.length : editor.count(tab));
+  const now = $derived(tabs.now === 'audio' ? sounds : tabs.now === 'text' ? texts : tabs.now === 'pdf' ? pdfs : editor);
+  const count = (tab: Tab) => (tab === 'audio' ? sounds.items.length : tab === 'text' ? texts.items.length : tab === 'pdf' ? pdfs.items.length : editor.count(tab));
   const accept: Record<Tab, string> = {
     photo: 'image/*,.heic,.heif,.avif,.svg,.tif,.tiff', video: 'video/*,.mov,.mkv,.m4v', audio: 'audio/*,.mp3,.m4a,.aac,.ogg,.opus,.flac,.wav',
     text: 'text/*,.txt,.md,.csv,.json,.srt,.vtt,.log,.xml,.yml,.yaml,.ini',
+    pdf: 'application/pdf,.pdf,image/*,.heic,.heif,.avif,.tif,.tiff',
   };
   const choose = () => picker.click();
   draft.start();
@@ -57,8 +60,11 @@
     else if (key === 's') { e.preventDefault(); void now.save(); }
     else if (key === 'o') { e.preventDefault(); choose(); }
   }
-  /** Typed text exists nowhere else unless a draft holds it, so ask before the page closes. */
-  function leaving(e: BeforeUnloadEvent) { if (!draft.flush() && texts.items.some((t) => t.changed)) e.preventDefault(); }
+  /** Typed text exists nowhere else unless a draft holds it, and neither does a PDF being put together, so ask before the page closes. */
+  function leaving(e: BeforeUnloadEvent) {
+    const kept = draft.flush();
+    if ((!kept && texts.items.some((t) => t.changed)) || pdfs.changed) e.preventDefault();
+  }
   // What is on screen takes the most memory, so it goes when its tab does.
   $effect(() => { if (tabs.now !== 'photo' || !editor.count('photo')) releasePreview(); });
   $effect(() => { if (tabs.now !== 'video' || !editor.count('video')) releaseEffects(); });
@@ -71,10 +77,11 @@
     editor.closeAll();
     for (const s of [...sounds.items]) sounds.remove(s);
     for (const t of [...texts.items]) texts.remove(t);
+    pdfs.closeAll();
   }
 </script>
 
-<svelte:window onpagehide={left} onpageshow={(e) => { if (e.persisted) draft.resume(); }} onkeydown={keys} onpaste={paste} onbeforeunload={leaving} ondragover={(e) => { e.preventDefault(); over = true; }}
+<svelte:window onpagehide={left} onpageshow={(e) => { if (e.persisted) draft.resume(); }} onkeydown={keys} onpaste={paste} onbeforeunload={leaving} ondragover={(e) => { if (!e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); over = true; }}
   ondragleave={(e) => { if (!e.relatedTarget) over = false; }} ondrop={drop} />
 <input bind:this={picker} type="file" accept={accept[tabs.now]} multiple hidden
   onchange={(e) => { void openFiles([...e.currentTarget.files!]); e.currentTarget.value = ''; }}>
@@ -88,7 +95,7 @@
       {/each}
     </div>
   </header>
-  <main>{#if tabs.now === 'audio'}<AudioTab {choose} />{:else if tabs.now === 'text'}<TextTab {choose} />{:else}{#key tabs.now}<PictureTab {choose} />{/key}{/if}</main>
+  <main>{#if tabs.now === 'audio'}<AudioTab {choose} />{:else if tabs.now === 'text'}<TextTab {choose} />{:else if tabs.now === 'pdf'}<PdfTab {choose} />{:else}{#key tabs.now}<PictureTab {choose} />{/key}{/if}</main>
 </div>
 
 <style>

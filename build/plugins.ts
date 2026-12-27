@@ -16,13 +16,32 @@ export function codecLinks(): Plugin {
   };
 }
 
+/** The fonts, character maps and decoders pdf.js reads while showing a page. They ship with the site. */
+export function pdfAssets(): Plugin {
+  const root = 'node_modules/pdfjs-dist';
+  // The script decoders are for browsers without WebAssembly, and quickjs runs scripts, which we never do.
+  const files = () => ['cmaps', 'standard_fonts', 'wasm', 'iccs'].flatMap((dir) => readdirSync(join(root, dir)).filter((f) => !/nowasm|quickjs/i.test(f)).map((f) => `${dir}/${f}`));
+  return {
+    name: 'pdf-assets',
+    configureServer(server) {
+      server.middlewares.use('/pdfjs', (req, res, next) => {
+        const file = decodeURIComponent((req.url ?? '').split('?')[0].slice(1));
+        if (!files().includes(file)) return next();
+        if (file.endsWith('.wasm')) res.setHeader('Content-Type', 'application/wasm');
+        res.end(readFileSync(join(root, file)));
+      });
+    },
+    generateBundle() { for (const f of files()) this.emitFile({ type: 'asset', fileName: `pdfjs/${f}`, source: readFileSync(join(root, f)) }); },
+  };
+}
+
 /** The licences of everything that ends up in the build, which most of them require us to include. */
 function licences(): string {
-  const names = ['@jsquash/avif', '@jsquash/jpeg', '@jsquash/oxipng', '@jsquash/webp', 'libheif-js', 'mediabunny', '@mediabunny/aac-encoder', '@mediabunny/flac-encoder', '@mediabunny/mp3-encoder', 'utif2', 'pako', 'gifenc', 'fflate', 'svelte'];
+  const names = ['@jsquash/avif', '@jsquash/jpeg', '@jsquash/oxipng', '@jsquash/webp', 'libheif-js', 'mediabunny', '@mediabunny/aac-encoder', '@mediabunny/flac-encoder', '@mediabunny/mp3-encoder', 'utif2', 'pako', 'gifenc', 'fflate', '@cantoo/pdf-lib', 'culori', 'node-html-better-parser', 'html-entities', 'tslib', 'pdfjs-dist', 'svelte'];
   return names.map((name) => {
     const dir = join('node_modules', name), about = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
-    const folders = [dir, join(dir, 'codec'), join(dir, 'libheif-wasm'), join(dir, 'licenses/ffmpeg'), join(dir, 'licenses/lame'), join(dir, 'licenses/libflac')].filter((d) => existsSync(d));
-    const texts = folders.flatMap((d) => readdirSync(d, { withFileTypes: true }).filter((f) => f.isFile() && /^(licen[cs]e|notice|copying)/i.test(f.name)).map((f) => readFileSync(join(d, f.name), 'utf8')));
+    const folders = [dir, join(dir, 'codec'), join(dir, 'libheif-wasm'), join(dir, 'licenses/ffmpeg'), join(dir, 'licenses/lame'), join(dir, 'licenses/libflac'), join(dir, 'cmaps'), join(dir, 'standard_fonts'), join(dir, 'wasm')].filter((d) => existsSync(d));
+    const texts = folders.flatMap((d) => readdirSync(d, { withFileTypes: true }).filter((f) => f.isFile() && /^(licen[cs]e(?!.*quickjs)|notice|copying)/i.test(f.name)).map((f) => readFileSync(join(d, f.name), 'utf8')));
     const link = String(about.repository?.url ?? about.repository ?? about.homepage ?? `https://www.npmjs.com/package/${name}`);
     return `${name} ${about.version}\nLicence: ${about.license}\nSource: ${link}\n\n${texts.join('\n\n')}`;
   }).concat(readFileSync('src/engine/models/CREDITS.txt', 'utf8')).join(`\n\n${'='.repeat(80)}\n\n`);

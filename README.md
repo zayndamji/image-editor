@@ -1,6 +1,6 @@
 # Media editor
 
-An editor for photos, videos, sound and text on one page, with a tab for each. It runs entirely in your browser. Your files are never uploaded.
+An editor for photos, videos, sound, text and PDF on one page, with a tab for each. It runs entirely in your browser. Your files are never uploaded.
 
 ## What it does
 
@@ -27,6 +27,7 @@ An editor for photos, videos, sound and text on one page, with a tab for each. I
 - Open MP3, M4A, AAC, WAV, FLAC, Ogg and Opus sounds. Trim, cut, copy and paste parts, zoom in, change volume, speed or pitch, fade, reverse, and save as Opus, MP3, M4A, WAV or FLAC.
 - Set a sound's loudness (LUFS), use an equalizer, echo or compressor, remove pauses and steady noise. Join, mix, split or record sounds, edit their tags and cover, make ringtones, or convert many at once.
 - Write or open plain text. Find and replace, also with patterns, change case, clean up lines, compare two texts, encode and hash, and check and format JSON, XML and CSV. See Markdown as a page and save it as HTML.
+- Make a PDF from pictures, or save its pages as pictures. Join, split and arrange pages, compress, sign, number, add a watermark, remove private parts for good, fill in forms, copy text, and add or remove a password.
 - Try an edit in the preview, then apply it. Photos and videos can be edited many at once. Undo every edit. Originals are never changed.
 
 ## How it works
@@ -34,6 +35,7 @@ An editor for photos, videos, sound and text on one page, with a tab for each. I
 - It is a website made of plain files, with no server code. After the first visit it works offline, and your browser can install it as an app.
 - Videos and sounds are read and written with Mediabunny and the browser's own encoders. MP3 files are made with LAME. HDR videos become standard color.
 - Edits are stored as settings and applied when a file is made, by workers in your browser.
+- PDFs are written with pdf-lib (the @cantoo version) and shown with pdf.js.
 - Image encoding uses MozJPEG, OxiPNG, libwebp and libaom, and HEIC opens with libheif, all built as WebAssembly. Their licences are in `licences.txt` in the build.
 - The AI upscaler runs a LocalSR model by Hermes Reisner (CC BY 4.0) on your graphics card through WebGPU.
 - Saved files leave out location and camera details.

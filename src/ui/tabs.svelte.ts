@@ -1,4 +1,4 @@
-export const tabNames = { photo: 'Photos', video: 'Video', audio: 'Audio', text: 'Text' };
+export const tabNames = { photo: 'Photos', video: 'Video', audio: 'Audio', text: 'Text', pdf: 'PDF' };
 export type Tab = keyof typeof tabNames;
 
 /** Which kind of media is on screen. Each tab keeps its own files, tools and undo steps. */
