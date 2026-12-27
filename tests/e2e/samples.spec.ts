@@ -17,7 +17,7 @@ for (const [name, size] of [['sample-5s.mp4', '1920 × 1080'], ['sample-vertical
       await expect(page.getByText(/^(Compressed|Converted)$/)).toBeVisible({ timeout: 40_000 });
       await expect(page.locator('.document')).toContainText(size);
       sizes.push((await save(page)).bytes.length);
-      console.log(name, format, (await page.locator('footer .result').innerText()).replace(/\n/g, ', '));
+      console.log(name, format, (await page.locator('.document .result').innerText()).replace(/\n/g, ', '));
     }
     expect(sizes[0]).toBeLessThan(statSync(sample(name)).size);
     // The 4K clip is so detailed that both are held to the same size below the original, and end within a few percent of it.

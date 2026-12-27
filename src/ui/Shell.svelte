@@ -180,14 +180,14 @@
 
   /* On phones the picture is on top and the groups are at the bottom, under the thumb. */
   @media (max-width: 800px) {
-    .shell { grid-template: 'work' minmax(180px, 1fr) 'tools' auto 'options' minmax(0, 34dvh) 'rail' auto / minmax(0, 1fr); }
+    .shell { grid-template: 'work' minmax(180px, 1fr) 'tools' auto 'options' minmax(0, 30dvh) 'rail' auto / minmax(0, 1fr); }
     .rail { display: flex; padding: 0; border-right: 0; border-top: 1px solid var(--line); } .rail button { flex: 1 0 58px; min-height: 54px; padding: 7px 2px; font-size: 11px; } .rail button[aria-pressed='true'] { box-shadow: inset 0 2px 0 var(--accent); } .rail .search { display: grid; }
     .finder { display: none; } .finder, .tools, aside { border-right: 0; }
     .tiles { display: flex; overflow-x: auto; scrollbar-width: none; padding: 0 4px; border: 0; border-top: 1px solid var(--line); } .tile { flex: 1 0 76px; padding: 7px 0 6px; }
     .shell.all { grid-template: 'finder' auto 'tools' minmax(0, 1fr) 'rail' auto / minmax(0, 1fr); } .all .finder { display: block; } .all .tools { grid-area: tools; } .all aside, .all .work { display: none; } .row { padding-block: 11px; }
     aside { border-top: 1px solid var(--line); } aside header { min-height: 36px; padding-top: 6px; } .options { padding: 6px 16px 12px; } .options :global(.apply), .open { padding: 8px 0 12px; margin-bottom: -12px; bottom: -12px; } .options:not(.waiting) :global(.apply) { display: flex; } .open p { display: none; } .options :global(.apply button) { flex: 1; }
     .document :global(.line) { padding: 4px 8px; gap: 4px; min-height: 46px; } .document :global(.main) { min-width: 64px; }
-    .files:not(:has(.file + .file)) .show { padding-block: 4px; } .files:not(:has(.file + .file)) .show img { display: none; } .files:not(:has(.file + .file)) .show span { width: 190px; }
+    .files:not(:has(.file + .file)) .show { padding-block: 0; } .files:not(:has(.file + .file)) .show small { display: none; } /* the bar above says it */ .files:not(:has(.file + .file)) .show img { display: none; } .files:not(:has(.file + .file)) .show span { width: 190px; }
   }
   /* Lying on its side, or zoomed far in: too low for all of it at once, so the whole editor scrolls. */
   @media (max-width: 800px) and (max-height: 520px) { .shell:not(.all) { overflow: auto; grid-template-rows: minmax(60dvh, auto) auto auto auto; } .options { overflow: visible; } .rail { position: sticky; bottom: 0; z-index: 2; } }
