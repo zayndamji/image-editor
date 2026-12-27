@@ -37,7 +37,7 @@ export function pdfAssets(): Plugin {
 
 /** The licences of everything that ends up in the build, which most of them require us to include. */
 function licences(): string {
-  const names = ['@jsquash/avif', '@jsquash/jpeg', '@jsquash/jxl', '@jsquash/oxipng', '@jsquash/webp', 'libheif-js', 'mediabunny', '@mediabunny/aac-encoder', '@mediabunny/flac-encoder', '@mediabunny/mp3-encoder', 'utif2', 'pako', 'gifenc', 'fflate', '@cantoo/pdf-lib', 'culori', 'node-html-better-parser', 'html-entities', 'tslib', 'pdfjs-dist', 'svelte', 'lean-qr', 'zxing-wasm', 'ag-psd', 'base64-js'];
+  const names = ['@jsquash/avif', '@jsquash/jpeg', '@jsquash/jxl', '@jsquash/oxipng', '@jsquash/webp', 'libheif-js', 'mediabunny', '@mediabunny/aac-encoder', '@mediabunny/flac-encoder', '@mediabunny/mp3-encoder', 'utif2', 'pako', 'gifenc', 'fflate', '@cantoo/pdf-lib', 'culori', 'node-html-better-parser', 'html-entities', 'tslib', 'pdfjs-dist', 'svelte', 'lean-qr', '@lucide/svelte', 'zxing-wasm', 'ag-psd', 'base64-js'];
   return names.map((name) => {
     const dir = join('node_modules', name), about = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
     const folders = [dir, join(dir, 'codec'), join(dir, 'libheif-wasm'), join(dir, 'licenses/ffmpeg'), join(dir, 'licenses/lame'), join(dir, 'licenses/libflac'), join(dir, 'cmaps'), join(dir, 'standard_fonts'), join(dir, 'wasm')].filter((d) => existsSync(d));
@@ -65,9 +65,11 @@ export function site(): Plugin {
     generateBundle: {
       order: 'post',
       handler(_, bundle) {
-        const files = ['./', 'icon.svg', 'icon.png', 'manifest.webmanifest', ...Object.keys(bundle).filter((f) => f !== 'index.html')];
+        const examples = readdirSync('public/examples').map((f) => `examples/${f}`);
+        const files = ['./', 'icon.svg', 'icon.png', 'manifest.webmanifest', ...examples, ...Object.keys(bundle).filter((f) => f !== 'index.html')];
         const hash = createHash('sha256');
         for (const f of Object.values(bundle)) hash.update(f.type === 'chunk' ? f.code : f.source);
+        for (const f of examples) hash.update(readFileSync(`public/${f}`));
         const source = readFileSync('build/service-worker.js', 'utf8')
           .replace('__FILES__', JSON.stringify(files)).replace('__VERSION__', hash.digest('hex').slice(0, 12));
         this.emitFile({ type: 'asset', fileName: 'service-worker.js', source });

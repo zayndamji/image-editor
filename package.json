@@ -35,6 +35,7 @@
     "zxing-wasm": "3.1.9"
   },
   "devDependencies": {
+    "@lucide/svelte": "^1.96.0",
     "@playwright/test": "^1.66.1",
     "@sveltejs/ts-content-mapper": "^0.2.2",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",

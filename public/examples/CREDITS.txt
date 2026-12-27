@@ -1,0 +1,30 @@
+Example files for Media Editor. tools/examples/make.py builds the media files.
+
+Photographs
+All four were published on Unsplash in June or August 2013. Photos published there
+before 5 June 2017 were released under CC0 1.0 (public domain dedication):
+https://creativecommons.org/publicdomain/zero/1.0/
+Their pages now show the Unsplash License, which also permits copying,
+modifying and distributing them: https://unsplash.com/license
+Credit is not required; it is given here with thanks. Resized and recompressed.
+
+  forest-stream.jpg      Jerry Adney, 20 June 2013
+                         https://unsplash.com/photos/_WiFMBRT7Aw
+  grapes.jpg             Jassy Onyae, 8 August 2013
+                         https://unsplash.com/photos/1gBUXhf0PtA
+  Shore (video, PDF)     Paul Jarvis, 9 June 2013
+                         https://unsplash.com/photos/gkT4FfgHO5o
+  Bay (video)            Paul Jarvis, 9 June 2013
+                         https://unsplash.com/photos/6J--NXulQCs
+
+coast-and-forest.mp4 is made from the Shore, Bay and forest-stream photos.
+coastal-walk.pdf contains the Shore photo.
+
+Made for this project
+bouncing-ball.gif, the music in coast-and-forest.mp4, morning-steps.mp3, the
+text of coastal-walk.pdf, packing-list.md and planets.csv were drawn,
+synthesized or written for Media Editor. No third-party media is used in them.
+Planet figures are rounded values from NASA's Planetary Fact Sheet:
+https://nssdc.gsfc.nasa.gov/planetary/factsheet/
+
+The -thumb.webp files are small copies of the pictures, video and PDF above.

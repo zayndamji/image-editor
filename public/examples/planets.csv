@@ -1,0 +1,9 @@
+Planet,Type,Distance from Sun (million km),Equatorial diameter (km),Orbital period (Earth days)
+Mercury,Rocky,57.9,4879,88
+Venus,Rocky,108.2,12104,224.7
+Earth,Rocky,149.6,12756,365.2
+Mars,Rocky,228.0,6792,687
+Jupiter,Gas giant,778.5,142984,4331
+Saturn,Gas giant,1432.0,120536,10747
+Uranus,Ice giant,2867.0,51118,30589
+Neptune,Ice giant,4515.0,49528,59800
