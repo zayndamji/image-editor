@@ -98,5 +98,6 @@
   .show { border: 0; background: none; text-align: left; padding: 6px 0; font-variant-numeric: tabular-nums; } .show:hover { text-decoration: underline; }
   .join { border: 0; background: none; padding: 4px 8px; color: var(--soft); font-size: 17px; }
   .find { display: grid; gap: 14px; margin-top: 14px; } summary { cursor: pointer; } .find button + :global(*) { margin-top: 6px; }
+  @media (pointer: coarse) { li input[type='checkbox'] { width: 24px; height: 24px; } .join { min-width: 40px; } }
   p { margin: 0; } progress { width: 100%; height: 6px; accent-color: var(--accent); }
 </style>

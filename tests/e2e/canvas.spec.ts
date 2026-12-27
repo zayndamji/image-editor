@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { apply, expect, open, picture, test, tool } from './helpers';
+import { openVideo } from './video-helpers';
 
 const box = async (page: Page) => (await page.getByLabel(/^Preview of/).boundingBox())!;
 const at = async (page: Page, u: number, v: number) => { const b = await box(page); return [b.x + u * b.width, b.y + v * b.height] as const; };
@@ -172,4 +173,35 @@ test('applies a crop with Enter or a double click, cancels with Escape and keeps
   await area.dblclick();
   await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled();
   expect(Number(await width.inputValue())).toBeLessThan(300);
+});
+
+test('plays on a click, and steps, splits and leaves parts out with the keys of video editors', async ({ editor: page }) => {
+  await openVideo(page, 'phone.mov'); // 4 seconds
+  const position = page.getByRole('slider', { name: 'Position' }), now = async () => Number(await position.getAttribute('aria-valuenow'));
+  await page.locator('.stage .image').click();
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  await page.locator('.stage .image').click();
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await tool(page, 'Cut and split');
+  await page.locator('.strip').click(); // the middle
+  const half = await now();
+  await page.locator('body').press('ArrowRight');
+  expect(await now() - half).toBeCloseTo(1 / 30, 2);
+  await page.keyboard.press('j');
+  expect(half - await now()).toBeCloseTo(1, 1);
+  await page.keyboard.press('s');
+  await expect(page.getByRole('checkbox', { name: /^Keep part/ })).toHaveCount(2);
+  await page.keyboard.press('l');
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  await page.keyboard.press('k');
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  const strip = (await page.locator('.strip').boundingBox())!;
+  await page.mouse.click(strip.x + strip.width * 0.8, strip.y + strip.height / 2);
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(page.getByRole('checkbox', { name: /^Keep part/ })).toHaveCount(3);
+  await page.mouse.click(strip.x + strip.width * 0.9, strip.y + strip.height / 2);
+  await page.keyboard.press('Delete');
+  await expect(page.getByRole('checkbox', { name: 'Keep part 3' })).not.toBeChecked();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.getByRole('checkbox', { name: 'Keep part 3' })).toBeChecked();
 });

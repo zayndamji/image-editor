@@ -141,7 +141,7 @@
       if (moved || second || spaced) return;
       const selected = selectable.some((k) => k === editor.tool && findObject(doc, k, active));
       active = 0;
-      if (item.video && !selected && !comparing) player.toggle();
+      if (item.video && !selected) player.toggle(); // with nothing to let go of
     });
   }
   /** What is being drawn. It shows at once, and joins the edits when the finger lifts. */

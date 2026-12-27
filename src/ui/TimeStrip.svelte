@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { setKept, splitAt, type VideoPart } from '../lib/parts';
   import type { Clip } from '../lib/video';
   import { timeText } from '../lib/video';
+  import { arrows, elsewhere, usesArrows } from './keys';
   import { player } from './player.svelte';
   import { editor, videoEngine, type Item } from './store.svelte';
 
@@ -29,13 +31,24 @@
     else setClip({ end: time >= info.duration - 0.001 ? null : Math.max(time, range.start + 0.1) });
     player.seek(edge === 'start' ? player.range(item).start : player.range(item).end);
   }
-  let drag: 'start' | 'end' | 'time' | null = null;
+  const splitting = $derived(editor.tool === 'parts');
+  const setParts = (label: string, next: VideoPart[]) => editor.edit(`parts-${label}`, (d, i) => (i === item ? { ...d, clip: { ...d.clip, parts: next } } : d));
+  /** The part clicked in "Cut and split", by where it starts. */
+  let picked = $state<number | null>(null);
+  const part = $derived(splitting ? clip.parts.find((p) => p.from === picked) : undefined);
+
+  let drag: 'start' | 'end' | 'time' | null = null, pressed = 0;
   const timeAt = (e: PointerEvent) => { const r = strip.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * info.duration; };
   function press(e: PointerEvent) {
     if (e.button) return;
     strip.setPointerCapture(e.pointerId);
     drag = ((e.target as HTMLElement).dataset.edge as 'start' | 'end' | undefined) ?? 'time';
-    if (drag === 'time') { player.pause(); player.seek(timeAt(e)); }
+    if (drag === 'time') { pressed = e.clientX; player.pause(); player.seek(timeAt(e)); }
+  }
+  /** A click, without a drag, also selects the part under it. */
+  function release(e: PointerEvent) {
+    if (drag === 'time' && splitting && Math.abs(e.clientX - pressed) < 4) { const t = timeAt(e); picked = clip.parts.find((p) => t >= p.from && t < p.to)?.from ?? null; }
+    drag = null;
   }
   function move(e: PointerEvent) {
     if (!drag) return;
@@ -49,14 +62,29 @@
     player.pause();
     to(next);
   }
-  /** I and O set the start and end of a trim where the video is, as in other editors. */
-  function letters(e: KeyboardEvent) {
-    if (!trimming || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).matches('input:not([type=range]):not([type=checkbox]), textarea, select')) return;
-    if (e.key === 'i' && item.time < range.end - 0.1) setClip({ start: item.time }); else if (e.key === 'o' && item.time > range.start + 0.1) setClip({ end: item.time });
+  /**
+   * The keys of other video editors: arrows step a frame, J goes back a second, K pauses and L plays. S or
+   * Cmd K splits in "Cut and split", Delete leaves the selected part out, and I and O set the ends of a trim.
+   */
+  function keys(e: KeyboardEvent) {
+    if (e.defaultPrevented || e.altKey || elsewhere(e)) return;
+    const mod = e.metaKey || e.ctrlKey, key = e.key.toLowerCase(), way = arrows[e.key]?.[0];
+    if (splitting && key === (mod ? 'k' : 's') && !e.shiftKey) setParts(`split-${item.time}`, splitAt(clip.parts, info.duration, item.time));
+    else if (mod) return;
+    else if (part && (e.key === 'Delete' || e.key === 'Backspace')) setParts('leave', setKept(clip.parts, clip.parts.indexOf(part), false));
+    else if (part && e.key === 'Escape') picked = null;
+    else if (way && !usesArrows(e)) { player.pause(); player.seek(item.time + way * (e.shiftKey ? 1 : frame)); }
+    else if (key === 'j') { player.pause(); player.seek(item.time - 1); }
+    else if (key === 'k') player.pause();
+    else if (key === 'l') { if (!player.playing) player.toggle(); }
+    else if (trimming && key === 'i' && item.time < range.end - 0.1) setClip({ start: item.time });
+    else if (trimming && key === 'o' && item.time > range.start + 0.1) setClip({ end: item.time });
+    else return;
+    e.preventDefault();
   }
 </script>
 
-<svelte:window onkeydown={letters} />
+<svelte:window onkeydown={keys} />
 
 <div class="time">
   <button class="play" onclick={() => player.toggle()} aria-label={player.playing ? 'Pause' : 'Play'} title="{player.playing ? 'Pause' : 'Play'} (space)">
@@ -64,7 +92,7 @@
   </button>
   <output aria-live="off">{timeText(item.time)}<span class="soft">{` / ${timeText(info.duration)}`}</span></output>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="strip" bind:this={strip} onpointerdown={press} onpointermove={move} onpointerup={() => (drag = null)} onpointercancel={() => (drag = null)}>
+  <div class="strip" bind:this={strip} onpointerdown={press} onpointermove={move} onpointerup={release} onpointercancel={() => (drag = null)}>
     <canvas bind:this={canvas}></canvas>
     <i class="cut" style:left="0" style:width="{at(range.start)}%"></i>
     <i class="cut" style:left="{at(range.end)}%" style:right="0"></i>
@@ -72,6 +100,7 @@
       {#if !p.keep}<i class="cut" style:left="{at(p.from)}%" style:width="{at(p.to) - at(p.from)}%"></i>{/if}
       {#if i}<i class="split" style:left="{at(p.from)}%"></i>{/if}
     {/each}
+    {#if part}<i class="picked" style:left="{at(part.from)}%" style:width="{at(part.to) - at(part.from)}%"></i>{/if}
     {#if trimming}
       <div class="kept" style:left="{at(range.start)}%" style:right="{100 - at(range.end)}%"></div>
       {#each [['start', range.start, 'Start of the trim'], ['end', range.end, 'End of the trim']] as const as [edge, value, name]}
@@ -92,10 +121,12 @@
   canvas { width: 100%; height: 100%; display: block; }
   .cut { position: absolute; top: 0; bottom: 0; background: var(--panel); opacity: 0.78; pointer-events: none; }
   .split { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; }
+  .picked { position: absolute; top: 0; bottom: 0; border: 2px solid var(--accent); pointer-events: none; }
   .kept { position: absolute; top: 0; bottom: 0; border: solid var(--accent); border-width: 2px 0; pointer-events: none; }
   b { position: absolute; top: 0; bottom: 0; width: 28px; cursor: ew-resize; } .start { margin-left: -21px; } .end { margin-left: -7px; }
   b::after { content: ''; position: absolute; top: 0; bottom: 0; width: 7px; background: var(--accent); } .start::after { right: 0; } .end::after { left: 0; margin-left: 7px; }
   .now { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); box-shadow: 0 0 0 1px var(--panel); pointer-events: none; }
   .now:focus-visible, b:focus-visible { outline-offset: 2px; }
+  @media (pointer: coarse) { b { width: 44px; } .start { margin-left: -29px; } .end { margin-left: -15px; } .play { height: 40px; } }
   @media (max-width: 800px) { .time { gap: 8px; padding: 6px 14px 6px 8px; } output { min-width: 0; font-size: 12px; } output .soft { display: none; } .strip { height: 36px; } }
 </style>
