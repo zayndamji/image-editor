@@ -47,7 +47,7 @@
   <button onclick={() => sound.setTags({ images: [] })} disabled={!cover}>Remove cover</button>
 </div>
 {#if problem}<p role="alert">{problem}</p>{/if}
-<dl>
+{#if !sound.blank}<dl>
   <dt>File</dt><dd>{sound.name}</dd>
   <dt>Type</dt><dd>{formatName[sound.format]}</dd>
   <dt>File size</dt><dd>{fileSize(sound.size)}</dd>
@@ -55,7 +55,7 @@
   <dt>Data rate</dt><dd>{rateText(sound.info.bitrate)}</dd>
   <dt>Sample rate</dt><dd>{sound.info.rate / 1000} kHz</dd>
   <dt>Channels</dt><dd>{sound.info.channels === 1 ? 'Mono' : 'Stereo'}</dd>
-</dl>
+</dl>{/if}
 
 <style>
   input[type='text'] { border: 1px solid var(--edge); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; }

@@ -5,10 +5,10 @@
 
   /** Joining the open sounds one after another, or playing them at the same time. */
   let { mode, choose }: { mode: 'join' | 'mix'; choose: () => void } = $props();
-  let fade = $state(0), problem = $state('');
+  let problem = $state('');
   /** Kept by id, so that settings stay with their sound. */
   let skip = $state<Record<string, boolean>>({}), offset = $state<Record<string, number>>({}), level = $state<Record<string, number>>({});
-  const list = $derived(sounds.ordered), used = $derived(list.filter((s) => !skip[s.id]));
+  const fade = $derived(sounds.crossfade), list = $derived(sounds.ordered), used = $derived(list.filter((s) => !skip[s.id]));
   const length = $derived(mode === 'mix' ? Math.max(0, ...used.map((s) => (offset[s.id] ?? 0) + s.seconds))
     : used.reduce((n, s) => n + s.seconds, 0) - used.slice(1).reduce((n, s, i) => n + Math.min(fade, used[i].seconds / 2, s.seconds / 2), 0));
   async function make() {
@@ -37,10 +37,10 @@
     </li>
   {/each}
 </ol>
-<button onclick={choose}>Add sounds</button>
-{#if mode === 'join'}<Slider label="Crossfade" value={fade} min={0} max={10} step={0.1} unit="s" onchange={(v) => (fade = v)} />{/if}
+{#if list.length}<button onclick={choose}>Add sounds</button>{/if}
+{#if mode === 'join'}<Slider label="Crossfade" value={fade} min={0} max={10} step={0.1} unit="s" onchange={(v) => (sounds.crossfade = v)} />{/if}
 {#if used.length < 2}<p class="soft">Open at least two sounds.</p>{:else}<p class="soft">The result will be {timeText(length)} long.</p>{/if}
-<button class="main" onclick={make} disabled={used.length < 2 || sounds.combining}>{sounds.combining ? 'Making it…' : mode === 'join' ? `Join ${used.length} sounds` : `Mix ${used.length} sounds`}</button>
+<button class="main" onclick={make} disabled={used.length < 2 || sounds.combining}>{sounds.combining ? 'Making it…' : `${mode === 'join' ? 'Join' : 'Mix'}${used.length < 2 ? '' : ` ${used.length}`} sounds`}</button>
 {#if problem}<p role="alert">{problem}</p>{/if}
 
 <style>

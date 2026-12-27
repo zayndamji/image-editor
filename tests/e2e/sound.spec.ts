@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { detectFormat } from '../../src/lib/files';
 import { loudness } from '../../src/lib/loudness';
+import { soundTools } from '../../src/ui/catalog';
 import { expect, open, picture, save, test, tool } from './helpers';
 
 /** A WAV file: 200 Hz on the left for the first half, 800 Hz after that, and silence on the right. */
@@ -372,6 +373,48 @@ test('shows sliders with negative ranges at their values', async ({ editor: page
   await expect(page.getByRole('slider', { name: 'Highest peak' })).toHaveValue('-1');
 });
 
+const chooseSounds = async (page: Page, ...files: { name: string; buffer: Buffer }[]) => {
+  await open(page, ...files);
+  await expect(page.getByRole('slider', { name: 'Position' })).toBeVisible();
+};
+const toAudio = (page: Page) => page.getByRole('tab', { name: 'Audio' }).click();
+const saveKey = process.platform === 'darwin' ? 'Meta+s' : 'Control+s';
+
+test('shows every tool with its controls while nothing is open', async ({ editor: page }) => {
+  await toAudio(page);
+  for (const { name } of soundTools) {
+    await tool(page, name);
+    await expect(page.getByText('Options appear here')).toHaveCount(0);
+    await expect(page.locator('.options').locator('button, input, select').first()).toBeVisible();
+  }
+  for (const [name, button] of [['Compress and convert', 'Make Opus'], ['Trim, cut and paste', 'Keep only this part'], ['Volume', 'As loud as possible, undistorted'], ['Reverse and repeat', 'Reverse'], ['Ringtone', 'Save ringtone']]) {
+    await tool(page, name);
+    await expect(page.getByRole('button', { name: button, exact: true })).toBeDisabled();
+  }
+  await tool(page, 'Compress and convert');
+  await expect(page.locator('.options')).not.toContainText(/About|The original/);
+});
+
+test('uses what was set with nothing open on the first sound', async ({ editor: page }) => {
+  await toAudio(page);
+  await tool(page, 'Compress and convert');
+  await page.getByRole('button', { name: 'MP3', exact: true }).click();
+  await tool(page, 'Details and tags');
+  await field(page, 'Title', 'Early');
+  await tool(page, 'Volume');
+  await field(page, 'Change volume value', '-6');
+  await tool(page, 'Speed');
+  await tool(page, 'Volume');
+  await expect(page.getByLabel('Change volume value', { exact: true })).toHaveValue('-6');
+  await chooseSounds(page, { name: 'tone.wav', buffer: wav(4) });
+  await expect(page.getByLabel('Change volume value', { exact: true })).toHaveValue('-6');
+  await expect(page.getByRole('button', { name: 'Discard' })).toBeVisible();
+  await tool(page, 'Compress and convert');
+  await expect(page.getByRole('button', { name: 'MP3', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await tool(page, 'Details and tags');
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Early');
+});
+
 test('keeps format and data rate with each sound', async ({ editor: page }) => {
   await openTwo(page);
   await tool(page, 'Compress and convert');
@@ -381,26 +424,6 @@ test('keeps format and data rate with each sound', async ({ editor: page }) => {
   await page.getByRole('button', { name: /^one\.wav/ }).click();
   await expect(page.getByRole('button', { name: 'MP3', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
-
-test('starts at a data rate near the source, and says when the result will be larger', async ({ editor: page }) => {
-  await openSound(page);
-  await tool(page, 'Compress and convert');
-  await page.getByRole('button', { name: 'MP3', exact: true }).click();
-  await page.getByLabel('Data rate').selectOption('64');
-  await page.getByRole('button', { name: 'Make MP3' }).click();
-  await expect(page.locator('.document')).toContainText('smaller', { timeout: 15_000 });
-  const { bytes } = await save(page);
-  await page.getByRole('button', { name: 'MP3', exact: true }).click();
-  await page.getByLabel('Data rate').selectOption('160');
-  await open(page, { name: 'small.mp3', buffer: bytes });
-  await page.getByRole('button', { name: /^small\.mp3/ }).click();
-  await expect(page.getByLabel('Data rate')).toHaveValue('64');
-  await expect(page.getByText('larger than the original')).toHaveCount(0);
-  await page.getByLabel('Data rate').selectOption('128');
-  await expect(page.getByText('larger than the original')).toBeVisible();
-});
-
-const saveKey = process.platform === 'darwin' ? 'Meta+s' : 'Control+s';
 
 test('applies the change being tried when the tool or the sound is left', async ({ editor: page }) => {
   await openTwo(page);
@@ -443,44 +466,22 @@ test('asks before closing a sound with changes that are not saved', async ({ edi
   expect(asked).toHaveLength(1);
 });
 
-test('a change is heard while the slider is still moving', async ({ editor: page }) => {
-  await page.addInitScript(() => {
-    const w = window as unknown as { starts: number }, real = AudioBufferSourceNode.prototype.start;
-    w.starts = 0;
-    AudioBufferSourceNode.prototype.start = function (...a) { w.starts++; real.apply(this, a); };
-  });
-  await page.reload();
-  await openSound(page, 8);
-  await tool(page, 'Volume');
-  await page.getByRole('button', { name: 'Play' }).click();
-  const during = await page.getByRole('slider', { name: 'Change volume', exact: true }).evaluate(async (e: HTMLInputElement) => {
-    const w = window as unknown as { starts: number };
-    w.starts = 0;
-    for (let i = 0; i < 20; i++) { e.value = String(-i); e.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 50)); }
-    return w.starts;
-  });
-  expect(during).toBeGreaterThan(2);
-  await expect(page.getByLabel('Change volume value', { exact: true })).toHaveValue('-19');
-});
-
-test('selects everything, lets go, and removes a part with the keyboard', async ({ editor: page }) => {
+test('starts at a data rate near the source, and says when the result will be larger', async ({ editor: page }) => {
   await openSound(page);
-  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+a' : 'Control+a');
-  await expect(page.getByText('0:04.0 selected.')).toBeVisible();
-  await page.keyboard.press('Delete'); // all of it can't go
-  await expect(page.locator('.document')).toContainText('0:04.0 original');
-  await page.keyboard.press('Escape');
-  await expect(page.getByText('0:04.0 selected.')).toHaveCount(0);
-  await field(page, 'Start', '1');
-  await field(page, 'End', '2');
-  await page.getByRole('slider', { name: 'Position' }).focus();
-  await page.keyboard.press('Backspace');
-  await expect(page.locator('.document')).toContainText('0:03.0');
-  await field(page, 'Start', '0');
-  await field(page, 'End', '1');
-  await page.getByRole('slider', { name: 'End of the selection' }).focus();
-  await page.keyboard.press('Delete');
-  await expect(page.locator('.document')).toContainText('0:02.0');
+  await tool(page, 'Compress and convert');
+  await page.getByRole('button', { name: 'MP3', exact: true }).click();
+  await page.getByLabel('Data rate').selectOption('64');
+  await page.getByRole('button', { name: 'Make MP3' }).click();
+  await expect(page.locator('.document')).toContainText('smaller', { timeout: 15_000 });
+  const { bytes } = await save(page);
+  await page.getByRole('button', { name: 'MP3', exact: true }).click();
+  await page.getByLabel('Data rate').selectOption('160');
+  await open(page, { name: 'small.mp3', buffer: bytes });
+  await page.getByRole('button', { name: /^small\.mp3/ }).click();
+  await expect(page.getByLabel('Data rate')).toHaveValue('64');
+  await expect(page.getByText('larger than the original')).toHaveCount(0);
+  await page.getByLabel('Data rate').selectOption('128');
+  await expect(page.getByText('larger than the original')).toBeVisible();
 });
 
 test('says what removing silence does', async ({ editor: page }) => {
@@ -505,4 +506,44 @@ test('splits a short sound by a length that fits it', async ({ editor: page }) =
   await page.getByRole('button', { name: 'By length' }).click();
   await expect(page.getByLabel('Seconds in each part')).toHaveValue('2');
   await expect(page.getByRole('button', { name: 'Save 2 files as zip' })).toBeEnabled();
+});
+
+test('selects everything, lets go, and removes a part with the keyboard', async ({ editor: page }) => {
+  await openSound(page);
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+a' : 'Control+a');
+  await expect(page.getByText('0:04.0 selected.')).toBeVisible();
+  await page.keyboard.press('Delete'); // all of it can't go
+  await expect(page.locator('.document')).toContainText('0:04.0 original');
+  await page.keyboard.press('Escape');
+  await expect(page.getByText('0:04.0 selected.')).toHaveCount(0);
+  await field(page, 'Start', '1');
+  await field(page, 'End', '2');
+  await page.getByRole('slider', { name: 'Position' }).focus();
+  await page.keyboard.press('Backspace');
+  await expect(page.locator('.document')).toContainText('0:03.0');
+  await field(page, 'Start', '0');
+  await field(page, 'End', '1');
+  await page.getByRole('slider', { name: 'End of the selection' }).focus();
+  await page.keyboard.press('Delete');
+  await expect(page.locator('.document')).toContainText('0:02.0');
+});
+
+test('a change is heard while the slider is still moving', async ({ editor: page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { starts: number }, real = AudioBufferSourceNode.prototype.start;
+    w.starts = 0;
+    AudioBufferSourceNode.prototype.start = function (...a) { w.starts++; real.apply(this, a); };
+  });
+  await page.reload();
+  await openSound(page, 8);
+  await tool(page, 'Volume');
+  await page.getByRole('button', { name: 'Play' }).click();
+  const during = await page.getByRole('slider', { name: 'Change volume', exact: true }).evaluate(async (e: HTMLInputElement) => {
+    const w = window as unknown as { starts: number };
+    w.starts = 0;
+    for (let i = 0; i < 20; i++) { e.value = String(-i); e.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 50)); }
+    return w.starts;
+  });
+  expect(during).toBeGreaterThan(2);
+  await expect(page.getByLabel('Change volume value', { exact: true })).toHaveValue('-19');
 });

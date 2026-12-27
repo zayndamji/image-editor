@@ -28,6 +28,8 @@ let lastUsed = savedSettings();
 
 export class Sound {
   readonly id: string;
+  /** Stands in until a sound is open, so that every tool can be seen and set. It has no samples. */
+  blank = false;
   /** The format, data rate and the rest of this sound's own file. */
   settings = $state.raw<SoundSettings>(lastUsed);
   /** As it was when it was last saved. */
@@ -82,6 +84,7 @@ export class Sound {
 
   /** Works out the sound again after a change. */
   draw(wait = 0): Promise<void> {
+    if (this.blank) return Promise.resolve();
     const mine = ++this.wanted;
     // A later call takes over. Without one, the sound has been put away, and there is nothing to wait for.
     const later = () => (this.drawing === own ? undefined : this.drawing);
@@ -116,6 +119,7 @@ export class Sound {
   }
   try(op: SoundOp | null) {
     this.draft = op;
+    if (this.blank) return;
     if (!op) void this.draw();
     // A long sound takes too long to work out at each step of a slider, so it waits until the slider rests.
     else if (this.seconds > 60) void this.draw(120);
@@ -131,7 +135,7 @@ export class Sound {
   }
   /** Makes an edit real: the one given, or the one being tried out. */
   apply(op = this.draft) {
-    if (!op) return;
+    if (!op || this.blank) return;
     // What is being tried comes first, since times given now are times in what is heard.
     if (this.draft && op !== this.draft) this.apply();
     if (op === this.draft && this.nothingToCut) return this.try(null);
@@ -329,6 +333,11 @@ class SoundPlayer {
 }
 export const soundPlayer = new SoundPlayer();
 
+function standIn() {
+  const sound = new Sound('', '', 0, 'wav', { size: 0, seconds: 0, rate: 48_000, channels: 2, codec: '', bitrate: 0, tags: {} });
+  sound.blank = true;
+  return sound;
+}
 /** A sound too long to edit. */
 export class LongSound {
   settings = $state.raw<SoundSettings>(lastUsed);
@@ -338,8 +347,22 @@ class Sounds {
   items = $state.raw<Sound[]>([]);
   private shown = $state.raw<Sound | null>(null);
   private open_ = $state<SoundTool>('cut');
+  /** Holds what is set while nothing is open. */
+  blank = $state.raw(standIn());
+  /** The change being tried in each of the stand-in's tools, and whether a data rate was picked there. */
+  private tried: Partial<Record<SoundTool, SoundOp | null>> = {};
+  private picked = false;
+  /** What is set in tools that make something new from a sound. */
+  insert = $state(1);
+  times = $state(2);
+  loud = $state.raw({ target: -16, peak: -1 });
+  crossfade = $state(0);
+  parts = $state<{ by: 'time' | 'parts' | 'pauses'; each: number | null; count: number; threshold: number; pause: number }>({ by: 'parts', each: null, count: 2, threshold: -40, pause: 1 });
+  ringFade = $state(true);
 
   get chosen() { return this.shown; }
+  /** The sound on screen, or what stands in for one. */
+  get subject() { return this.shown ?? this.blank; }
   set chosen(sound: Sound | null) {
     const left = this.shown;
     if (sound === left) return;
@@ -355,28 +378,32 @@ class Sounds {
     if (tool === this.open_) return;
     // A recording that is still going is kept, so that nothing keeps listening out of sight.
     if (this.open_ === 'record') recorder.stop();
-    this.shown?.apply();
+    if (this.shown) this.shown.apply();
+    else { this.tried[this.open_] = this.blank.draft; this.blank.draft = this.tried[tool] ?? null; }
     this.open_ = tool;
     if (tool === 'loudness' && this.shown?.view && !this.shown.view.measured) void this.shown.draw();
   }
-
   /** Output settings for the sound on screen, remembered for the next one. */
   setOutput(change: Partial<SoundSettings>) {
-    const to = this.long[0] ?? this.shown;
+    const to = this.long[0] ?? this.subject;
     lastUsed = { ...lastUsed, ...change };
     remember.write('sound', lastUsed);
-    if (to) to.settings = { ...to.settings, ...change };
+    to.settings = { ...to.settings, ...change };
+    this.blank.settings = lastUsed;
+    if (change.kbps && !this.long.length && !this.shown) this.picked = true;
   }
   /** A format, with its usual data rate, or less for a sound that has less to keep. */
   setFormat({ format, kbps }: { format: SoundSettings['format']; kbps: number }) {
-    const to = this.long[0] ?? this.shown;
+    const to = this.long[0] ?? this.subject, { bitrate } = to.info;
     this.setOutput({ format, ...(kbps && { kbps }) });
-    if (to && kbps && to.info.bitrate) to.settings = { ...to.settings, kbps: nearRate(kbps, to.info.bitrate) };
+    if (kbps && bitrate) to.settings = { ...to.settings, kbps: nearRate(kbps, bitrate) };
+    this.picked = false;
   }
   /** Every sound back to the usual format and data rate. */
   resetSettings() {
     this.setOutput(defaultSoundSettings);
     for (const s of [...this.items, ...this.long]) s.settings = defaultSoundSettings;
+    this.picked = false;
   }
   /** Sounds too long to edit, waiting to be converted. The first one is on screen. */
   long = $state.raw<LongSound[]>([]);
@@ -464,8 +491,20 @@ class Sounds {
   private async add(sound: Sound, show: boolean) {
     await sound.draw();
     if (!sound.view) { sound.close(); throw new Error(sound.error); }
+    const first = !this.items.length;
     this.items = [...this.items, sound];
     if (!this.shown || show) this.chosen = sound;
+    if (first) this.use(sound);
+  }
+  /** Gives the first sound what was set while nothing was open. */
+  private use(sound: Sound) {
+    const { blank } = this, { tags } = blank.state;
+    if (this.picked) sound.settings = blank.settings;
+    if (tags) sound.setTags(tags);
+    if (blank.draft) sound.try(blank.draft);
+    this.blank = standIn();
+    this.tried = {};
+    this.picked = false;
   }
   /** Which of several sounds is being worked on, counted from 1, and how many there are. */
   batch = $state.raw<{ at: number; of: number } | null>(null);
@@ -486,7 +525,7 @@ class Sounds {
     } finally { this.batch = null; }
   }
   async convertAll() {
-    const list = this.items, settings = this.shown!.settings;
+    const list = this.items, { settings } = this.subject;
     for (const sound of list) sound.want((sound.settings = settings));
     await this.each(list);
   }
