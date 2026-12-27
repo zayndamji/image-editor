@@ -1,4 +1,5 @@
 import type { SoundInfo } from '../engine/sound';
+import type { LongInfo } from '../engine/sound-long';
 import type { Measured } from '../engine/sound-worker';
 import { zip } from 'fflate';
 import { outputName, uniqueNames, type AudioFormat } from '../lib/files';
@@ -10,6 +11,7 @@ import { download } from './store.svelte';
 export type SoundTool = 'convert' | 'details' | 'cut' | 'volume' | 'loudness' | 'fade' | 'speed' | 'pitch' | 'eq' | 'compress' | 'echo' | 'silence' | 'noise' | 'reverse' | 'join' | 'split' | 'mix' | 'record' | 'ringtone';
 /** The sound engine is large, so it loads with the first sound. */
 const engine = () => import('../engine/sound').catch(() => { throw new Error('The sound tools could not be loaded. Connect to the internet once, then reload.'); });
+export const longEngine = () => import('../engine/sound-long');
 /** What was done to a sound: its edits, and the file asked for with Convert. */
 interface State { ops: SoundOp[]; output: SoundSettings | null; tags?: Partial<Tags> }
 /** The details a music player shows, which can be changed. */
@@ -305,6 +307,8 @@ class Sounds {
     this.settings = { ...this.settings, ...change };
     remember.write('sound', this.settings);
   }
+  /** Sounds too long to edit, waiting to be converted. The first one is on screen. */
+  long = $state.raw<{ file: File; info: LongInfo }[]>([]);
   /** Opens one file. Returns what went wrong, or nothing. */
   async open(file: File, format: AudioFormat, show: boolean, built = false): Promise<string> {
     this.opening++;
@@ -313,7 +317,12 @@ class Sounds {
       sound.built = sound.fresh = built;
       await this.add(sound, show);
       return '';
-    } catch (e) { return `${file.name} could not be opened. ${(e as Error).message}`; } finally { this.opening--; }
+    } catch (e) {
+      try {
+        if (e instanceof (await engine()).TooLong) { this.long = [...this.long, { file, info: await (await longEngine()).longInfo(file) }]; return ''; }
+      } catch { /* then it can't be read this way either */ }
+      return `${file.name} could not be opened. ${(e as Error).message}`;
+    } finally { this.opening--; }
   }
   remove(sound: Sound) {
     const at = this.items.indexOf(sound);

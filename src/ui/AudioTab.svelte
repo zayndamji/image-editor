@@ -11,6 +11,7 @@
   import { recorder } from './recorder.svelte';
   import SoundEffects from './SoundEffects.svelte';
   import SoundDetails from './SoundDetails.svelte';
+  import SoundLong from './SoundLong.svelte';
   import SoundRecord from './SoundRecord.svelte';
   import SoundRingtone from './SoundRingtone.svelte';
   import SoundSplit from './SoundSplit.svelte';
@@ -58,12 +59,13 @@
 </script>
 
 <svelte:window onkeydown={keys} onpaste={paste} />
-<Shell bare={!sound && sounds.tool !== 'record'} label="Sound" tools={soundTools} bind:tool={sounds.tool} used={(id) => !!sound?.state.ops.some((o) => usedBy[o.type] === id)}
+<Shell bare={!sound && !sounds.long.length && sounds.tool !== 'record'} label="Sound" tools={soundTools} bind:tool={sounds.tool} used={(id) => !!sound?.state.ops.some((o) => usedBy[o.type] === id)}
   files={sounds.items.map((i) => ({ id: i.id, name: i.name, note: note(i) }))} chosen={sound?.id ?? null}
   onselect={(id) => (sounds.chosen = find(id))} onclose={(id) => sounds.remove(find(id))}
-  more="Add sounds" onmore={choose} opening={sounds.opening} footer={sound ? footer : undefined}>
+  more="Add sounds" onmore={choose} opening={sounds.opening} footer={sound && !sounds.long.length ? footer : undefined}>
   {#snippet work()}
-    {#if sound}{#key sound.id}<Wave {sound} />{/key}
+    {#if sounds.long.length}{#key sounds.long[0]}<SoundLong long={sounds.long[0]} />{/key}
+    {:else if sound}{#key sound.id}<Wave {sound} />{/key}
     {:else}
       <div class="empty">
         <h2>Open a sound to start</h2>
@@ -76,7 +78,8 @@
     {/if}
   {/snippet}
   {#snippet options()}
-    {#if sounds.tool === 'record'}<SoundRecord />
+    {#if sounds.long.length}<p class="soft">Save or close the long sound first.</p>
+    {:else if sounds.tool === 'record'}<SoundRecord />
     {:else if !sound}<p class="soft">Options appear here once a sound is open.</p>
     {:else if sounds.tool === 'convert'}
       <fieldset class="setups"><legend>Format</legend>

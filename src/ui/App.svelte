@@ -80,6 +80,7 @@
     draft.pause();
     editor.closeAll();
     for (const s of [...sounds.items]) sounds.remove(s);
+    sounds.long = [];
     for (const t of [...texts.items]) texts.remove(t);
     pdfs.closeAll();
   }

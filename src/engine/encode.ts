@@ -42,7 +42,7 @@ function codec(format: Exclude<Codec, 'heic'>): Promise<any> {
 
 const run = (module: any, p: Pixels, options: object): Uint8Array => {
   const out = module.encode(new Uint8Array(p.data.buffer, p.data.byteOffset, p.data.length), p.width, p.height, options);
-  if (!out) throw new Error('The image could not be written in this format.');
+  if (!out) throw new Error(p.width * p.height > 5e7 ? 'This picture is too large for this format in a browser. Choose JPG, or make it smaller with Resize.' : 'The image could not be written in this format.');
   return new Uint8Array(out);
 };
 

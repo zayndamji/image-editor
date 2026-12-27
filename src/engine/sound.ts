@@ -1,10 +1,8 @@
-import { registerAacEncoder } from '@mediabunny/aac-encoder';
-import { registerFlacEncoder } from '@mediabunny/flac-encoder';
-import { registerMp3Encoder } from '@mediabunny/mp3-encoder';
 import {
-  ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, canEncodeAudio, FlacOutputFormat, Input, Mp3OutputFormat, Mp4OutputFormat, OggOutputFormat, Output, Quality, WavOutputFormat, type MetadataTags,
+  ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, Input, Output, type MetadataTags,
 } from 'mediabunny';
 import { mostSamples, type Channels, type SoundOp, type SoundSettings } from '../lib/sound';
+import { playerTags, soundOutput } from './sound-output';
 import SoundWorker from './sound-worker?worker&inline';
 import type { Combined, Measured, Part, SoundJob, SoundReply } from './sound-worker';
 
@@ -31,7 +29,9 @@ function ask(job: SoundJob, transfer: Transferable[] = []): Promise<SoundReply> 
   return new Promise((ok, no) => { waiting.set(next, { ok, no }); worker!.postMessage({ id: next++, job }, transfer); });
 }
 
-const tooLong = () => new Error('It is too long to edit here. About 35 minutes in stereo is the most.');
+/** It can still be converted and cut without holding all of it: see `sound-long.ts`. */
+export class TooLong extends Error {}
+const tooLong = () => new TooLong('It is too long to edit here. About 35 minutes in stereo is the most.');
 
 /** Reads a whole sound into memory, and hands it to the worker that applies edits. */
 export async function openSound(id: string, file: Blob): Promise<SoundInfo> {
@@ -103,29 +103,13 @@ export async function copyPart(clip: string, id: string, ops: SoundOp[], from: n
 /** Frees every copied part that no edit can need any more. */
 export function keepClips(keep: string[]) { if (worker) void ask({ type: 'clips', keep }).catch(() => {}); }
 
-const types = { opus: 'audio/ogg', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', flac: 'audio/flac' };
 /** Writes a sound file. Location, software and other details are left out; `tags` keeps what a music player shows. */
 export async function writeSound(buffer: AudioBuffer, s: SoundSettings, tags: MetadataTags, progress: (share: number) => void, signal: AbortSignal): Promise<Blob> {
-  const codec = s.format === 'wav' ? 'pcm-s16' as const : s.format === 'm4a' ? 'aac' as const : s.format, rate = buffer.sampleRate;
-  if (codec === 'mp3' && !(await canEncodeAudio('mp3'))) registerMp3Encoder();
-  if (codec === 'aac' && !(await canEncodeAudio('aac'))) registerAacEncoder();
-  if (codec === 'flac' && !(await canEncodeAudio('flac'))) registerFlacEncoder();
-  if (codec === 'opus' && !(await canEncodeAudio('opus'))) throw new Error("This browser can't make Opus files. Choose MP3 instead.");
-  const target = new BufferTarget(), format = s.format === 'wav' ? new WavOutputFormat() : s.format === 'flac' ? new FlacOutputFormat() : s.format === 'mp3' ? new Mp3OutputFormat() : s.format === 'm4a' ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new OggOutputFormat();
+  const rate = buffer.sampleRate, { codec, quality, sampleRate, format, type } = await soundOutput(s, rate), target = new BufferTarget();
   const output = new Output({ format, target });
-  const source = new AudioBufferSource({
-    codec, ...(codec !== 'pcm-s16' && codec !== 'flac' && { quality: new Quality({ bitrate: s.kbps * 1000 }) }),
-    transform: {
-      numberOfChannels: s.mono ? 1 : buffer.numberOfChannels,
-      // Opus works at 48 kHz. MP3 and AAC encoders take few rates, so unusual ones are changed.
-      sampleRate: codec === 'pcm-s16' || codec === 'flac' ? rate : codec === 'opus' || rate === 48_000 ? 48_000 : 44_100,
-    },
-  });
+  const source = new AudioBufferSource({ codec, quality, transform: { numberOfChannels: s.mono ? 1 : buffer.numberOfChannels, sampleRate } });
   output.addAudioTrack(source);
-  if (s.tags) {
-    const { title, artist, album, albumArtist, trackNumber, tracksTotal, discNumber, discsTotal, genre, date, images } = tags;
-    output.setMetadataTags({ title, artist, album, albumArtist, trackNumber, tracksTotal, discNumber, discsTotal, genre, date, images });
-  }
+  if (s.tags) output.setMetadataTags(playerTags(tags));
   await output.start();
   const step = rate * 5;
   for (let at = 0; at < buffer.length; at += step) {
@@ -136,5 +120,5 @@ export async function writeSound(buffer: AudioBuffer, s: SoundSettings, tags: Me
     progress(Math.min(1, (at + step) / buffer.length));
   }
   await output.finalize();
-  return new Blob([target.buffer!], { type: types[s.format] });
+  return new Blob([target.buffer!], { type });
 }
