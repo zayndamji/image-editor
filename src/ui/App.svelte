@@ -40,6 +40,7 @@
   }
   function drop(e: DragEvent) { e.preventDefault(); over = false; if (e.dataTransfer?.files.length) void openFiles(e.dataTransfer.files); }
   function paste(e: ClipboardEvent) {
+    if (tabs.now === 'audio' && sounds.pastes(e.clipboardData)) return; // the Audio tab takes it
     const files = [...(e.clipboardData?.files ?? [])];
     if (!files.length && !(e.target as HTMLElement).matches('textarea, input')) {
       const bytes = imageFromText(e.clipboardData?.getData('text') ?? '');

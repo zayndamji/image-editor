@@ -1,10 +1,13 @@
 import { zip } from 'fflate';
 import { cancel, Cancelled, encode, readRare, releaseEncoders } from '../engine/pool';
 import { countFrames } from '../engine/source';
+import { releaseFonts } from '../engine/fontfile';
 import type { EncodeResult } from '../engine/protocol';
 import { upscaleImage, type Upscaled } from '../engine/upscale';
-import { defaultDoc, defaultSettings, isUntouched, type Doc, type Mark, type Settings } from '../lib/doc';
+import { drawn, pictureFile } from '../engine/picture-file';
+import { defaultDoc, defaultSettings, isUntouched, type Doc, type HideBox, type Mark, type Settings } from '../lib/doc';
 import { detectFormat, formatName, isVideo, outputName, sameFormat, uniqueNames, type Format, type Output, type VideoFormat } from '../lib/files';
+import type { Histogram } from '../lib/histogram';
 import { covers, noUpscale, tooLarge, wanted, type Wanted } from '../lib/upscale';
 import { onlySound } from '../engine/video-protocol';
 import { defaultVideoSettings, type VideoInfo } from '../lib/video';
@@ -171,6 +174,8 @@ class Editor {
   private rooms = $state.raw({ photo: new Room(), video: new Room() });
   settings = $state.raw<Settings>(savedSettings());
   pieces = $state.raw({ columns: 3, rows: 3 });
+  /** The shape the next covered area is drawn in. */
+  hiding = $state<NonNullable<HideBox['shape']>>('rect');
   /** What a drag on the image does in the drawing tool. */
   drawing = $state<Mark['kind'] | 'select'>('arrow');
   /** The highlighter keeps its own color and thickness, since it suits neither of the others. */
@@ -181,6 +186,8 @@ class Editor {
   /** The color setting waiting for a click on the image. */
   picking = $state.raw<{ id: string; source: boolean; done: (color: string) => void } | null>(null);
   opening = $state(0);
+  /** Of the preview on screen, while a color tool is open on a photo. */
+  histogram = $state.raw<Histogram | null>(null);
 
   get kind() { return tabs.now === 'video' ? 'video' as const : 'photo' as const; }
   private get room() { return this.rooms[this.kind]; }
@@ -252,6 +259,7 @@ class Editor {
     discard(item);
     this.forget(item);
     if (!this.count('photo')) releaseEncoders();
+    if (!this.count('photo') && !this.count('video')) releaseFonts();
   }
   /** Takes a closed file out of undo and the edits being tried out, which hold its pictures, and drops steps that only it had. */
   private forget({ id }: Item) {
@@ -277,6 +285,7 @@ class Editor {
       this.rooms = { ...this.rooms, [kind]: new Room() };
     }
     releaseEncoders();
+    releaseFonts();
   }
 
   /** Tries out a change. Quick repeats of one label undo as one step. */
@@ -370,11 +379,7 @@ class Editor {
     const blob = item.changed ? (await item.make(true))?.data.blob : item.source;
     if (!blob) throw new Error(item.error || 'The picture could not be made.');
     if (blob.type === 'image/png') return blob;
-    const bitmap = await createImageBitmap(blob), c = document.createElement('canvas');
-    c.width = bitmap.width; c.height = bitmap.height;
-    c.getContext('2d')!.drawImage(bitmap, 0, 0);
-    bitmap.close();
-    return new Promise((ok, no) => c.toBlob((b) => { c.width = c.height = 0; if (b) ok(b); else no(new Error('The picture is too large to copy.')); }));
+    return pictureFile(drawn(await createImageBitmap(blob)), 'The picture is too large to copy.');
   }
   /** Puts the picture on the clipboard. Says in `message` what went wrong. */
   async copy(): Promise<boolean> {
@@ -467,15 +472,12 @@ async function readVideo(file: File, format: VideoFormat): Promise<Item> {
 
 /** Closes the bitmap. */
 async function smallPicture(bitmap: ImageBitmap): Promise<string> {
-  const k = Math.min(1, 160 / Math.max(bitmap.width, bitmap.height)), c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(bitmap.width * k));
-  c.height = Math.max(1, Math.round(bitmap.height * k));
+  const k = Math.min(1, 160 / Math.max(bitmap.width, bitmap.height)), c = new OffscreenCanvas(Math.max(1, Math.round(bitmap.width * k)), Math.max(1, Math.round(bitmap.height * k)));
   const ctx = c.getContext('2d')!;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bitmap, 0, 0, c.width, c.height);
-  const small = await new Promise<Blob | null>((r) => c.toBlob(r));
   bitmap.close();
-  return small ? URL.createObjectURL(small) : '';
+  return pictureFile(c).then((small) => URL.createObjectURL(small), () => '');
 }
 async function finish(file: File, format: Format, source: Blob, bitmap: ImageBitmap): Promise<Item> {
   const { width, height } = bitmap;
@@ -484,10 +486,9 @@ async function finish(file: File, format: Format, source: Blob, bitmap: ImageBit
 
 /** Turns a file most browsers can't show into a PNG they can. */
 async function convertRare(file: File, format: 'heic' | 'tiff'): Promise<Blob> {
-  const { data, width, height, wide } = await readRare(format, await file.arrayBuffer()), c = document.createElement('canvas');
-  c.width = width; c.height = height;
+  const { data, width, height, wide } = await readRare(format, await file.arrayBuffer()), c = new OffscreenCanvas(width, height);
   c.getContext('2d')!.putImageData(new ImageData(data, width, height, { colorSpace: wide ? 'display-p3' : 'srgb' }), 0, 0);
-  return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The image is too large to open.')))));
+  return pictureFile(c, 'The image is too large to open.');
 }
 
 /** Workers can't draw SVG, so it becomes pixels here, at least 1024 on its longest side. */
@@ -497,10 +498,9 @@ async function drawSvg(file: File): Promise<Blob> {
     img.src = url;
     await img.decode();
     const w = img.naturalWidth || 1024, h = img.naturalHeight || 1024, k = Math.max(1, 1024 / Math.max(w, h));
-    const c = document.createElement('canvas');
-    c.width = Math.round(w * k); c.height = Math.round(h * k);
+    const c = new OffscreenCanvas(Math.round(w * k), Math.round(h * k));
     c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
-    return await new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error())), 'image/png'));
+    return await pictureFile(c);
   } catch { throw new Error(`${file.name} could not be drawn.`); } finally { URL.revokeObjectURL(url); }
 }
 

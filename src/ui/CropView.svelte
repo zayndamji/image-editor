@@ -80,7 +80,7 @@
   onpointerup={() => (start = null)} onpointercancel={() => (start = null)}>
   {#if item.video}<VideoPicture {item} m={toScreen} />{:else}<canvas bind:this={canvas}></canvas>{/if}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-  <div class="crop" data-handle="move" tabindex="0" role="application" aria-label="Crop area, {shown.w} by {shown.h} pixels. Arrow keys move it." onkeydown={key}
+  <div class={['crop', { round: shape.circle }]} data-handle="move" tabindex="0" role="application" aria-label="Crop area, {shown.w} by {shown.h} pixels. Arrow keys move it." onkeydown={key}
     style:left="{left + crop.x * scale}px" style:top="{top + crop.y * scale}px" style:width="{crop.w * scale}px" style:height="{crop.h * scale}px">
     <i class="v"></i><i class="h"></i>
     {#each ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as h}<b class={h} data-handle={h}></b>{/each}
@@ -92,6 +92,7 @@
   .stage { position: relative; overflow: hidden; flex: 1; min-height: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .crop { position: absolute; cursor: move; box-shadow: 0 0 0 9999px #000a; outline: 1px solid #fff; }
+  .round { border-radius: 50%; }
   .crop:focus-visible { outline: 2px solid var(--accent); }
   i { position: absolute; pointer-events: none; border: 0 solid #fff6; }
   .v { inset: 0 33.33%; border-width: 0 1px; } .h { inset: 33.33% 0; border-width: 1px 0; }

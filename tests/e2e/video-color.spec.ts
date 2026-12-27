@@ -19,10 +19,13 @@ const press = (name: string) => (page: Page) => page.getByRole('button', { name,
 
 const cases: [string, string, (page: Page) => Promise<void>][] = [
   ['Adjust color', 'color', async (p) => { for (const [n, v] of [['Brightness', 20], ['Contrast', 15], ['Highlights', -40], ['Shadows', 50], ['Saturation', 30], ['Warmth', 20], ['Hue', 25]] as const) await slide(p, n, v); }],
+  ['Adjust color', 'exposure, ends, tint and vibrance', async (p) => { for (const [n, v] of [['Exposure', 30], ['Whites', 30], ['Blacks', -30], ['Tint', 25], ['Vibrance', 70]] as const) await slide(p, n, v); }],
   ['Blur and sharpen', 'blur', (p) => slide(p, 'Blur', 60)],
   ['Blur and sharpen', 'sharpen', (p) => slide(p, 'Sharpen', 50)],
   ['Blur and sharpen', 'pixelate and dark edges', async (p) => { await slide(p, 'Pixelate', 40); await slide(p, 'Dark edges', 70); }],
-  ...['Grayscale', 'Sepia', 'Invert', 'Black and white', 'Fewer colors'].map((n): typeof cases[number] => ['Looks', n, press(n)]),
+  ['Blur and sharpen', 'glow', (p) => slide(p, 'Glow', 70)],
+  ['Looks', 'filter preset', async (p) => { await press('Vintage')(p); await slide(p, 'Filter strength', 80); }],
+  ...['Grayscale', 'Sepia', 'Invert', 'Black and white', 'Fewer colors', 'Duotone', 'Solarize', 'Halftone', 'Glitch', 'Emboss', 'Edges'].map((n): typeof cases[number] => ['Looks', n, press(n)]),
 ];
 
 test.describe('looks the same on a video as on a photo', () => {

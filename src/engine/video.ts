@@ -1,3 +1,4 @@
+import { drawn, pictureFile } from './picture-file';
 import type { Doc, Settings } from '../lib/doc';
 import { mimeType, type Output, type VideoFormat } from '../lib/files';
 import { ShakePath } from '../lib/steady';
@@ -37,26 +38,18 @@ function run<T>(file: Blob | Blob[], job: VideoJob, watch: Watch = {}): Promise<
   });
 }
 
-/** Closes the bitmap. */
-function pictureFile(bitmap: ImageBitmap, type: 'image/png' | 'image/jpeg'): Promise<Blob> {
-  const canvas = document.createElement('canvas');
-  canvas.width = bitmap.width; canvas.height = bitmap.height;
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
-  bitmap.close();
-  return new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('The picture could not be made.'))), type, 0.9));
-}
 export async function openVideo(file: Blob, kind: VideoFormat) {
   const { poster, ...rest } = await run<VideoOpened>(file, { type: 'open', kind });
-  return { ...rest, poster: await pictureFile(poster, 'image/jpeg') };
+  return { ...rest, poster: await pictureFile(drawn(poster), undefined, 'image/jpeg', 0.9) };
 }
 export const soundLength = (file: Blob) => run<number>([], { type: 'sound', file });
-export const videoFrame = async (file: Blob, time: number, doc: Doc, info: VideoInfo, type: 'image/png' | 'image/jpeg' = 'image/png') => pictureFile(await run<ImageBitmap>(file, { type: 'frame', time, doc, info }), type);
+export const videoFrame = async (file: Blob, time: number, doc: Doc, info: VideoInfo, type: 'image/png' | 'image/jpeg' = 'image/png') => pictureFile(drawn(await run<ImageBitmap>(file, { type: 'frame', time, doc, info })), undefined, type, 0.9);
 /**
  * Gives `use` one frame after another, drawn on a canvas that is used again for the next. They come a few at a time, so
  * that slow saving doesn't fill the memory.
  */
-export async function videoFrames(file: Blob, times: number[], doc: Doc, info: VideoInfo, width: number, use: (index: number, frame: HTMLCanvasElement) => Promise<void> | void, signal: AbortSignal) {
-  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d')!, few = 12;
+export async function videoFrames(file: Blob, times: number[], doc: Doc, info: VideoInfo, width: number, use: (index: number, frame: OffscreenCanvas) => Promise<void> | void, signal: AbortSignal) {
+  const canvas = new OffscreenCanvas(1, 1), ctx = canvas.getContext('2d')!, few = 12;
   for (let from = 0; from < times.length; from += few) {
     const got: { index: number; bitmap: ImageBitmap }[] = [];
     await run<null>(file, { type: 'frames', times: times.slice(from, from + few), width, doc, info }, { signal, thumb: (index, bitmap) => got.push({ index: from + index, bitmap }) });

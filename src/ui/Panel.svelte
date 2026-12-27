@@ -1,9 +1,15 @@
 <script lang="ts">
-  import { goodQuality, Picture, setups, type Stamp, type Adjust, type Doc, type Effects, type Frame, type HideBox, type Look, type Settings, type TextItem, type Transparency } from '../lib/doc';
+  import { goodQuality, setups, type Stamp, type Doc, type Effects, type HideBox, type Settings, } from '../lib/doc';
   import { formatName, sameFormat } from '../lib/files';
-  import { effectiveCrop, fitRatio, flip, limitCrop, orientedSize, roundCrop, setAngle, turnLeft, turnRight, type Edits, type Resize } from '../lib/geometry';
+  import { effectiveCrop, flip, roundCrop, setAngle, turnLeft, turnRight, type Edits, type Resize } from '../lib/geometry';
   import { layout } from '../lib/layout';
-  import { cropAll } from './crop';
+  import AdjustOptions from './AdjustOptions.svelte';
+  import TextOptions from './TextOptions.svelte';
+  import LooksOptions from './LooksOptions.svelte';
+  import TransparencyOptions from './TransparencyOptions.svelte';
+  import { readPicture } from './picture';
+  import FrameOptions from './FrameOptions.svelte';
+  import CropOptions from './CropOptions.svelte';
   import ColorField from './ColorField.svelte';
   import CurveEditor from './CurveEditor.svelte';
   import Draw from './Draw.svelte';
@@ -38,41 +44,10 @@
     });
   }
 
-  const full = $derived(orientedSize(item.w, item.h, doc.shape.turns));
   const crop = $derived(roundCrop(effectiveCrop(doc.shape, item.w, item.h), doc.shape.angle !== 0));
-  const ratios = $derived<[string, number | null][]>([['Free', null], ['Original', full.w / full.h], ['1:1', 1], ['4:3', 4 / 3], ['3:2', 3 / 2], ['16:9', 16 / 9], ['3:4', 3 / 4], ['2:3', 2 / 3], ['9:16', 9 / 16], ['4:5', 4 / 5]]);
-  let ratioName = $state('Free');
-  function pickRatio(name: string, value: number | null) {
-    ratioName = name;
-    ratio = value;
-    if (value) cropAll(item, fitRatio(value, full.w, full.h, doc.shape.angle), value);
-  }
-  function cropField(key: 'x' | 'y' | 'w' | 'h', v: number) {
-    if (!Number.isFinite(v)) return;
-    const next = { ...crop, [key]: Math.max(key === 'w' || key === 'h' ? 1 : 0, Math.round(v)) };
-    if (ratio && key === 'w') next.h = next.w / ratio;
-    if (ratio && key === 'h') next.w = next.h * ratio;
-    next.x = Math.min(next.x, Math.max(0, full.w - next.w));
-    next.y = Math.min(next.y, Math.max(0, full.h - next.h));
-    cropAll(item, limitCrop({ ...crop, w: Math.min(crop.w, next.w), h: Math.min(crop.h, next.h) }, next, full.w, full.h, doc.shape.angle, !ratio), ratio);
-  }
 
-  const f = $derived(doc.frame), t = $derived(doc.transparency);
-  const setFrame = (c: Partial<Frame>) => part('frame', c);
-  const setClear = (c: Partial<Transparency>) => part('transparency', c);
-  const looks: [Look, string][] = [['none', 'None'], ['grayscale', 'Grayscale'], ['sepia', 'Sepia'], ['invert', 'Invert'], ['threshold', 'Black and white'], ['dither', 'Dithered'], ['posterize', 'Fewer colors']];
   const box = $derived(doc.hide.find((h) => h.id === active) ?? doc.hide.at(-1));
   const editBox = (change: Partial<HideBox>) => { const id = box!.id; editor.edit(`hide-${id}-${Object.keys(change)}`, (d) => ({ ...d, hide: d.hide.map((h) => (h.id === id ? { ...h, ...change } : h)) })); };
-  const label = $derived(doc.text.find((t) => t.id === active) ?? doc.text.at(-1));
-  const editText = (change: Partial<TextItem>) => { const id = label!.id; editor.edit(`text-${id}-${Object.keys(change)}`, (d) => ({ ...d, text: d.text.map((t) => (t.id === id ? { ...t, ...change } : t)) })); };
-  const fonts = [['system-ui, sans-serif', 'System'], ['Arial, Helvetica, sans-serif', 'Arial'], ['Georgia, serif', 'Georgia'], ['"Times New Roman", Times, serif', 'Times'], ['"Courier New", monospace', 'Courier'], ['Impact, "Arial Black", sans-serif', 'Impact']];
-  function addText(kind: 'plain' | 'watermark' | 'caption') {
-    const id = Date.now(), base: TextItem = { id, text: 'Your text', x: 0.5, y: 0.5, size: 10, color: '#ffffff', opacity: 100, angle: 0, font: fonts[0][0], bold: true, outline: false, repeat: false };
-    const next = kind === 'watermark' ? { ...base, text: '© Your name', size: 5, opacity: 35, angle: -30, repeat: true }
-      : kind === 'caption' ? { ...base, text: 'TOP TEXT', y: doc.text.some((t) => t.y < 0.3) ? 0.9 : 0.1, font: fonts[5][0], bold: false, outline: true } : base;
-    active = id;
-    editor.edit(`text-${id}`, (d) => ({ ...d, text: [...d.text, next] }));
-  }
   const stamp = $derived(doc.stamps.find((p) => p.id === active) ?? doc.stamps.at(-1));
   const editStamp = (change: Partial<Stamp>) => { const id = stamp!.id; editor.edit(`stamp-${id}-${Object.keys(change)}`, (d) => ({ ...d, stamps: d.stamps.map((p) => (p.id === id ? { ...p, ...change } : p)) })); };
   let pictureNote = $state('');
@@ -80,16 +55,7 @@
     if (!file) return;
     pictureNote = '';
     try {
-      const url = URL.createObjectURL(file), img = new Image(); // an <img> also reads SVG
-      img.src = url;
-      await img.decode();
-      const w = img.naturalWidth || 512, h = img.naturalHeight || 512, k = Math.min(1, 1600 / Math.max(w, h)), c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
-      const ctx = c.getContext('2d')!;
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url);
-      const id = Date.now(), picture = new Picture(crypto.randomUUID(), c.width, c.height, ctx.getImageData(0, 0, c.width, c.height).data as Uint8ClampedArray<ArrayBuffer>);
+      const id = Date.now(), picture = await readPicture(file);
       active = id;
       editor.edit(`stamp-${id}`, (d) => ({ ...d, stamps: [...d.stamps, { id, name: file.name, picture, x: 0.5, y: 0.5, size: 25, opacity: 100, angle: 0, repeat: false }] }));
     } catch { pictureNote = `${file.name} could not be opened.`; }
@@ -197,14 +163,7 @@
   <Details {item} />
 
 {:else if editor.tool === 'crop'}
-  <fieldset class="choices"><legend>Shape</legend>
-    {#each ratios as [name, value]}<button aria-pressed={ratioName === name} onclick={() => pickRatio(name, value)}>{name}</button>{/each}
-  </fieldset>
-  <div class="pair">
-    {#each [['w', 'Width'], ['h', 'Height'], ['x', 'From left'], ['y', 'From top']] as const as [key, name]}
-      <label class="field">{name}<input type="number" min="0" value={crop[key]} onchange={(e) => { cropField(key, e.currentTarget.valueAsNumber); e.currentTarget.value = String(crop[key]); }}></label>
-    {/each}
-  </div>
+  <CropOptions {item} {doc} bind:ratio />
 
 {:else if editor.tool === 'rotate'}
   <div class="pair">
@@ -252,50 +211,39 @@
   <Upscale {item} />
 
 {:else if editor.tool === 'frame'}
-  <Slider label="Rounded corners" value={f.radius} min={0} max={50} unit="%" onchange={(radius) => setFrame({ radius })} />
-  {#if f.radius > 0 && item.video}<p class="soft">A video has no clear parts, so what lies outside the corners gets the space color.</p>{/if}
-  {#if f.radius > 0 && to === 'jpeg'}<p class="soft">JPG has no transparency, so the corners will be white. Choose PNG or WebP under Compress and convert.</p>{/if}
-  <Slider label="Border" value={f.border} min={0} max={25} step={0.5} unit="%" onchange={(border) => setFrame({ border })} />
-  <ColorField label="Border color" value={f.borderColor} onchange={(color) => setFrame({ borderColor: color })} />
-  <Slider label="Space around" value={f.padding} min={0} max={50} unit="%" onchange={(padding) => setFrame({ padding })} />
-  <ColorField label="Space color" value={f.paddingColor ?? '#ffffff'} disabled={f.paddingColor === null} onchange={(color) => setFrame({ paddingColor: color })} />
-  {#if !item.video}<label class="check"><input type="checkbox" checked={f.paddingColor === null} onchange={(e) => setFrame({ paddingColor: e.currentTarget.checked ? null : '#ffffff' })}> Transparent space</label>{/if}
+  <FrameOptions {doc} video={!!item.video} jpeg={to === 'jpeg'} />
 
 {:else if editor.tool === 'adjust'}
-  {#each [['brightness', 'Brightness', 100], ['contrast', 'Contrast', 100], ['highlights', 'Highlights', 100], ['shadows', 'Shadows', 100], ['saturation', 'Saturation', 100], ['warmth', 'Warmth', 100], ['hue', 'Hue', 180]] as const as [key, name, max]}
-    <Slider label={name} value={doc.adjust[key]} min={-max} {max} onchange={(v) => part('adjust', { [key]: v } as Partial<Adjust>)} />
-  {/each}
+  <AdjustOptions {item} {doc} />
 
 {:else if editor.tool === 'curves'}
   <CurveEditor curves={doc.curves} onchange={(change) => part('curves', change)} />
 
 {:else if editor.tool === 'looks'}
-  <fieldset class="choices"><legend>Look</legend>
-    {#each looks as [look, name]}<button aria-pressed={doc.effects.look === look} onclick={() => part('effects', { look })}>{name}</button>{/each}
-  </fieldset>
-  {#if ['threshold', 'dither', 'posterize'].includes(doc.effects.look)}
-    <Slider label={doc.effects.look === 'posterize' ? 'Strength' : 'More black'} value={doc.effects.level} min={0} max={100} onchange={(level) => part('effects', { level })} />
-  {/if}
+  <LooksOptions {doc} />
 
 {:else if editor.tool === 'effects'}
-  {#each [['blur', 'Blur'], ['sharpen', 'Sharpen'], ['pixelate', 'Pixelate'], ['noise', 'Grain'], ['vignette', 'Dark edges']] as const as [key, name]}
+  {#each [['blur', 'Blur'], ['sharpen', 'Sharpen'], ['pixelate', 'Pixelate'], ['noise', 'Grain'], ['vignette', 'Dark edges'], ['glow', 'Glow']] as const as [key, name]}
     <Slider label={name} value={doc.effects[key]} min={0} max={100} onchange={(v) => part('effects', { [key]: v } as Partial<Effects>)} />
   {/each}
 
-{:else if editor.tool === 'transparency'}
-  <label class="check"><input type="checkbox" checked={t.remove.on} onchange={(e) => setClear({ remove: { ...t.remove, on: e.currentTarget.checked } })}> Make one color transparent</label>
-  {#if t.remove.on}
-    <ColorField label="Color to remove" value={t.remove.color} source onchange={(color) => setClear({ remove: { ...t.remove, color } })} />
-    <Slider label="Similar colors too" value={t.remove.tolerance} min={0} max={60} unit="%" onchange={(tolerance) => setClear({ remove: { ...t.remove, tolerance } })} />
-    <label class="check"><input type="checkbox" checked={t.remove.edgesOnly} onchange={(e) => setClear({ remove: { ...t.remove, edgesOnly: e.currentTarget.checked } })}> Only areas that touch the edge</label>
-  {/if}
-  <Slider label="Opacity" value={t.opacity} min={0} max={100} unit="%" onchange={(opacity) => setClear({ opacity })} />
-  <label class="check"><input type="checkbox" checked={t.fill !== null} onchange={(e) => setClear({ fill: e.currentTarget.checked ? '#ffffff' : null })}> Fill transparent areas</label>
-  {#if t.fill !== null}<ColorField label="Fill color" value={t.fill} onchange={(color) => setClear({ fill: color })} />{/if}
-  {#if to === 'jpeg'}<p class="soft">JPG has no transparency. Choose PNG or WebP under Compress and convert to keep it.</p>{/if}
+{:else if editor.tool === 'transparency' || editor.tool === 'green'}
+  <TransparencyOptions {doc} jpeg={to === 'jpeg'} video={!!item.video} />
+
+{:else if editor.tool === 'recolor'}
+  <label class="check"><input type="checkbox" checked={doc.recolor.on} onchange={(e) => part('recolor', { on: e.currentTarget.checked })}> Replace a color</label>
+  {#if doc.recolor.on}
+    <ColorField label="Color to replace" value={doc.recolor.from} source onchange={(from) => part('recolor', { from })} />
+    <ColorField label="New color" value={doc.recolor.to} onchange={(to) => part('recolor', { to })} />
+    <Slider label="Similar colors too" value={doc.recolor.tolerance} min={0} max={60} unit="%" onchange={(tolerance) => part('recolor', { tolerance })} />
+    <p class="soft">Lighter and darker shades of the color keep their differences.</p>
+  {:else}<p class="soft">Swap one color of the image for another.</p>{/if}
 
 {:else if editor.tool === 'hide'}
   <p>Drag on the {thing} to cover an area.</p>
+  <fieldset><legend>Shape to draw</legend>
+    {#each [['rect', 'Box'], ['oval', 'Oval'], ['free', 'Freehand']] as const as [value, name]}<button aria-pressed={editor.hiding === value} onclick={() => (editor.hiding = value)}>{name}</button>{/each}
+  </fieldset>
   {#if box}
     <label class="field">Cover with
       <select value={box.style} onchange={(e) => editBox({ style: e.currentTarget.value as HideBox['style'] })}><option value="solid">Solid color</option><option value="pixelate">Pixels</option><option value="blur">Blur</option></select>
@@ -314,27 +262,11 @@
   <Draw {item} bind:active />
 
 {:else if editor.tool === 'text'}
-  <div class="add"><button onclick={() => addText('plain')}>Add text</button><button onclick={() => addText('watermark')}>Add watermark</button><button onclick={() => addText('caption')}>Add meme caption</button></div>
-  {#if label}
-    <label class="field">Text<textarea rows="2" value={label.text} oninput={(e) => editText({ text: e.currentTarget.value })}></textarea></label>
-    <label class="field">Font<select value={label.font} onchange={(e) => editText({ font: e.currentTarget.value })}>{#each fonts as [value, name]}<option {value}>{name}</option>{/each}</select></label>
-    <Slider label="Size" value={label.size} min={1} max={50} step={0.5} unit="%" onchange={(size) => editText({ size })} />
-    <Slider label="Opacity" value={label.opacity} min={5} max={100} unit="%" onchange={(opacity) => editText({ opacity })} />
-    <Slider label="Angle" value={label.angle} min={-180} max={180} unit="°" onchange={(angle) => editText({ angle })} />
-    <ColorField label="Color" value={label.color} onchange={(color) => editText({ color })} />
-    <label class="check"><input type="checkbox" checked={label.bold} onchange={(e) => editText({ bold: e.currentTarget.checked })}> Bold</label>
-    <label class="check"><input type="checkbox" checked={label.outline} onchange={(e) => editText({ outline: e.currentTarget.checked })}> Outline</label>
-    <label class="check"><input type="checkbox" checked={label.repeat} onchange={(e) => editText({ repeat: e.currentTarget.checked })}> Repeat across the {thing}</label>
-    {#if !label.repeat}<p class="soft">Drag the text on the {thing} to move it.</p>{/if}
-    {#if item.video}<TimeSpan {item} value={label} name="This text" onchange={editText} />{/if}
-    <button onclick={() => { const { id } = label!; editor.edit('text-remove', (d) => ({ ...d, text: d.text.filter((t) => t.id !== id) })); }}>Remove this text</button>
-  {/if}
+  <TextOptions {item} {doc} bind:active />
 {/if}
 
 <style>
-  .add { display: grid; gap: 6px; }
   fieldset { display: flex; flex-wrap: wrap; gap: 6px 16px; }
   .setups { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; } .setups legend { grid-column: 1 / -1; }
-  .choices { gap: 6px; }
   p { margin: 0; }
 </style>

@@ -340,6 +340,10 @@ class Sounds {
     await this.copy();
     sound.apply({ type: 'remove', ...part });
   }
+  /** A part copied here wins over a picture left on the computer's clipboard, but not over a file of sound. */
+  pastes(data: DataTransfer | null) {
+    return !!this.clipboard && ![...(data?.files ?? [])].some((f) => /^(audio|video)\//.test(f.type));
+  }
   /** Over the selected part, or else at the position. */
   paste() {
     const sound = this.shown, clip = this.clipboard;

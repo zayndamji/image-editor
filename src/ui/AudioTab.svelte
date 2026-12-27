@@ -42,7 +42,7 @@
   }
   const typing = (t: EventTarget | null) => !!(t as HTMLElement | null)?.matches?.('textarea, input:not([type=range]):not([type=checkbox]):not([type=radio])');
   function paste(e: ClipboardEvent) {
-    if (e.clipboardData?.files.length || typing(e.target) || !sounds.clipboard) return;
+    if (typing(e.target) || !sounds.pastes(e.clipboardData)) return;
     e.preventDefault();
     sounds.paste();
   }

@@ -1,4 +1,4 @@
-import type { Adjust, Curve, Curves, Effects, Look, RemoveColor } from './doc';
+import type { Adjust, Curve, Curves, Duo, Effects, Look, Recolor, RemoveColor } from './doc';
 
 // Pixel functions on RGBA bytes. Written here instead of using canvas filters, which Safari lacks.
 
@@ -11,14 +11,24 @@ export function hexToRgb(hex: string): [number, number, number] {
 }
 
 // Videos do the same on the graphics chip, in `effects-gl.ts`, from the tables and matrix made here.
-/** What brightness, contrast and warmth make of each channel, for `n` steps from 0 to 1. Not kept inside 0 and 1. */
+/**
+ * What exposure, the two ends, brightness, contrast, warmth and tint make of each channel, for `n` steps from 0 to 1.
+ * Not kept inside 0 and 1.
+ */
 export function adjustTables(a: Adjust, n: number): [Float32Array, Float32Array, Float32Array] {
-  const curve = (warm: number) => new Float32Array(n).map((_, i) => {
-    const v = (i / (n - 1)) ** (2 ** (-a.brightness / 60)); // a gamma curve, so black and white stay put
+  const light = 2 ** (a.exposure / 50 / 2.2); // up to two stops of light, on values as the screen holds them
+  // Blacks below zero and whites above zero cut off the end and stretch the rest. The other way lifts or lowers it.
+  const cutLow = Math.max(0, -a.blacks) / 250, lift = Math.max(0, a.blacks) / 400;
+  const cutHigh = Math.max(0, a.whites) / 250, lower = Math.max(0, -a.whites) / 400;
+  const curve = (gain: number) => new Float32Array(n).map((_, i) => {
+    let v = Math.min(1, Math.max(0, ((i / (n - 1)) * light - cutLow) / (1 - cutLow - cutHigh)));
+    v = lift + v * (1 - lift - lower);
+    v **= 2 ** (-a.brightness / 60); // a gamma curve, so black and white stay put
     const k = a.contrast >= 0 ? 1 + a.contrast / 50 : 1 + a.contrast / 100;
-    return ((v - 0.5) * k + 0.5) * (1 + warm);
+    return ((v - 0.5) * k + 0.5) * gain;
   });
-  return [curve(a.warmth / 400), curve(0), curve(-a.warmth / 400)];
+  const warm = a.warmth / 400, tint = a.tint / 800;
+  return [curve((1 + warm) * (1 + tint)), curve(1 - tint * 2), curve((1 - warm) * (1 + tint))];
 }
 /** Hue and saturation as rows of a 3 by 3 matrix. */
 export function adjustMatrix(a: Adjust): number[] {
@@ -34,15 +44,19 @@ export function adjustMatrix(a: Adjust): number[] {
   return hue.map((v, i) => l[i % 3] * (1 - k) + v * k);
 }
 export function adjust(d: Data, a: Adjust): void {
-  if (!a.brightness && !a.contrast && !a.saturation && !a.warmth && !a.hue) return;
+  if (!a.brightness && !a.contrast && !a.saturation && !a.warmth && !a.hue && !a.exposure && !a.vibrance && !a.tint && !a.whites && !a.blacks) return;
   const [r, g, b] = adjustTables(a, 256).map((t) => t.map((v) => v * 255)), m = adjustMatrix(a);
-  const colour = a.hue !== 0 || a.saturation !== 0;
+  const colour = a.hue !== 0 || a.saturation !== 0, vivid = a.vibrance / 100;
   for (let i = 0; i < d.length; i += 4) {
-    const R = r[d[i]], G = g[d[i + 1]], B = b[d[i + 2]];
-    if (!colour) { d[i] = R; d[i + 1] = G; d[i + 2] = B; continue; }
-    d[i] = m[0] * R + m[1] * G + m[2] * B;
-    d[i + 1] = m[3] * R + m[4] * G + m[5] * B;
-    d[i + 2] = m[6] * R + m[7] * G + m[8] * B;
+    let R = r[d[i]], G = g[d[i + 1]], B = b[d[i + 2]];
+    if (colour) [R, G, B] = [m[0] * R + m[1] * G + m[2] * B, m[3] * R + m[4] * G + m[5] * B, m[6] * R + m[7] * G + m[8] * B];
+    if (vivid) {
+      // The weaker a color is, the more it changes. Grey stays grey.
+      R = Math.min(255, Math.max(0, R)); G = Math.min(255, Math.max(0, G)); B = Math.min(255, Math.max(0, B));
+      const grey = luma(R, G, B), k = 1 + vivid * (1 - (Math.max(R, G, B) - Math.min(R, G, B)) / 255);
+      R = grey + (R - grey) * k; G = grey + (G - grey) * k; B = grey + (B - grey) * k;
+    }
+    d[i] = R; d[i + 1] = G; d[i + 2] = B;
   }
 }
 
@@ -95,8 +109,22 @@ export function curves(d: Data, c: Curves): void {
 }
 
 /** `level` (0 to 100) is the split point, or how few colours to keep. */
-export function look(d: Data, w: number, h: number, kind: Look, level: number): void {
+export function look(d: Data, w: number, h: number, kind: Look, level: number, duo?: Duo): void {
   if (kind === 'none') return;
+  if (kind === 'halftone') return halftone(d, w, h, halftoneCell(level, Math.min(w, h)));
+  if (kind === 'emboss') return relief(d, w, h, offset(Math.min(w, h)), 1 + level / 50);
+  if (kind === 'edges') return edges(d, w, h, offset(Math.min(w, h)), 0.5 + level / 50);
+  if (kind === 'glitch') return glitch(d, w, h, level);
+  if (kind === 'duotone') {
+    const a = hexToRgb(duo!.dark), b = hexToRgb(duo!.light);
+    for (let i = 0; i < d.length; i += 4) { const l = luma(d[i], d[i + 1], d[i + 2]) / 255; for (let c = 0; c < 3; c++) d[i + c] = a[c] + (b[c] - a[c]) * l; }
+    return;
+  }
+  if (kind === 'solarize') {
+    const split = 255 * (level / 100);
+    for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) if (d[i + c] > split) d[i + c] = 255 - d[i + c];
+    return;
+  }
   if (kind === 'dither') {
     let row = new Float32Array(w + 2), next = new Float32Array(w + 2);
     const split = 255 * (level / 100);
@@ -132,7 +160,7 @@ export function look(d: Data, w: number, h: number, kind: Look, level: number): 
 export const posterSteps = (level: number) => Math.round(8 - (level / 100) * 6);
 /** Settings as pixels, for a picture whose shorter side is `short`. */
 export const sizes = (e: Effects, short: number) => ({
-  blur: (e.blur / 100) * short * 0.05, sharpen: Math.max(1, short / 1200), amount: e.sharpen / 40, pixelate: Math.max(2, (e.pixelate / 100) * short * 0.12),
+  glow: Math.max(1, short * 0.015), blur: (e.blur / 100) * short * 0.05, sharpen: Math.max(1, short / 1200), amount: e.sharpen / 40, pixelate: Math.max(2, (e.pixelate / 100) * short * 0.12),
 });
 /** Three box blurs, which is very close to a Gaussian blur. Returns new pixels. */
 export function blur(src: Data, w: number, h: number, radius: number): Data {
@@ -212,9 +240,9 @@ export function opacity(d: Data, percent: number): void {
 
 export function removeColor(d: Data, w: number, h: number, o: RemoveColor): void {
   if (!o.on) return;
-  const [r, g, b] = hexToRgb(o.color), limit = (o.tolerance / 100) * 441.7, soft = Math.max(1, limit * 0.35);
+  const colors = [o.color, ...(o.more ?? [])].map(hexToRgb), limit = (o.tolerance / 100) * 441.7, soft = Math.max(1, limit * 0.35);
   // How much stays: 0 for a match, rising to 1 just past the tolerance, so edges are smooth.
-  const keep = (i: number) => Math.min(1, Math.max(0, (Math.hypot(d[i] - r, d[i + 1] - g, d[i + 2] - b) - limit) / soft));
+  const keep = (i: number) => Math.min(1, Math.max(0, (Math.min(...colors.map(([r, g, b]) => Math.hypot(d[i] - r, d[i + 1] - g, d[i + 2] - b))) - limit) / soft));
   const clear = (i: number, k: number) => { d[i + 3] *= k; };
   if (!o.edgesOnly) {
     for (let i = 0; i < d.length; i += 4) { const k = keep(i); if (k < 1) clear(i, k); }
@@ -237,4 +265,102 @@ export function removeColor(d: Data, w: number, h: number, o: RemoveColor): void
     if (p >= w) visit(p - w);
     if (p < w * (h - 1)) visit(p + w);
   }
+}
+
+// The looks below read more than one pixel. Their sizes are the same for video, in effects-gl.ts.
+
+/** Dot spacing of a halftone, in pixels. */
+export const halftoneCell = (level: number, short: number) => Math.max(4, Math.round(short * (0.006 + (level / 100) * 0.018)));
+/** How far apart the pixels are that emboss and edges compare. */
+export const offset = (short: number) => Math.max(1, Math.round(short / 700));
+/** A value from 0 to 1 that only depends on the number, the same here and on the graphics chip. */
+export const rnd = (n: number) => {
+  let h = Math.imul(n + 1, 0x9e3779b1) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
+  return (h >>> 16) / 65535;
+};
+/** Height of a glitch's bands, how far they move at most, and how far red and blue part. */
+export const glitchSizes = (level: number, w: number, h: number) => ({ band: Math.max(2, Math.round(h / 48)), reach: Math.round(w * (level / 100) * 0.12), part: Math.round(w * (level / 100) * 0.015) });
+
+/** Black dots on white, larger where the picture is darker. */
+function halftone(d: Data, w: number, h: number, cell: number): void {
+  for (let by = 0; by < h; by += cell) for (let bx = 0; bx < w; bx += cell) {
+    const ex = Math.min(w, bx + cell), ey = Math.min(h, by + cell);
+    let sum = 0;
+    for (let y = by; y < ey; y++) for (let x = bx; x < ex; x++) { const i = (y * w + x) * 4; sum += luma(d[i], d[i + 1], d[i + 2]); }
+    const dark = 1 - sum / ((ex - bx) * (ey - by)) / 255, radius = Math.sqrt(dark) * cell * 0.6;
+    for (let y = by; y < ey; y++) for (let x = bx; x < ex; x++) {
+      const i = (y * w + x) * 4, far = Math.hypot(x - bx + 0.5 - cell / 2, y - by + 0.5 - cell / 2);
+      d[i] = d[i + 1] = d[i + 2] = dark < 0.004 ? 255 : 255 * (1 - Math.min(1, Math.max(0, radius - far + 0.5)));
+    }
+  }
+}
+
+function lightness(d: Data, w: number, h: number) {
+  const l = new Float32Array(w * h);
+  for (let i = 0; i < l.length; i++) l[i] = luma(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]);
+  return (x: number, y: number) => l[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))];
+}
+
+/** A grey relief, as if lit from the upper left. */
+function relief(d: Data, w: number, h: number, by: number, strength: number): void {
+  const at = lightness(d, w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    d[i] = d[i + 1] = d[i + 2] = 128 + (at(x - by, y - by) - at(x + by, y + by)) * strength;
+  }
+}
+
+/** White lines on black where the lightness changes (Sobel). */
+function edges(d: Data, w: number, h: number, by: number, strength: number): void {
+  const at = lightness(d, w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const a = at(x - by, y - by), b = at(x, y - by), c = at(x + by, y - by), l = at(x - by, y), r = at(x + by, y), e = at(x - by, y + by), f = at(x, y + by), g = at(x + by, y + by);
+    const i = (y * w + x) * 4;
+    d[i] = d[i + 1] = d[i + 2] = Math.hypot(c + 2 * r + g - a - 2 * l - e, e + 2 * f + g - a - 2 * b - c) * strength;
+  }
+}
+
+/** Bands pushed sideways, with red and blue out of step. */
+function glitch(d: Data, w: number, h: number, level: number): void {
+  const { band, reach, part } = glitchSizes(level, w, h), from = d.slice();
+  for (let y = 0; y < h; y++) {
+    const n = Math.floor(y / band), shift = rnd(n) < 0.3 ? Math.round((rnd(n + 977) - 0.5) * 2 * reach) : 0;
+    const at = (x: number) => (y * w + Math.min(w - 1, Math.max(0, x))) * 4;
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      d[i] = from[at(x + shift + part)]; d[i + 1] = from[at(x + shift) + 1]; d[i + 2] = from[at(x + shift - part) + 2];
+    }
+  }
+}
+
+/** Adds a blurred copy the way two projectors would, so bright parts spread. Returns new pixels. */
+export function glow(src: Data, w: number, h: number, radius: number, amount: number): Data {
+  const soft = blur(src, w, h, radius), out = new Uint8ClampedArray(src);
+  for (let i = 0; i < src.length; i++) if (i % 4 !== 3) out[i] = 255 - ((255 - src[i]) * (255 - (soft[i] * amount) / 100)) / 255;
+  return out;
+}
+
+/** Swaps one color for another. A darker or lighter pixel gets as much darker or lighter a new color, so texture stays. */
+export function recolor(d: Data, o: Recolor): void {
+  if (!o.on) return;
+  const from = hexToRgb(o.from), to = hexToRgb(o.to), limit = (o.tolerance / 100) * 441.7, soft = Math.max(1, limit * 0.35);
+  const base = luma(...from);
+  for (let i = 0; i < d.length; i += 4) {
+    const k = Math.min(1, Math.max(0, 1 - (Math.hypot(d[i] - from[0], d[i + 1] - from[1], d[i + 2] - from[2]) - limit) / soft));
+    if (!k) continue;
+    const light = luma(d[i], d[i + 1], d[i + 2]);
+    for (let c = 0; c < 3; c++) {
+      const shade = light > base ? to[c] + ((255 - to[c]) * (light - base)) / (255 - base) : base ? (to[c] * light) / base : to[c];
+      d[i + c] += (shade - d[i + c]) * k;
+    }
+  }
+}
+
+/** Fades the edge of the solid parts over about `radius` pixels, inwards only. */
+export function softenEdges(d: Data, w: number, h: number, radius: number): void {
+  const mask = new Uint8ClampedArray(d.length);
+  for (let i = 0; i < d.length; i += 4) { mask[i] = d[i + 3]; mask[i + 3] = 255; }
+  const soft = blur(mask, w, h, radius);
+  for (let i = 0; i < d.length; i += 4) d[i + 3] = Math.min(d[i + 3], soft[i]);
 }

@@ -11,6 +11,8 @@ export interface Edits {
   flipV: boolean;
   angle: number;
   crop: Rect | null;
+  /** Cut to a circle (or an oval, if the crop is not square). Photos only. */
+  circle?: boolean;
 }
 export type Matrix = [number, number, number, number, number, number];
 export interface Resize {

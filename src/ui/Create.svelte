@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { pictureFile } from '../engine/picture-file';
   import { detectFormat, imageFromText } from '../lib/files';
   import { editor } from './store.svelte';
 
   let w = $state(1200), h = $state(800), fill = $state('color'), one = $state('#ffffff'), two = $state('#4a7fd6'), angle = $state('down'), text = $state(''), note = $state('');
   async function create() {
-    const c = document.createElement('canvas'), ctx = c.getContext('2d')!;
-    c.width = w; c.height = h;
+    note = '';
+    const c = new OffscreenCanvas(w, h), ctx = c.getContext('2d')!;
     if (fill === 'color') ctx.fillStyle = one;
     if (fill === 'gradient') {
       const g = angle === 'down' ? ctx.createLinearGradient(0, 0, 0, h) : angle === 'across' ? ctx.createLinearGradient(0, 0, w, 0) : ctx.createLinearGradient(0, 0, w, h);
@@ -13,8 +14,8 @@
       ctx.fillStyle = g;
     }
     if (fill !== 'clear') ctx.fillRect(0, 0, w, h);
-    const blob = await new Promise<Blob | null>((r) => c.toBlob(r));
-    if (!blob) { note = 'That size is too large for this browser.'; return; }
+    let blob: Blob;
+    try { blob = await pictureFile(c, 'That size is too large for this browser.'); } catch (e) { note = (e as Error).message; return; }
     const [item] = await editor.open([new File([blob], 'new.png')], true);
     if (item) item.fresh = true;
   }

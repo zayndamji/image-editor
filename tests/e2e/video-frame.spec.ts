@@ -35,7 +35,7 @@ test('does the same for a photo', async ({ editor: page }) => {
 test('puts a border and rounded corners around a video', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
   await tool(page, 'Border and corners');
-  for (const [name, value] of [['Border', '10'], ['Space around', '10'], ['Rounded corners', '20']]) { await page.getByLabel(`${name} value`).fill(value); await page.getByLabel(`${name} value`).blur(); }
+  for (const [name, value] of [['Border', '10'], ['Space around', '10'], ['Rounded corners', '20']]) { await page.getByLabel(`${name} value`, { exact: true }).fill(value); await page.getByLabel(`${name} value`, { exact: true }).blur(); }
   await page.getByLabel('Border color').fill('#0000ff');
   await page.getByLabel('Space color').fill('#00ff00');
   await apply(page);

@@ -1,11 +1,14 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { preview } from '../engine/pool';
+  import { textBlock } from '../engine/render';
   import { still } from '../engine/source';
   import { defaultDoc, paints, type HideBox, type Mark, type Stamp, type TextItem } from '../lib/doc';
   import { fileSize, formatName } from '../lib/files';
+  import { histogram } from '../lib/histogram';
   import { apply, invert, type Matrix } from '../lib/geometry';
   import { corners, fullMatrix, layout } from '../lib/layout';
+  import { boundsOf, outline, reshape } from '../lib/outline';
   import { hasCorners, markPath, moveMark, setCorner } from '../lib/marks';
   import { player, unloads } from './player.svelte';
   import { editor, type Item } from './store.svelte';
@@ -29,6 +32,7 @@
   $effect(() => {
     if (item.video) return;
     void item.made; // drawn again once it is upscaled
+    const count = editor.tool === 'adjust' || editor.tool === 'curves';
     preview({
       from: item, doc, maxSide: comparing || editor.tool === 'upscale' ? 8192 : 1600, // comparing needs the real pixels
       show: (b) => {
@@ -37,10 +41,19 @@
         canvas.width = b.width; canvas.height = b.height;
         canvas.getContext('bitmaprenderer')!.transferFromImageBitmap(b);
         if (!finish) sketch = null; // now part of the picture
+        editor.histogram = count ? histogramOf(canvas) : null;
       },
       fail: (m) => { error = m; },
     });
   });
+
+  /** From a small copy, which is quick and counts nearly the same. */
+  function histogramOf(from: HTMLCanvasElement) {
+    const k = Math.min(1, 256 / Math.max(from.width, from.height)), c = new OffscreenCanvas(Math.max(1, from.width * k), Math.max(1, from.height * k)).getContext('2d', { willReadFrequently: true })!;
+    c.drawImage(from, 0, 0, c.canvas.width, c.canvas.height);
+    return histogram(c.getImageData(0, 0, c.canvas.width, c.canvas.height).data);
+  }
+  $effect(() => () => { editor.histogram = null; });
 
   function zoomTo(next: number | null, cx = width / 2, cy = height / 2) {
     if (next === null) { zoom = null; pan = { x: 0, y: 0 }; return; }
@@ -165,9 +178,12 @@
     if (editor.tool !== 'hide') return startPan(e);
     const a = onSource(e.clientX, e.clientY), id = Date.now(), last = doc.hide.at(-1);
     const look = last ? { style: last.style, color: last.color, strength: last.strength } : { style: 'solid' as const, color: '#000000', strength: 50 };
+    const shape = editor.hiding, points: [number, number][] = [[a.x, a.y]];
     begin(e, (x, y) => {
       const b = onSource(x, y);
-      const next: HideBox = { id, ...look, x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+      if (shape === 'free') points.push([b.x, b.y]);
+      const area = shape === 'free' ? { points: [...points], ...boundsOf(points) } : { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+      const next: HideBox = { id, ...look, shape, ...area };
       if (next.w * scale < 3 && next.h * scale < 3) return;
       active = id;
       editor.edit(`hide-${id}`, (d) => ({ ...d, hide: [...d.hide.filter((h) => h.id !== id), next] }));
@@ -177,13 +193,13 @@
   function moveBox(e: PointerEvent, b: HideBox) {
     active = b.id;
     const a = onSource(e.clientX, e.clientY);
-    begin(e, (x, y) => { const p = onSource(x, y); editBox(b, { x: b.x + p.x - a.x, y: b.y + p.y - a.y }); });
+    begin(e, (x, y) => { const p = onSource(x, y); editBox(b, reshape(b, { x: b.x + p.x - a.x, y: b.y + p.y - a.y, w: b.w, h: b.h })); });
   }
   function sizeBox(e: PointerEvent, b: HideBox, corner: number) {
     const ax = corner === 0 || corner === 3 ? b.x + b.w : b.x, ay = corner < 2 ? b.y + b.h : b.y;
     begin(e, (x, y) => {
       const p = onSource(x, y);
-      editBox(b, { x: Math.min(ax, p.x), y: Math.min(ay, p.y), w: Math.max(1, Math.abs(p.x - ax)), h: Math.max(1, Math.abs(p.y - ay)) });
+      editBox(b, reshape(b, { x: Math.min(ax, p.x), y: Math.min(ay, p.y), w: Math.max(1, Math.abs(p.x - ax)), h: Math.max(1, Math.abs(p.y - ay)) }));
     });
   }
   function moveText(e: PointerEvent, t: TextItem) {
@@ -194,6 +210,9 @@
       editor.edit(`text-${t.id}`, (d) => ({ ...d, text: d.text.map((o) => (o.id === t.id ? { ...o, x: at(t.x + (p.x - a.x) / size.w), y: at(t.y + (p.y - a.y) / size.h) } : o)) }));
     });
   }
+  /** The space a text takes on the finished image, to drag it by. */
+  const ruler = new OffscreenCanvas(1, 1).getContext('2d')!;
+  const textArea = (t: TextItem) => textBlock(ruler, t, Math.min(size.w, size.h));
   function moveStamp(e: PointerEvent, s: Stamp) {
     active = s.id;
     const a = onImage(e.clientX, e.clientY);
@@ -225,7 +244,7 @@
     {#if editor.tool === 'hide'}
       <svg viewBox="0 0 {size.w} {size.h}">
         {#each doc.hide as b (b.id)}
-                    <polygon points={corners(toImage, b).map((p) => `${p.x},${p.y}`).join(' ')} class={{ active: active === b.id }} onpointerdown={(e) => moveBox(e, b)} />
+                    <polygon points={outline(b).map(([x, y]) => apply(toImage, x, y)).map((p) => `${p.x},${p.y}`).join(' ')} class={{ active: active === b.id }} onpointerdown={(e) => moveBox(e, b)} />
           {#if active === b.id}
             {#each corners(toImage, b) as p, i}<circle cx={p.x} cy={p.y} r={7 / scale} onpointerdown={(e) => sizeBox(e, b, i)} />{/each}
           {/if}
@@ -261,9 +280,10 @@
     {:else if editor.tool === 'text'}
       {#each doc.text as t (t.id)}
         {#if !t.repeat}
+          {const area = $derived(textArea(t))}
           <div class={['text', { active: active === t.id }]} onpointerdown={(e) => moveText(e, t)}
-            style:left="{t.x * 100}%" style:top="{t.y * 100}%" style:font-family={t.font} style:font-weight={t.bold ? 700 : 400}
-            style:font-size="{(t.size / 100) * Math.min(size.w, size.h) * scale}px" style:transform="translate(-50%, -50%) rotate({t.angle}deg)">{t.text || ' '}</div>
+            style:left="{t.x * 100}%" style:top="{t.y * 100}%" style:width="{area.w * scale}px" style:height="{area.h * scale}px"
+            style:font-size="{area.size * scale}px" style:transform="translate(-50%, -50%) rotate({t.angle}deg)">{t.text || ' '}</div>
         {/if}
       {/each}
     {/if}
@@ -314,7 +334,7 @@
   .hit { stroke: transparent; stroke-linecap: round; cursor: move; } .chosen { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; pointer-events: none; }
   .cut { position: absolute; top: 0; bottom: 0; width: 1px; background: #fff; box-shadow: 0 0 0 1px #0007; pointer-events: none; }
   .cut.across { top: auto; bottom: auto; left: 0; right: 0; width: auto; height: 1px; }
-  .text { position: absolute; white-space: pre; text-align: center; line-height: 1.2; color: transparent; outline: 1px dashed #fff; box-shadow: 0 0 0 1px #0008; cursor: move; min-width: 1em; }
+  .text { position: absolute; white-space: pre; overflow: hidden; text-align: center; line-height: 1.2; color: transparent; outline: 1px dashed #fff; box-shadow: 0 0 0 1px #0008; cursor: move; min-width: 1em; }
   .text.active { outline: 2px solid var(--accent); }
   .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 12px; border-top: 1px solid var(--line); background: var(--panel); min-height: 41px; }
   .bar label { display: flex; align-items: center; gap: 8px; min-width: 0; } .bar input { accent-color: var(--accent); min-width: 0; }

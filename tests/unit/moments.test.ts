@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { frameTimes, sheet } from '../../src/lib/frames';
+import { frameTimes, sheet } from '../../src/lib/moments';
 import { noClip } from '../../src/lib/video';
 
 it('takes frames every so often, or evenly, from what is kept', () => {

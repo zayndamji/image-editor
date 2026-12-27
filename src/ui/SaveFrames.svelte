@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { frameTimes, sheet } from '../lib/frames';
+  import { pictureFile } from '../engine/picture-file';
+  import { frameTimes, sheet } from '../lib/moments';
   import { layout } from '../lib/layout';
   import { timeText } from '../lib/video';
   import { download, editor, videoEngine, type Item } from './store.svelte';
@@ -31,7 +32,7 @@
     const { videoFrames } = await videoEngine(), files: { name: string; data: Uint8Array }[] = [], all = list;
     let bytes = 0;
     await videoFrames(item.original, all, item.doc, info, size.w, async (i, canvas) => {
-      const blob = await new Promise<Blob>((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error('A picture could not be made.'))), `image/${type}`, 0.92)), data = new Uint8Array(await blob.arrayBuffer());
+      const blob = await pictureFile(canvas, undefined, `image/${type}`, 0.92), data = new Uint8Array(await blob.arrayBuffer());
       if ((bytes += data.length) > 1.5e9) throw new Error('These frames are too large for one zip. Take fewer, or choose JPG.');
       files.push({ name: `${base}-${String(i + 1).padStart(3, '0')}-${stamp(all[i])}.${end}`, data });
       done = (i + 1) / all.length;
@@ -39,8 +40,7 @@
     editor.saveZip(files, `${base}-frames.zip`);
   });
   const contact = () => work('Making the sheet…', async (signal) => {
-    const all = frameTimes(clip, info.duration, { count }), label = times ? 26 : 0, s = sheet(count, columns, size.w / size.h, 1600, label), c = document.createElement('canvas'), ctx = c.getContext('2d')!;
-    c.width = s.width; c.height = s.height;
+    const all = frameTimes(clip, info.duration, { count }), label = times ? 26 : 0, s = sheet(count, columns, size.w / size.h, 1600, label), c = new OffscreenCanvas(s.width, s.height), ctx = c.getContext('2d')!;
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, c.width, c.height);
     ctx.fillStyle = '#222222';
@@ -52,7 +52,7 @@
       if (label) ctx.fillText(timeText(all[i]), x, y + s.h + label / 2 + 1);
       done = (i + 1) / count;
     }, signal);
-    give(await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('The sheet is too large. Choose fewer pictures.'))), `image/${type}`, 0.92)), `${base}-sheet.${end}`);
+    give(await pictureFile(c, 'The sheet is too large. Choose fewer pictures.', `image/${type}`, 0.92), `${base}-sheet.${end}`);
   });
   $effect(() => () => stop?.abort());
   const whole = (e: Event & { currentTarget: HTMLInputElement }, was: number, low: number, high: number) => { const v = Math.round(e.currentTarget.valueAsNumber), next = v >= low && v <= high ? v : was; e.currentTarget.value = String(next); return next; };

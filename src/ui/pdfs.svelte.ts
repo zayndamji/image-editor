@@ -1,5 +1,6 @@
 import type { Reader } from '../engine/pdf-read';
 import { readRare } from '../engine/pool';
+import { pictureFile } from '../engine/picture-file';
 import { detectFormat, type Format } from '../lib/files';
 import { exifTurn, type PageSize } from '../lib/pdf-layout';
 import { isWinAnsi, offset, shownSize, toShown, toUser, type Mark } from '../lib/pdf-marks';
@@ -170,7 +171,7 @@ async function asPicture(mark: Mark): Promise<Mark> {
 
 /** A picture of each page with a box on it, unturned, with the boxes painted black. It takes the page's place in the file. */
 async function paintCovered(file: PdfFile, state: PdfState): Promise<Record<number, Uint8Array>> {
-  const pictures: Record<number, Uint8Array> = {}, canvas = document.createElement('canvas');
+  const pictures: Record<number, Uint8Array> = {}, canvas = new OffscreenCanvas(1, 1);
   for (const page of state.pages) {
     const covers = state.covers?.filter((c) => c.page === page.id);
     if (!covers?.length) continue;
@@ -183,8 +184,7 @@ async function paintCovered(file: PdfFile, state: PdfState): Promise<Record<numb
       const left = Math.floor((a - x0) * k), top = Math.floor((y1 - d) * k);
       context.fillRect(left, top, Math.ceil((c - x0) * k) - left, Math.ceil((y1 - b) * k) - top);
     }
-    const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.9));
-    if (!blob) throw new Error('A page is too large to redact in this browser.');
+    const blob = await pictureFile(canvas, 'A page is too large to redact in this browser.', 'image/jpeg', 0.9);
     pictures[page.id] = new Uint8Array(await blob.arrayBuffer());
   }
   canvas.width = canvas.height = 0;
@@ -422,14 +422,13 @@ class Pdfs {
     try {
       reader = await this.reopen(file);
       const total = reader.pages.length, wanted = which === 'one' ? [page - 1] : reader.pages.map((_, i) => i).filter((i) => which === 'all' || file.selected.has(file.state.pages[i].id));
-      const made: [string, Blob][] = [], canvas = document.createElement('canvas');
+      const made: [string, Blob][] = [], canvas = new OffscreenCanvas(1, 1);
       for (const i of wanted) {
         if (session !== this.session) return;
         this.busy = `Page ${made.length + 1} of ${wanted.length}`;
         const { box: [x0, y0, x1, y1] } = reader.pages[i];
         await reader.draw(i, canvas, pageScale(x1 - x0, y1 - y0, dpi)).done;
-        const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, `image/${type}`, 0.92));
-        if (!blob) throw new Error('A page is too large for this browser. Try a lower resolution.');
+        const blob = await pictureFile(canvas, 'A page is too large for this browser. Try a lower resolution.', `image/${type}`, 0.92);
         made.push([pageName(file.name, i + 1, total, extension), blob]);
       }
       canvas.width = canvas.height = 0;

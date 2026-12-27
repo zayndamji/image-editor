@@ -20,18 +20,23 @@ export function layout(doc: Doc, w: number, h: number) {
   const inner = k ? { w: Math.max(1, Math.min(picture.w, Math.round(crop.w * k))), h: Math.max(1, Math.min(picture.h, Math.round(crop.h * k))) } : picture;
   const space = { x: Math.floor((picture.w - inner.w) / 2), y: Math.floor((picture.h - inner.h) / 2) };
   const short = Math.min(picture.w, picture.h) / 100;
-  const padding = Math.round(doc.frame.padding * short), border = Math.round(doc.frame.border * short);
-  const inset = padding + border;
+  const f = doc.frame, padding = Math.round(f.padding * short);
+  /** Top, right, bottom, left. */
+  const borders = (f.sides ?? [f.border, f.border, f.border, f.border]).map((v) => Math.round(v * short));
+  const corners = (f.corners ?? [f.radius, f.radius, f.radius, f.radius]).map((v) => v * short);
+  // Room around for the shadow's blur and fall.
+  const room = Math.round((f.shadow ?? 0) * short * 0.1);
+  const around = padding + room, inset = { x: around + borders[3], y: around + borders[0] };
   return {
-    crop, inner, space, picture, padding, border, inset, radius: doc.frame.radius * short,
-    out: { w: picture.w + inset * 2, h: picture.h + inset * 2 },
+    crop, inner, space, picture, padding, borders, corners, room, inset,
+    out: { w: picture.w + around * 2 + borders[1] + borders[3], h: picture.h + around * 2 + borders[0] + borders[2] },
   };
 }
 
 /** Source pixels to finished image pixels. */
 export function fullMatrix(doc: Doc, w: number, h: number): Matrix {
   const l = layout(doc, w, h), m = matrix(finalShape(doc, w, h), w, h), kx = l.inner.w / l.crop.w, ky = l.inner.h / l.crop.h;
-  return [m[0] * kx, m[1] * ky, m[2] * kx, m[3] * ky, m[4] * kx + l.inset + l.space.x, m[5] * ky + l.inset + l.space.y];
+  return [m[0] * kx, m[1] * ky, m[2] * kx, m[3] * ky, m[4] * kx + l.inset.x + l.space.x, m[5] * ky + l.inset.y + l.space.y];
 }
 
 export function corners(m: Matrix, r: { x: number; y: number; w: number; h: number }) {

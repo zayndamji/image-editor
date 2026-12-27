@@ -1,11 +1,15 @@
-import { showsAt, type Doc, type HideBox, type Mark, type Picture, type Stamp, type TextItem } from '../lib/doc';
+import { defaultDoc, showsAt, type Doc, type HideBox, type Mark, type Picture, type Stamp, type TextItem } from '../lib/doc';
 import * as fx from '../lib/effects';
 import { apply, matrix, type Matrix } from '../lib/geometry';
-import { corners, finalShape, fullMatrix, layout } from '../lib/layout';
+import { finalShape, fullMatrix, layout } from '../lib/layout';
 import { arrange, type JoinOptions } from '../lib/join';
 import { markPath } from '../lib/marks';
+import { outline } from '../lib/outline';
+import { presetAdjust } from '../lib/presets';
 import { resample } from '../lib/resample';
 import { plainText, wrapText, type Subtitles } from '../lib/subtitles';
+import { layoutText } from '../lib/textlayout';
+import { useFont } from './fontfile';
 import type { Still } from './protocol';
 
 type Ctx = OffscreenCanvasRenderingContext2D;
@@ -50,12 +54,14 @@ export function render({ bitmap: source, place }: Pick<Still, 'bitmap' | 'place'
   }
 
   pixels(ctx, doc, w, h);
-  if (doc.transparency.fill) {
-    ctx.globalCompositeOperation = 'destination-over';
-    ctx.fillStyle = doc.transparency.fill;
-    ctx.fillRect(0, 0, w, h);
+  if (doc.shape.circle) {
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.beginPath();
+    ctx.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
   }
+  backdrop(ctx, doc.transparency);
   if (full.inner !== full.picture) {
     const wide = canvas(Math.max(w, Math.round(full.picture.w * k)), Math.max(h, Math.round(full.picture.h * k))), fill = doc.resize.fill ?? doc.transparency.fill;
     if (doc.resize.back === 'blur') drawBackdrop(wide, ctx.canvas, 0, 0, wide.canvas.width, wide.canvas.height);
@@ -64,11 +70,17 @@ export function render({ bitmap: source, place }: Pick<Still, 'bitmap' | 'place'
     ctx = wide;
   }
   if (doc.hide.length) {
-    const f = fullMatrix({ ...doc, frame: { ...doc.frame, padding: 0, border: 0 } }, W, H);
+    const f = fullMatrix({ ...doc, frame: defaultDoc.frame }, W, H);
     const s = [f[0] * k, f[1] * k, f[2] * k, f[3] * k, f[4] * k, f[5] * k] as Matrix;
     drawHidden(ctx, doc, s);
   }
-  if (doc.frame.padding || doc.frame.border || doc.frame.radius) ctx = frame(ctx, doc, full.padding * k, full.border * k, full.radius * k);
+  const scale = (v: number) => v * k;
+  if (full.padding || full.room || full.borders.some(Boolean) || full.corners.some(Boolean)) {
+    ctx = frame(ctx, doc, {
+      padding: scale(full.padding), room: scale(full.room), borders: full.borders.map(scale),
+      corners: doc.shape.circle ? full.corners.map(() => Math.max(w, h)) : full.corners.map(scale), // a frame follows the circle
+    });
+  }
   drawOnTop(ctx, doc, fullMatrix(doc, W, H).map((v) => v * k) as Matrix, W, H);
   return ctx;
 }
@@ -89,6 +101,27 @@ export function drawBackdrop(ctx: Ctx, from: OffscreenCanvas, x: number, y: numb
   ctx.restore();
 }
 let small: Ctx | null = null;
+/** Puts the chosen color, gradient or picture behind everything, where the image is clear. */
+function backdrop(ctx: Ctx, { fill, fillTo, across, backdrop: picture }: Doc['transparency']) {
+  if (!fill && !picture) return;
+  const { width: w, height: h } = ctx.canvas;
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-over';
+  if (picture) {
+    // Large enough to cover, and centred.
+    const k = Math.max(w / picture.width, h / picture.height);
+    ctx.drawImage(pictureCanvas(picture), (w - picture.width * k) / 2, (h - picture.height * k) / 2, picture.width * k, picture.height * k);
+  } else {
+    if (fillTo) {
+      const g = ctx.createLinearGradient(0, 0, across ? w : 0, across ? 0 : h);
+      g.addColorStop(0, fill!);
+      g.addColorStop(1, fillTo);
+      ctx.fillStyle = g;
+    } else ctx.fillStyle = fill!;
+    ctx.fillRect(0, 0, w, h);
+  }
+  ctx.restore();
+}
 
 /** Covers the hidden areas. `m` turns the original's pixels into those of `ctx`, and `time` is for videos. */
 export function drawHidden(ctx: Ctx, doc: Doc, m: Matrix, time: number | null = null) {
@@ -104,21 +137,26 @@ export function drawOnTop(ctx: Ctx, doc: Doc, m: Matrix, W: number, H: number, t
 
 function pixels(ctx: Ctx, doc: Doc, w: number, h: number) {
   const e = doc.effects, a = doc.adjust, t = doc.transparency, short = Math.min(w, h);
+  const preset = presetAdjust(e);
   const idle = Object.values(a).every((v) => v === 0) && Object.values(doc.curves).every(fx.isStraight) && e.look === 'none' && !e.blur && !e.sharpen && !e.pixelate
-    && !e.noise && !e.vignette && !t.remove.on && t.opacity >= 100;
+    && !e.noise && !e.vignette && !e.glow && !preset && !t.remove.on && !doc.recolor.on && t.opacity >= 100;
   if (idle) return;
   let d = ctx.getImageData(0, 0, w, h).data as Uint8ClampedArray;
   fx.removeColor(d, w, h, t.remove);
+  if (t.remove.on && t.remove.soft) fx.softenEdges(d, w, h, Math.max(1, (t.remove.soft / 100) * short * 0.03));
+  fx.recolor(d, doc.recolor);
   fx.tone(d, a.highlights, a.shadows);
   fx.adjust(d, a);
   fx.curves(d, doc.curves);
+  if (preset) { fx.tone(d, preset.highlights, preset.shadows); fx.adjust(d, preset); }
   const size = fx.sizes(e, short);
   if (e.blur) d = fx.blur(d, w, h, size.blur);
+  if (e.glow) d = fx.glow(d, w, h, size.glow, e.glow);
   if (e.sharpen) d = fx.sharpen(d, w, h, size.sharpen, size.amount);
   if (e.pixelate) fx.pixelate(d, w, h, size.pixelate);
   if (e.noise) fx.noise(d, e.noise);
   if (e.vignette) fx.vignette(d, w, h, e.vignette);
-  fx.look(d, w, h, e.look, e.level);
+  fx.look(d, w, h, e.look, e.level, e);
   fx.opacity(d, t.opacity);
   ctx.putImageData(new ImageData(d as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
 }
@@ -137,7 +175,7 @@ function draw(ctx: Ctx, mark: Mark, m: Matrix, W: number, H: number) {
 }
 
 function hide(ctx: Ctx, box: HideBox, m: Matrix) {
-  const points = corners(m, box), W = ctx.canvas.width, H = ctx.canvas.height;
+  const points = outline(box).map(([x, y]) => apply(m, x, y)), W = ctx.canvas.width, H = ctx.canvas.height;
   const x0 = Math.max(0, Math.floor(Math.min(...points.map((p) => p.x)))), y0 = Math.max(0, Math.floor(Math.min(...points.map((p) => p.y))));
   const x1 = Math.min(W, Math.ceil(Math.max(...points.map((p) => p.x)))), y1 = Math.min(H, Math.ceil(Math.max(...points.map((p) => p.y))));
   const w = x1 - x0, h = y1 - y0;
@@ -163,41 +201,58 @@ function hide(ctx: Ctx, box: HideBox, m: Matrix) {
   ctx.restore();
 }
 
-function frame(inner: Ctx, doc: Doc, padding: number, border: number, radius: number): Ctx {
-  const p = Math.round(padding), b = Math.round(border), w = inner.canvas.width, h = inner.canvas.height;
-  const ctx = canvas(w + (p + b) * 2, h + (p + b) * 2);
-  if (p && doc.frame.paddingColor) {
+/** Puts a finished picture in its frame. `into` is a canvas to use again, for videos. */
+export function frame(inner: Ctx, doc: Doc, size: { padding: number; room: number; borders: number[]; corners: number[] }, into?: Ctx): Ctx {
+  const around = Math.round(size.padding) + Math.round(size.room), w = inner.canvas.width, h = inner.canvas.height;
+  const [top, right, bottom, left] = size.borders.map(Math.round), outer = { w: w + left + right, h: h + top + bottom };
+  const corners = size.corners.map(Math.round), rounded = corners.some(Boolean), bordered = top || right || bottom || left;
+  const ctx = into ?? canvas(outer.w + around * 2, outer.h + around * 2);
+  if (into) ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  if ((around || into) && doc.frame.paddingColor) {
     ctx.fillStyle = doc.frame.paddingColor;
     ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   }
-  if (b) {
-    ctx.beginPath();
-    ctx.roundRect(p, p, w + b * 2, h + b * 2, radius);
-    ctx.fillStyle = doc.frame.borderColor;
+  const shape = () => { ctx.beginPath(); ctx.roundRect(around, around, outer.w, outer.h, corners); };
+  if (doc.frame.shadow && size.room) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+    ctx.shadowBlur = size.room * 0.7;
+    ctx.shadowOffsetY = size.room * 0.25;
+    ctx.fillStyle = bordered ? doc.frame.borderColor : '#000';
+    shape();
     ctx.fill();
+    ctx.restore();
+    // Only the shadow stays behind clear parts of the picture.
+    if (!bordered) { ctx.save(); shape(); ctx.clip(); ctx.clearRect(around, around, outer.w, outer.h); if (doc.frame.paddingColor) { ctx.fillStyle = doc.frame.paddingColor; ctx.fillRect(around, around, outer.w, outer.h); } ctx.restore(); }
   }
-  if (radius) {
+  if (bordered) { ctx.fillStyle = doc.frame.borderColor; shape(); ctx.fill(); }
+  ctx.save();
+  if (rounded) {
+    // The inner corners follow the outer ones, less the thinner of the two borders there.
+    const less = [Math.min(top, left), Math.min(top, right), Math.min(bottom, right), Math.min(bottom, left)];
     ctx.beginPath();
-    ctx.roundRect(p + b, p + b, w, h, Math.max(0, radius - b));
+    ctx.roundRect(around + left, around + top, w, h, corners.map((r, i) => Math.max(0, r - less[i])));
     ctx.clip();
   }
-  ctx.drawImage(inner.canvas, p + b, p + b);
-  if (!radius) return ctx;
-  const clean = canvas(ctx.canvas.width, ctx.canvas.height); // a context without the clip
-  clean.drawImage(ctx.canvas, 0, 0);
-  return clean;
+  ctx.drawImage(inner.canvas, around + left, around + top);
+  ctx.restore();
+  return ctx;
 }
 
 /** A video draws the same picture on every frame, so its canvas is kept. */
 const pictures = new WeakMap<Picture, OffscreenCanvas>();
+function pictureCanvas(picture: Picture): OffscreenCanvas {
+  let p = pictures.get(picture);
+  if (!p) {
+    const c = canvas(picture.width, picture.height);
+    c.putImageData(new ImageData(picture.data, picture.width, picture.height), 0, 0);
+    pictures.set(picture, p = c.canvas);
+  }
+  return p;
+}
 function stamp(ctx: Ctx, s: Stamp) {
   const W = ctx.canvas.width, H = ctx.canvas.height, w = (s.size / 100) * W, h = (w * s.picture.height) / s.picture.width;
-  let p = pictures.get(s.picture);
-  if (!p) {
-    const c = canvas(s.picture.width, s.picture.height);
-    c.putImageData(new ImageData(s.picture.data, s.picture.width, s.picture.height), 0, 0);
-    pictures.set(s.picture, p = c.canvas);
-  }
+  const p = pictureCanvas(s.picture);
   ctx.save();
   ctx.globalAlpha = s.opacity / 100;
   if (s.repeat) {
@@ -232,32 +287,60 @@ export function join(images: Ctx[], o: JoinOptions): Ctx[] {
   return out;
 }
 
-export function textFont(t: TextItem, height: number) {
-  return `${t.bold ? '700 ' : ''}${Math.max(4, (t.size / 100) * height)}px ${t.font}`;
+/** Sets the font on `ctx` and works out where the pieces of this text go. `short` is the image's shorter side. */
+export function textBlock(ctx: Ctx | OffscreenCanvasRenderingContext2D, t: TextItem, short: number) {
+  if (t.face) useFont(t.face);
+  const size = Math.max(4, (t.size / 100) * short), family = t.face ? `"${t.face.family}", sans-serif` : t.font;
+  ctx.font = `${t.italic ? 'italic ' : ''}${t.bold ? '700 ' : ''}${size}px ${family}`;
+  const style = { size, spacing: (size * (t.spacing ?? 0)) / 100, lineHeight: (t.lineHeight ?? 120) / 100, align: t.align ?? 'center', curve: t.curve ?? 0 };
+  return { size, ...layoutText(t.text, style, (s) => ctx.measureText(s).width) };
 }
 
 function text(ctx: Ctx, t: TextItem) {
   if (!t.text.trim()) return;
-  const W = ctx.canvas.width, H = ctx.canvas.height, lines = t.text.split('\n');
+  const W = ctx.canvas.width, H = ctx.canvas.height;
   ctx.save();
-  ctx.font = textFont(t, Math.min(W, H));
+  const { size, glyphs, w, h } = textBlock(ctx, t, Math.min(W, H));
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.globalAlpha = t.opacity / 100;
-  ctx.fillStyle = t.color;
   ctx.lineJoin = 'round';
-  const size = parseFloat(ctx.font.match(/([\d.]+)px/)![1]), line = size * 1.2;
   const [r, g, b] = fx.hexToRgb(t.color);
-  ctx.strokeStyle = r * 0.3 + g * 0.6 + b * 0.1 > 128 ? '#000' : '#fff';
+  ctx.strokeStyle = t.outlineColor ?? (r * 0.3 + g * 0.6 + b * 0.1 > 128 ? '#000' : '#fff');
   ctx.lineWidth = size * 0.14;
-  const draw = (x: number, y: number) => lines.forEach((s, i) => {
-    const at = y + (i - (lines.length - 1) / 2) * line;
-    if (t.outline) ctx.strokeText(s, x, at);
-    ctx.fillText(s, x, at);
-  });
+  const each = (paint: (s: string) => void) => {
+    for (const glyph of glyphs) {
+      ctx.save();
+      ctx.translate(glyph.x, glyph.y);
+      ctx.rotate(glyph.angle);
+      paint(glyph.s);
+      ctx.restore();
+    }
+  };
+  const draw = (x: number, y: number) => {
+    ctx.save();
+    ctx.translate(x, y);
+    if (t.background) {
+      ctx.fillStyle = t.background;
+      ctx.beginPath();
+      ctx.roundRect(-w / 2 - size * 0.3, -h / 2 - size * 0.1, w + size * 0.6, h + size * 0.2, size * 0.15);
+      ctx.fill();
+    }
+    // The shadow falls from whatever is lowest, so it is not drawn twice.
+    const shade = (on: boolean) => {
+      ctx.shadowColor = on && t.shadow ? 'rgba(0, 0, 0, 0.6)' : 'transparent';
+      ctx.shadowBlur = size * 0.16;
+      ctx.shadowOffsetX = ctx.shadowOffsetY = size * 0.07;
+    };
+    shade(true);
+    ctx.fillStyle = t.color;
+    // All outlines first, so none covers the letter before it.
+    if (t.outline) { each((s) => ctx.strokeText(s, 0, 0)); shade(false); }
+    each((s) => ctx.fillText(s, 0, 0));
+    ctx.restore();
+  };
   if (t.repeat) {
-    const gapX = Math.max(...lines.map((s) => ctx.measureText(s).width)) + size * 2, gapY = lines.length * line + size * 1.6;
-    const reach = Math.hypot(W, H) / 2;
+    const gapX = w + size * 2, gapY = h + size * 1.6, reach = Math.hypot(W, H) / 2;
     ctx.translate(W / 2, H / 2);
     ctx.rotate((t.angle * Math.PI) / 180);
     const nx = Math.ceil(reach / gapX), ny = Math.ceil(reach / gapY);
