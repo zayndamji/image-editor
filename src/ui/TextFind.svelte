@@ -8,7 +8,7 @@
   import { startPattern } from '../engine/pattern';
   import { patternProblem, type PatternJob, type PatternResult } from '../lib/pattern';
   import { findAll, replaceAll } from '../lib/text';
-  import type { TextFile } from './texts.svelte';
+  import { texts, type TextFile } from './texts.svelte';
 
   let { file }: { file: TextFile } = $props();
   let note = $state(''), problem = $state(''), found = $state.raw<[number, number][]>([]), busy = $state(false);
@@ -47,6 +47,8 @@
     });
     return () => { job?.stop(); job = undefined; busy = false; };
   });
+  $effect(() => { texts.marks = { file, query: asked.query, list: found, at }; });
+  $effect(() => () => { texts.marks = null; });
   const fresh = () => { note = ''; };
   function next(step: 1 | -1) {
     note = '';

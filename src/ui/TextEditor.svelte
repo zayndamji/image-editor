@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { colorLines, languageOf } from '../lib/highlight';
   import { texts, type TextFile } from './texts.svelte';
 
@@ -19,6 +19,33 @@
   const shown = $derived(wrap ? count : Math.max(0, Math.min(count - first, Math.ceil(height / height1) + 15)));
   const places = $derived(layer ? Array.from({ length: shown }, (_, i) => first + i) : []);
   const gutter = $derived(numbers ? `${String(count).length + 2}ch` : '0px');
+
+  const marks = $derived(texts.marks?.file === file && texts.marks.list.length ? texts.marks : null);
+  /** The text cut at the matches nearest the selected one, so that thousands of them stay quick. */
+  const pieces = $derived.by(() => {
+    if (!marks) return null;
+    const first = Math.max(0, marks.at - 500), out: [string, 'on' | 'found' | null][] = [];
+    let from = 0;
+    for (let i = first; i < Math.min(marks.list.length, first + 1000); i++) {
+      const [a, b] = marks.list[i];
+      out.push([text.slice(from, a), null], [text.slice(a, b), i === marks.at ? 'on' : 'found']);
+      from = b;
+    }
+    out.push([text.slice(from), null]);
+    return out;
+  });
+  let marked = $state<HTMLDivElement>();
+  /** A new search shows its first match, if none is in sight. */
+  const sought = $derived(marks?.query);
+  $effect(() => {
+    if (!sought || !area) return;
+    void tick().then(() => {
+      const all = [...marked?.querySelectorAll('mark') ?? []];
+      if (!area || !all.length || all.some((m) => m.offsetTop >= area!.scrollTop && m.offsetTop + m.offsetHeight <= area!.scrollTop + area!.clientHeight)) return;
+      area.scrollTop = all[0].offsetTop - area.clientHeight / 3;
+      measure();
+    });
+  });
 
   function measure() {
     if (!area) return;
@@ -67,6 +94,11 @@
 </script>
 
 <div class={['editor', { hidden, wrap, colored: !!language }]} style:font-size="{size}px" style:line-height="{height1}px" style:--gutter={gutter}>
+  {#if pieces}
+    <div class="under marks" aria-hidden="true" style:right="{bar}px">
+      <div class="text" bind:this={marked} style:transform="translate({-left}px, {-top}px)">{#each pieces as [part, kind]}{#if kind}<mark class={kind}>{part}</mark>{:else}{part}{/if}{/each}</div>
+    </div>
+  {/if}
   {#if layer}
     <div class="under" aria-hidden="true" style:right="{bar}px">
       <div class="text" style:transform="translate({-left}px, {first * height1 - top}px)">
@@ -101,6 +133,10 @@
   .under { position: absolute; top: 0; bottom: 0; left: 0; overflow: hidden; pointer-events: none; }
   .text { color: transparent; white-space: pre; }
   .wrap .text { white-space: pre-wrap; overflow-wrap: break-word; }
+  .marks .text { position: relative; }
+  .colored .marks .text { color: transparent; }
+  mark { color: transparent; background: light-dark(#fde08a, #6d5a14); }
+  mark.on { background: light-dark(#f7a440, #a85d0a); outline: 1px solid var(--text); }
   .line { position: relative; min-height: 1lh; }
   .line > .number { position: absolute; top: 0; right: calc(100% + 1ch); color: var(--soft); white-space: nowrap; }
   .number::before { content: attr(data-n); }

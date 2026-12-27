@@ -103,6 +103,8 @@ class Texts {
   /** What the tools show: the text on screen, or the stand-in. */
   get subject() { return this.chosen ?? this.blank; }
   tool = $state<TextTool>('find');
+  /** What Find has found, to mark in the text. `at` is the selected one, or -1. */
+  marks = $state.raw<{ file: TextFile; query: string; list: [number, number][]; at: number } | null>(null);
   ignoreSpaces = $state(false);
   numbers = $state(false);
   colors = $state(false);

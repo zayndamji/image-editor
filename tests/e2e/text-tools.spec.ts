@@ -36,3 +36,22 @@ test('a new text can be started from a tool, with its chosen name', async ({ edi
   await page.locator('.options').getByRole('button', { name: 'New text' }).click();
   await expect(page.getByRole('textbox', { name: 'Text of list.md' })).toBeVisible();
 });
+
+test('find marks every match in the text, and the one that is selected', async ({ editor: page }) => {
+  const rows = Array.from({ length: 300 }, (_, i) => (i === 200 || i === 250 ? 'a cat here' : `line ${i}`));
+  await open(page, { name: 'a.txt', buffer: Buffer.from(rows.join('\n')) });
+  await tool(page, 'Find and replace');
+  const marks = page.locator('.editor mark');
+  await page.getByLabel('Find', { exact: true }).fill('cat');
+  await expect(marks).toHaveText(['cat', 'cat']);
+  await expect(marks.first()).toBeInViewport();
+  await expect(page.locator('.editor mark.on')).toHaveCount(0);
+  await page.getByLabel('Find', { exact: true }).press('Enter');
+  await expect(page.locator('.editor mark.on')).toHaveCount(1);
+  // The mark lies where the typed word is.
+  const box = page.getByRole('textbox', { name: /^Text of/ });
+  await expect.poll(() => box.evaluate((t) => t.scrollTop)).toBeGreaterThan(1000);
+  await expect(marks.first()).toBeInViewport();
+  await tool(page, 'Change case');
+  await expect(marks).toHaveCount(0);
+});
