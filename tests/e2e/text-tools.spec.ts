@@ -55,3 +55,26 @@ test('find marks every match in the text, and the one that is selected', async (
   await tool(page, 'Change case');
   await expect(marks).toHaveCount(0);
 });
+
+test('says when nothing changed, and asks about a text with no name by a name', async ({ editor: page }) => {
+  await open(page, { name: 'a.txt', buffer: Buffer.from('a\nb') });
+  await tool(page, 'Clean up lines');
+  await page.getByRole('button', { name: 'Sort A to Z' }).click();
+  await expect(page.getByRole('status')).toHaveText('Nothing to change.');
+  await page.getByRole('button', { name: 'Sort Z to A' }).click();
+  await expect(page.getByRole('status')).toHaveCount(0);
+  await tool(page, 'Name and format');
+  await page.getByLabel('File name').fill('');
+  let asked = '';
+  page.once('dialog', (d) => { asked = d.message(); void d.dismiss(); });
+  await page.getByRole('button', { name: 'Close untitled.txt' }).click();
+  expect(asked).toBe('Close untitled.txt without saving?');
+});
+
+test('does not guess CSV for text it cannot tell the kind of', async ({ editor: page }) => {
+  await open(page, { name: 'a.txt', buffer: Buffer.from('Hello, world.\nBye') });
+  await tool(page, 'Check and format');
+  await expect(page.getByRole('button', { name: 'Check', exact: true })).toBeDisabled();
+  await page.getByLabel('Kind of text').selectOption('json');
+  await expect(page.getByRole('button', { name: 'Check', exact: true })).toBeEnabled();
+});
