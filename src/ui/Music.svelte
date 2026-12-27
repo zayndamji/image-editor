@@ -1,12 +1,12 @@
 <script lang="ts">
   import { SoundFile, type Music } from '../lib/doc';
-  import { keptSeconds } from '../lib/parts';
+  import { resultSeconds } from '../lib/playlist';
   import { readTime, timeText } from '../lib/video';
   import Slider from './Slider.svelte';
   import { editor, videoEngine, type Item } from './store.svelte';
 
   let { item }: { item: Item } = $props();
-  const doc = $derived(editor.view(item)), info = $derived(item.video!.info), list = $derived(doc.music), total = $derived(keptSeconds(doc.clip, info.duration));
+  const doc = $derived(editor.view(item)), info = $derived(item.video!.info), list = $derived(doc.music), total = $derived(resultSeconds(doc.clip, info.duration));
   let note = $state(''), busy = $state(false);
   const set = (label: string, change: (m: Music[]) => Music[]) => editor.edit(`music-${label}`, (d, i) => (i === item ? { ...d, music: change(d.music) } : d));
   const edit = (id: number, change: Partial<Music>) => set(`${id}-${Object.keys(change)}`, (m) => m.map((o) => (o.id === id ? { ...o, ...change } : o)));

@@ -106,7 +106,7 @@
   const verb = $derived(to === item.format ? 'Compress' : `Convert to ${formatName[to]}`);
 </script>
 
-{#if (item.video && editor.tool === 'compress') || editor.tool === 'trim' || editor.tool === 'sound' || editor.tool === 'speed'}
+{#if (item.video && editor.tool === 'compress') || editor.tool === 'trim' || editor.tool === 'sound' || editor.tool === 'speed' || editor.tool === 'fade'}
   <VideoPanel {item} />
 
 {:else if editor.tool === 'snapshot'}

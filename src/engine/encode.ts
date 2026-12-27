@@ -111,7 +111,7 @@ export async function encode(p: Pixels, format: Output, s: Settings, limitTo: nu
 /** A GIF of one or more frames. For a file size, only the number of colours is lowered. */
 export async function encodeAnimation(frames: GifFrame[], width: number, height: number, s: Settings): Promise<Encoded> {
   const at = async (colors: number) => {
-    const bytes = encodeGif(frames.map((f) => ({ data: f.data.slice(), delay: f.delay })), width, height, colors);
+    const bytes = encodeGif(frames.map((f) => ({ data: f.data.slice(), delay: f.delay })), width, height, { colors });
     return { bytes, size: bytes.length };
   };
   if (s.mode === 'quality') return { ...(await at(s.colors)), width, height, value: s.colors, fits: true };

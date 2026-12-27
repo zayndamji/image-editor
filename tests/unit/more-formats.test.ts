@@ -24,7 +24,7 @@ describe('BMP and ICO', () => {
 describe('GIF', () => {
   const frames = [solid(20, 10, [255, 0, 0, 255]), solid(20, 10, [0, 0, 255, 255])];
   it('writes one or more frames', () => {
-    const one = encodeGif([{ data: frames[0], delay: 0 }], 20, 10, 256), two = encodeGif(frames.map((data) => ({ data, delay: 100 })), 20, 10, 256);
+    const one = encodeGif([{ data: frames[0], delay: 0 }], 20, 10, { colors: 256 }), two = encodeGif(frames.map((data) => ({ data, delay: 100 })), 20, 10, { colors: 256 });
     expect(detectFormat(one)).toBe('gif');
     const count = (b: Uint8Array) => b.reduce((n, v, i) => n + (v === 0x21 && b[i + 1] === 0xf9 && b[i + 2] === 4 ? 1 : 0), 0);
     expect(count(two)).toBe(2);
@@ -34,7 +34,7 @@ describe('GIF', () => {
     const noisy = new Uint8ClampedArray(100 * 100 * 4).map((_, i) => (i % 4 === 3 ? 255 : (seed = (seed * 16807) % 2147483647) & 255));
     const moved = new Uint8ClampedArray(noisy);
     moved.set([1, 2, 3], 0);
-    const size = (n: number) => encodeGif(Array.from({ length: n }, (_, i) => ({ data: (i % 2 ? moved : noisy).slice(), delay: 50 })), 100, 100, 64).length;
+    const size = (n: number) => encodeGif(Array.from({ length: n }, (_, i) => ({ data: (i % 2 ? moved : noisy).slice(), delay: 50 })), 100, 100, { colors: 64 }).length;
     expect(size(6)).toBeLessThan(size(1) * 1.5);
   });
 });

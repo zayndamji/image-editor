@@ -34,9 +34,9 @@ describe('Markdown', () => {
     expect(md('![dot](data:image/png;base64,iVBORw0KGgo=)')).toBe('<p><img src="data:image/png;base64,iVBORw0KGgo=" alt="dot"></p>');
   });
   it('stays quick on awkward text', () => {
-    const start = Date.now();
+    const start = process.cpuUsage(); // not the clock, which also counts other programs
     for (const text of ['*a '.repeat(20_000), '['.repeat(50_000), '`'.repeat(1) + 'a'.repeat(50_000), '>'.repeat(5000), '- '.repeat(5000), '![a]('.repeat(10_000)]) md(text);
-    expect(Date.now() - start).toBeLessThan(2000);
+    expect(process.cpuUsage(start).user / 1000).toBeLessThan(2000);
   });
   it('makes a whole page that fetches nothing', () => {
     const page = markdownPage('# A <title>', 'notes.md');
@@ -47,12 +47,12 @@ describe('Markdown', () => {
 });
 describe('Markdown and colors on long runs', () => {
   it('stays quick with very long runs of spaces and brackets', () => {
-    const start = Date.now();
+    const start = process.cpuUsage(); // not the clock, which also counts other programs
     md(`a${' '.repeat(100_000)}b`);
     md(`# a${' '.repeat(100_000)}b`);
     markdownPage(`# a${' '.repeat(100_000)}b`, 'x');
     colorLines('['.repeat(200_000), 'markdown');
-    expect(Date.now() - start).toBeLessThan(1000);
+    expect(process.cpuUsage(start).user / 1000).toBeLessThan(1000);
     expect(md('## Title ##')).toBe('<h2 id="md-title">Title</h2>');
     expect(md('# C#')).toBe('<h1 id="md-c">C#</h1>');
   });

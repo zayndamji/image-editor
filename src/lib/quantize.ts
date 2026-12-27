@@ -30,7 +30,7 @@ function nearest(pal: Float32Array, n: number, r: number, g: number, b: number, 
   return best;
 }
 
-export function quantize(src: Uint8ClampedArray, w: number, h: number, max: number): Indexed {
+export function quantize(src: Uint8ClampedArray, w: number, h: number, max: number, strength = 0.85): Indexed {
   const n = w * h, few = exact(src, n, max);
   if (few) return few;
 
@@ -90,8 +90,8 @@ export function quantize(src: Uint8ClampedArray, w: number, h: number, max: numb
   const total = size + (clear ? 1 : 0), palette = new Uint8Array(total * 4);
   for (let i = 0; i < size * 4; i++) palette[i] = pal[i] = Math.round(pal[i]);
 
-  // Floyd-Steinberg dithering, with nearest colours remembered per small cube of colour space.
-  const indices = new Uint8Array(n), cache = new Int16Array(1 << 21).fill(-1), strength = 0.85;
+  // Floyd-Steinberg dithering (none at a strength of 0), with nearest colours remembered per small cube of colour space.
+  const indices = new Uint8Array(n), cache = new Int16Array(1 << 21).fill(-1);
   let row = new Float32Array((w + 2) * 3), next = new Float32Array((w + 2) * 3);
   const clamp = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : v);
   for (let y = 0; y < h; y++) {

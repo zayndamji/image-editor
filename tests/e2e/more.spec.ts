@@ -106,7 +106,7 @@ test('puts a picture on every image and can undo it', async ({ editor: page }) =
   await page.getByLabel('Add a picture').setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: logo });
   await apply(page, true);
   const zip = unzipSync(new Uint8Array((await save(page, 'Save all 2 as a zip')).bytes));
-  for (const file of Object.values(zip)) expect(near((await look(page, Buffer.from(file), [0.45, 0.5])).at[0], [255, 255, 255], 3)).toBe(true);
+  for (const file of Object.values(zip)) expect((await look(page, Buffer.from(file), [0.45, 0.5])).at[0]).toEqual([255, 255, 255, 255]);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.getByText('Nothing to save yet')).toBeVisible();
 });

@@ -1,7 +1,7 @@
 import type { Doc, Settings } from '../lib/doc';
 import { mimeType, type Output, type VideoFormat } from '../lib/files';
 import type { VideoInfo } from '../lib/video';
-import type { FromVideoWorker, ToVideoWorker, JoinPart, VideoJob, VideoMade, VideoOpened } from './video-protocol';
+import type { Turn, FromVideoWorker, ToVideoWorker, JoinPart, VideoJob, VideoMade, VideoOpened } from './video-protocol';
 import VideoWorker from './video-worker?worker&inline';
 
 export class Stopped extends Error {}
@@ -97,5 +97,5 @@ function make(file: Blob | Blob[], job: VideoJob, progress: (share: number) => v
 export const convertVideo = (file: Blob, doc: Doc, info: VideoInfo, settings: Settings | null, progress: (share: number) => void, signal: AbortSignal) =>
   make(file, { type: 'convert', doc, info, settings }, progress, signal);
 /** Puts clips after each other in one video, in high quality. */
-export const joinVideos = (clips: ({ file: Blob } & JoinPart)[], progress: (share: number) => void, signal: AbortSignal) =>
-  make(clips.map((c) => c.file), { type: 'join', parts: clips.map(({ doc, info }) => ({ doc, info })) }, progress, signal);
+export const joinVideos = (clips: ({ file: Blob } & JoinPart)[], { turn, seconds }: { turn: Turn; seconds: number }, progress: (share: number) => void, signal: AbortSignal) =>
+  make(clips.map((c) => c.file), { type: 'join', parts: clips.map(({ doc, info }) => ({ doc, info })), turn, seconds }, progress, signal);

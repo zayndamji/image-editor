@@ -42,8 +42,5 @@ export function keptParts(clip: Clip, duration: number, apart = false): { start:
   }
   return out.length ? out : [{ start, end }];
 }
-/** How long the result is, at its speed. */
+/** How long what is kept is, at its speed. The result can be longer: see `playlist.ts`. */
 export const keptSeconds = (clip: Clip, duration: number) => keptParts(clip, duration).reduce((n, p) => n + p.end - p.start, 0) / (clip.speed / 100);
-/** Where a moment of the original is in the result. One that is left out counts as the cut. */
-export const outputTime = (clip: Clip, duration: number, time: number) =>
-  keptParts(clip, duration).reduce((n, p) => n + Math.max(0, Math.min(p.end, time) - p.start), 0) / (clip.speed / 100);

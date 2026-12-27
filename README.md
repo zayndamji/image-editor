@@ -7,13 +7,14 @@ An editor for photos, videos, sound and text on one page, with a tab for each. I
 - Open JPG, PNG, WebP, AVIF, GIF, BMP, SVG, ICO, HEIC and TIFF, or an image as Base64 text.
 - Open MP4, MOV, WebM and MKV videos. Play, trim, crop, rotate and resize them, change their speed or volume, or remove the sound.
 - Put text, a logo or drawings on a video, and cover or blur areas, for all of it or only between two times.
+- Play a video backwards, there and back or several times, freeze a frame, and fade in and out.
 - Record the screen, a webcam or both.
 - Fit a video or photo into another shape over a blurred copy of itself, with borders and rounded corners.
 - Add music or a voice recording to a video, with its own start, volume and fades.
 - Write subtitles or open SRT and VTT files, retime them, draw them into the video, and save them.
 - Split a video, leave parts out, or save the parts as separate files.
-- Join video clips, each with its own edits. Open a video's sound in the audio editor.
-- Compress a video with a ready-made setup, to a quality, or to a file size in MB. Save it as AV1 (smallest), WebM, MP4 or GIF, or save frames as images, one, many or on a contact sheet.
+- Join video clips, each with its own edits, straight or with fades between them. Open a video's sound in the audio editor.
+- Compress a video with a ready-made setup, to a quality, or to a file size in MB. Save it as AV1 (smallest), WebM, MP4, MOV, MKV or GIF, or change only the kind of file without losing quality, or save frames as images, one, many or on a contact sheet.
 - Compress an image with a ready-made setup (AVIF, WebP or JPG), to a quality, or to a file size in KB. Save as JPG, PNG, WebP, AVIF, GIF, BMP or ICO.
 - Crop, rotate, flip, straighten, resize by one side or to an exact size, and add borders, space or rounded corners.
 - Enlarge a photo 2 or 4 times with the AI upscaler, which adds believable detail.

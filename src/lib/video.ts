@@ -11,23 +11,33 @@ export interface VideoInfo {
   kind: VideoFormat;
 }
 /** Which part of a video is kept, in seconds. `fast` copies the picture as it is, so it can only cut at certain frames. */
-export interface Clip { start: number; end: number | null; mute: boolean; fast: boolean; /** A percentage. */ speed: number; /** Louder or quieter, in dB. */ volume: number; /** Where it is split, and which parts are left out. */ parts: VideoPart[] }
+export interface Clip { start: number; end: number | null; mute: boolean; fast: boolean; /** A percentage. */ speed: number; /** Louder or quieter, in dB. */ volume: number; /** Where it is split, and which parts are left out. */ parts: VideoPart[];
+  direction: 'forwards' | 'backwards' | 'both'; /** How many times it plays. */ times: number;
+  /** Frames that stand still: when, in seconds of the original, and for how long. */
+  holds: { at: number; seconds: number }[];
+  /** Seconds at each end of the result that fade from and to black. */
+  fadeIn: number; fadeOut: number;
+}
 export interface VideoSettings {
   /** `av1` is a WebM too, with a newer kind of picture. */
-  format: 'webm' | 'av1' | 'mp4' | 'gif'; mode: 'quality' | 'size'; quality: number; targetMB: number;
+  format: 'webm' | 'av1' | 'mp4' | 'mov' | 'mkv' | 'gif';
+  /** `copy` only changes the kind of file, and keeps picture and sound as they are. */
+  mode: 'quality' | 'size' | 'copy'; quality: number; targetMB: number;
   /** Make the picture smaller when the bitrate would be too low for it. */
   shrink: boolean;
+  /** Frames a second at most, and bits a second for sound. Null leaves both to the quality. */
+  rate: number | null; soundRate: number | null;
   /** For GIF only. */
-  fps: number; width: number;
+  fps: number; width: number; colors: number; dither: boolean; loops: number;
 }
 
-export const noClip: Clip = { start: 0, end: null, mute: false, fast: false, speed: 100, volume: 0, parts: [] };
+export const noClip: Clip = { start: 0, end: null, mute: false, fast: false, speed: 100, volume: 0, parts: [], direction: 'forwards', times: 1, holds: [], fadeIn: 0, fadeOut: 0 };
 export const videoSetups = [
   { name: 'Small', quality: 40, note: 'For messages and email. Fine detail gets softer.' },
   { name: 'Balanced', quality: 55, note: 'Looks close to the original in most videos.' },
   { name: 'High', quality: 75, note: 'For keeping, or for editing again later.' },
 ] as const;
-export const defaultVideoSettings: VideoSettings = { format: 'webm', mode: 'quality', quality: 55, targetMB: 10, shrink: true, fps: 12, width: 480 };
+export const defaultVideoSettings: VideoSettings = { format: 'webm', mode: 'quality', quality: 55, targetMB: 10, shrink: true, rate: null, soundRate: null, fps: 12, width: 480, colors: 256, dither: true, loops: 0 };
 
 const least = 0.1;
 export function clipRange(c: Clip, duration: number) {
@@ -66,7 +76,7 @@ export function soundRateFor(quality: number, had: number | null) {
  * WebM holds VP9, which needs about 40% fewer bits than the H.264 in an MP4 to look the same. Measured in Edge and
  * Chrome on real footage. AV1 needs another 11 to 18% less in Chrome. HEVC was larger and missing from Edge.
  */
-export const formatShare = { webm: 0.6, av1: 0.5, mp4: 1 } as const;
+export const formatShare = { webm: 0.6, av1: 0.5, mp4: 1, mov: 1, mkv: 1 } as const;
 
 /** How much of the original's data a quality may use: half for a low one, all of it for the highest. */
 export const shareOfOriginal = (quality: number) => Math.min(1, 0.1 + quality / 100);

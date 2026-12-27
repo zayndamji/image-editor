@@ -1,6 +1,6 @@
 import { defaultDoc, type Doc } from '../lib/doc';
 
-export type ToolId = 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'record' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips';
+export type ToolId = 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'fade' | 'record' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips';
 export interface Tool { id: ToolId; name: string; group: string; words: string[]; for?: 'video' | 'both' }
 
 /** `words` are the things people look for. Search shows the matching one next to the tool. */
@@ -13,9 +13,10 @@ export const tools: Tool[] = [
   { id: 'trim', name: 'Trim', for: 'video', group: 'Video', words: ['cut', 'shorten', 'start', 'end', 'length', 'clip'] },
   { id: 'parts', name: 'Cut and split', for: 'video', group: 'Video', words: ['remove the middle', 'cut out a part', 'delete a section', 'split into parts', 'separate files', 'keep parts', 'divide', 'segments', 'scissors'] },
   { id: 'sound', name: 'Sound', for: 'video', group: 'Video', words: ['mute', 'remove audio', 'silent', 'volume', 'louder', 'quieter', 'extract audio', 'MP4 to MP3', 'video to MP3'] },
+  { id: 'fade', name: 'Fade in and out', for: 'video', group: 'Video', words: ['fade to black', 'fade from black', 'dissolve', 'intro', 'outro'] },
   { id: 'music', name: 'Music and voice', for: 'video', group: 'Video', words: ['add music', 'add audio to video', 'background music', 'voiceover', 'narration', 'soundtrack', 'replace the sound', 'song'] },
-  { id: 'speed', name: 'Speed', for: 'video', group: 'Video', words: ['slow motion', 'slow down', 'speed up', 'time lapse', 'faster'] },
-  { id: 'clips', name: 'Join clips', for: 'video', group: 'Video', words: ['merge', 'combine', 'concatenate', 'stitch', 'add videos together'] },
+  { id: 'speed', name: 'Speed and direction', for: 'video', group: 'Video', words: ['reverse', 'backwards', 'boomerang', 'loop', 'repeat', 'freeze frame', 'pause on a frame', 'slow motion', 'slow down', 'speed up', 'time lapse', 'faster'] },
+  { id: 'clips', name: 'Join clips', for: 'video', group: 'Video', words: ['merge', 'combine', 'concatenate', 'stitch', 'add videos together', 'crossfade', 'transition', 'dissolve'] },
   { id: 'subtitles', name: 'Subtitles', for: 'video', group: 'Video', words: ['captions', 'SRT', 'VTT', 'burn in subtitles', 'hard subtitles', 'transcript', 'closed captions', 'add text over time'] },
   { id: 'snapshot', name: 'Save frames', for: 'video', group: 'Video', words: ['screenshot', 'still', 'thumbnail', 'video to JPG', 'video to PNG', 'extract frames', 'save a frame', 'contact sheet', 'storyboard', 'image sequence', 'thumbnails'] },
   { id: 'crop', name: 'Crop', for: 'both', group: 'Shape', words: ['cut', 'trim', 'aspect ratio', 'square', 'Instagram', 'story'] },
@@ -60,7 +61,8 @@ export const parts: Partial<Record<ToolId, (d: Doc) => Partial<Doc>>> = {
   subtitles: (d) => ({ subtitles: d.subtitles }),
   parts: (d) => ({ clip: { ...defaultDoc.clip, parts: d.clip.parts } }),
   sound: (d) => ({ clip: { ...defaultDoc.clip, mute: d.clip.mute, volume: d.clip.volume } }),
-  speed: (d) => ({ clip: { ...defaultDoc.clip, speed: d.clip.speed } }),
+  speed: (d) => ({ clip: { ...defaultDoc.clip, speed: d.clip.speed, direction: d.clip.direction, times: d.clip.times, holds: d.clip.holds } }),
+  fade: (d) => ({ clip: { ...defaultDoc.clip, fadeIn: d.clip.fadeIn, fadeOut: d.clip.fadeOut } }),
 };
 export function inUse(id: ToolId, d: Doc) {
   const part = parts[id];
@@ -76,7 +78,8 @@ export function resetTool(id: ToolId, d: Doc): Doc {
     case 'trim': return { ...d, clip: { ...d.clip, start: 0, end: null, fast: false } };
     case 'parts': return { ...d, clip: { ...d.clip, parts: [] } };
     case 'sound': return { ...d, clip: { ...d.clip, mute: false, volume: 0 } };
-    case 'speed': return { ...d, clip: { ...d.clip, speed: 100 } };
+    case 'speed': return { ...d, clip: { ...d.clip, speed: 100, direction: 'forwards', times: 1, holds: [] } };
+    case 'fade': return { ...d, clip: { ...d.clip, fadeIn: 0, fadeOut: 0 } };
     default: return { ...d, ...(parts[id]?.(defaultDoc) ?? {}) };
   }
 }

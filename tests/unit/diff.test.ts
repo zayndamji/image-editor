@@ -35,10 +35,10 @@ describe('comparing texts', () => {
   });
   it('stays quick with ten thousand lines', () => {
     const a = Array.from({ length: 10_000 }, (_, i) => `line ${i}`), b = a.map((l, i) => (i % 7 ? l : `changed ${i}`));
-    const start = Date.now();
+    const start = process.cpuUsage(); // not the clock, which also counts other programs
     expect(compareTexts(a.join('\n'), b.join('\n')).removed).toBe(1429);
     compareTexts(a.join('\n'), a.toReversed().join('\n'));
     compareTexts(a.join('\n'), a.map((l) => `${l}!`).join('\n'));
-    expect(Date.now() - start).toBeLessThan(3000);
+    expect(process.cpuUsage(start).user / 1000).toBeLessThan(3000);
   });
 });

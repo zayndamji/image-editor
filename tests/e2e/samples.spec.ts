@@ -28,7 +28,7 @@ for (const [name, size] of [['sample-5s.mp4', '1920 × 1080'], ['sample-vertical
 test('joins real clips of different shapes, one of them slowed down', async ({ editor: page }) => {
   await page.locator('input[type=file]').setInputFiles([sample('sample-5s.mp4'), sample('sample-vertical-15s.mp4')]);
   await expect(page.getByRole('button', { name: /^sample-vertical/ })).toBeVisible();
-  await tool(page, 'Speed');
+  await tool(page, 'Speed and direction');
   await page.getByLabel('Speed value').fill('50');
   await page.getByLabel('Speed value').blur();
   await apply(page);

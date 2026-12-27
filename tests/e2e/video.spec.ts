@@ -120,7 +120,7 @@ test('removes the sound without touching the picture', async ({ editor: page }) 
 
 test('plays faster and slower, with sound that keeps up', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
-  await tool(page, 'Speed');
+  await tool(page, 'Speed and direction');
   await page.getByLabel('Speed value').fill('200');
   await page.getByLabel('Speed value').blur();
   await expect(page.getByText('0:04.0 becomes 0:02.0')).toBeVisible();

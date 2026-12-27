@@ -2,7 +2,7 @@ import { untrack } from 'svelte';
 import { painter } from '../engine/video-paint';
 import type { Doc } from '../lib/doc';
 import { layout } from '../lib/layout';
-import { keptParts, keptSeconds, outputTime } from '../lib/parts';
+import { outputTime, placeAt, playlist, resultSeconds, stepSeconds } from '../lib/playlist';
 import { clipRange } from '../lib/video';
 import { MusicPlayer } from './music-player';
 import { editor, type Item } from './store.svelte';
@@ -18,6 +18,10 @@ export const unloads = (el: Element) => () => {
 /** Plays the open video. The picture and the time strip are separate parts of the screen, so they share this. */
 class Player {
   playing = $state(false);
+  /** Where the preview is in the result, in seconds. */
+  out = $state(0);
+  private step = 0;
+  private last = 0;
   private el: HTMLVideoElement | null = null;
   private item: Item | null = null;
   /** The compressed result, shown next to the original and kept in step with it. */
@@ -47,14 +51,7 @@ class Player {
     let live = true;
     const tick = () => {
       if (!live) return;
-      if (this.playing && el.readyState > 1 && !el.seeking) {
-        // Only what is kept is played: past the end of one part comes the next, and after the last one it stops.
-        const now = el.currentTime, parts = keptParts(editor.view(item).clip, item.video!.info.duration), next = parts.find((p) => now < p.end - 0.01);
-        if (!next || el.ended) { this.pause(); this.seek(parts[0].start); } else if (now < next.start - 0.02) this.seek(next.start); else item.time = now;
-        this.follow();
-        const { clip, music } = editor.view(item), { duration } = item.video!.info;
-        if (this.playing) this.music.follow(music, outputTime(clip, duration, el.currentTime), keptSeconds(clip, duration));
-      }
+      if (this.playing) this.advance(item, el);
       requestAnimationFrame(tick);
     };
     untrack(tick);
@@ -74,20 +71,62 @@ class Player {
     el.onloadeddata = () => this.follow(true);
     return () => { if (this.after === el) this.after = null; };
   }
+  /**
+   * Moves a playing preview on. The browser plays a video forwards on its own. Backwards, and while a frame stands
+   * still, the video is paused and moved by hand.
+   */
+  private advance(item: Item, el: HTMLVideoElement) {
+    const { clip, music } = editor.view(item), { duration } = item.video!.info, steps = playlist(clip, duration), s = steps[this.step];
+    const now = performance.now(), passed = Math.min(0.25, (now - this.last) / 1000);
+    this.last = now;
+    if (!s) { this.pause(); this.seek(steps[0].start); return; }
+    const before = steps.slice(0, this.step).reduce((n, x) => n + stepSeconds(x, clip.speed), 0), length = stepSeconds(s, clip.speed);
+    let done = false;
+    if (s.hold === null && !s.backwards) {
+      if (el.seeking || el.readyState < 2) return;
+      if (el.currentTime < s.start - 0.05 || el.currentTime > s.end + 0.3) { el.currentTime = s.start; return; }
+      done = el.currentTime >= s.end - 0.01 || el.ended;
+      if (el.paused && !done) void el.play().catch(() => this.pause());
+      item.time = Math.min(el.currentTime, s.end);
+      this.out = before + Math.max(0, item.time - s.start) / (clip.speed / 100);
+    } else {
+      if (!el.paused) el.pause();
+      this.out = Math.max(before, this.out + passed);
+      done = this.out >= before + length;
+      item.time = Math.min(duration - 0.001, placeAt([s], clip.speed, this.out - before).time);
+      if (!el.seeking && Math.abs(el.currentTime - item.time) > 0.5 / item.video!.info.fps) el.currentTime = item.time;
+    }
+    if (done) {
+      if (++this.step >= steps.length) { this.pause(); this.seek(steps[0].backwards ? steps[0].end : steps[0].start); return; }
+      this.out = before + length;
+      const next = steps[this.step];
+      if (next.hold === null && !next.backwards && Math.abs(el.currentTime - next.start) > 0.05) el.currentTime = next.start;
+    }
+    this.follow();
+    this.music.follow(music, this.out, resultSeconds(clip, duration));
+  }
   /** Moves the result to the same moment. */
   private follow(exact = false) {
-    const { after, item, el } = this;
-    if (!after || !item || !el) return;
-    const at = outputTime(editor.view(item).clip, item.video!.info.duration, item.time);
-    if (Math.abs(after.currentTime - at) > (exact || !this.playing ? 0.005 : 0.15)) after.currentTime = at;
+    const { after } = this;
+    if (!after) return;
+    if (Math.abs(after.currentTime - this.out) > (exact || !this.playing ? 0.005 : 0.15)) after.currentTime = this.out;
     if (this.playing && after.paused) void after.play().catch(() => {});
   }
   seek(time: number) {
     const { item, el } = this;
     if (!item || !el) return;
-    item.time = Math.min(Math.max(0, time), Math.max(0, item.video!.info.duration - 0.001));
+    const { duration } = item.video!.info;
+    item.time = Math.min(Math.max(0, time), Math.max(0, duration - 0.001));
     el.currentTime = item.time;
+    this.find(item);
     this.follow(true);
+  }
+  /** Works out which step the moment on screen belongs to. */
+  private find(item: Item) {
+    const { clip } = editor.view(item), { duration } = item.video!.info, steps = playlist(clip, duration);
+    this.out = outputTime(clip, duration, item.time);
+    this.step = placeAt(steps, clip.speed, this.out).step;
+    return steps;
   }
   /** The frame on screen with these edits, or null while there is none. */
   picture(doc: Doc) {
@@ -100,8 +139,10 @@ class Player {
   private async play() {
     const { item, el } = this;
     if (!item || !el) return;
-    const { start, end } = this.range(item);
-    if (item.time < start || item.time >= end - 0.05) this.seek(start);
+    const steps = this.find(item), inside = steps.some((s) => s.hold === null && item.time >= s.start - 0.02 && item.time < s.end - 0.05);
+    // At the end of the result, which is the start of a video played backwards, it begins again.
+    if (!inside || this.out > resultSeconds(editor.view(item).clip, item.video!.info.duration) - 0.05) { this.seek(steps[0].backwards ? steps[0].end : steps[0].start); this.step = 0; this.out = 0; }
+    this.last = performance.now();
     const { clip } = editor.view(item);
     if (clip.volume > 0 && !this.boost) {
       const context = this.context ??= new AudioContext();
@@ -111,6 +152,8 @@ class Player {
     }
     void this.context?.resume();
     this.tune(clip.speed, clip.volume);
+    const s = playlist(clip, item.video!.info.duration)[this.step];
+    if (s && (s.backwards || s.hold !== null)) { this.playing = true; return; }
     try { await el.play(); this.playing = true; } catch { this.playing = false; }
   }
   pause() {

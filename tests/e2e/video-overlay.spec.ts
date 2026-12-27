@@ -54,7 +54,7 @@ test('keeps the times in step with a trim and another speed', async ({ editor: p
   expect(red((await watch(page, cut, 0.5, [0.2, 0.5])).at[0])).toBe(true);
   expect(blue((await watch(page, cut, 1.5, [0.2, 0.5])).at[0])).toBe(true);
   expect(red((await watch(page, cut, 2.5, [0.2, 0.5])).at[0])).toBe(true);
-  await tool(page, 'Speed');
+  await tool(page, 'Speed and direction');
   await fill(page, 'Speed value', '50');
   await apply(page);
   const slow = (await save(page)).bytes;

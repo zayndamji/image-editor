@@ -16,6 +16,7 @@ export interface VideoMade {
 }
 /** One clip of a joined video. The first file is the job's own, and so on in order. */
 export interface JoinPart { doc: Doc; info: VideoInfo }
+export type Turn = 'none' | 'cross' | 'black';
 export type VideoJob =
   | { type: 'open'; kind: VideoFormat }
   /** How long a sound file is, or an error when it can't be used. */
@@ -26,7 +27,8 @@ export type VideoJob =
   | { type: 'frames'; times: number[]; width: number; doc: Doc; info: VideoInfo }
   /** Without `settings`, the video is saved close to the original, copying whatever wasn't edited. */
   | { type: 'convert'; doc: Doc; info: VideoInfo; settings: Settings | null }
-  | { type: 'join'; parts: JoinPart[] };
+  /** `turn` is how one clip becomes the next, over so many `seconds`: at once, blended together, or through black. */
+  | { type: 'join'; parts: JoinPart[]; turn: Turn; seconds: number };
 export type ToVideoWorker = { job: VideoJob; sizes: number[] } | { answer: number; bytes: ArrayBuffer };
 export type FromVideoWorker =
   | { type: 'read'; id: number; file: number; start: number; end: number }
