@@ -56,3 +56,24 @@ test('page numbers and a watermark show on the page while being set, before Add'
   await page.getByLabel('Watermark text').fill('AGAIN');
   await expect(sheet).toContainText('AGAIN');
 });
+
+test('Save waits for a change, and the picture list has no PDF bar over it', async ({ editor: page }) => {
+  await openPdfs(page, { name: 'ab.pdf', buffer: await textPdf('alpha', 'bravo') });
+  const button = page.locator('.document').getByRole('button', { name: 'Save', exact: true });
+  await expect(button).toBeDisabled();
+  await expect(button).toHaveAttribute('title', 'Nothing to save yet.');
+  await pages(page).first().click();
+  await page.getByRole('button', { name: 'Rotate right' }).click();
+  await expect(button).toBeEnabled();
+  await savePdf(page);
+  await expect(button).toBeDisabled();
+  await tool(page, 'Images to PDF');
+  await expect(page.locator('.document')).toHaveCount(0);
+});
+
+test('compressing says the new size straight away', async ({ editor: page }) => {
+  await openPdfs(page, { name: 'ab.pdf', buffer: await textPdf('alpha') });
+  await tool(page, 'Compress');
+  await page.getByRole('button', { name: 'Compress pictures' }).click();
+  await expect(page.locator('.options').getByRole('status')).toContainText('was ');
+});

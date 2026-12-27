@@ -52,7 +52,7 @@
 </script>
 
 <Shell waiting={file || pdfs.locked.length || pdfs.tool === 'images' ? undefined : 'Open a PDF'} label="PDF" tools={pdfTools} bind:tool={pdfs.tool} files={pdfs.items.map((i) => ({ id: i.id, name: i.name, note: `${fileSize(i.size)}, ${i.state.pages.length} ${i.state.pages.length === 1 ? 'page' : 'pages'}` }))} chosen={file?.id ?? null}
-  onselect={(id) => (pdfs.chosen = pdfs.items.find((i) => i.id === id)!)} onclose={(id) => close(pdfs.items.find((i) => i.id === id)!)} more="Add files" onmore={choose} bar={file && !pdfs.locked.length ? bar : undefined}>
+  onselect={(id) => (pdfs.chosen = pdfs.items.find((i) => i.id === id)!)} onclose={(id) => close(pdfs.items.find((i) => i.id === id)!)} more="Add files" onmore={choose} bar={file && !pdfs.locked.length && pdfs.tool !== 'images' ? bar : undefined}>
   {#snippet work()}
     {#if pdfs.locked.length}
       {#key pdfs.locked[0].id}<PdfUnlock waiting={pdfs.locked[0]} />{/key}
@@ -123,7 +123,7 @@
 {/if}{/snippet}
 {#snippet actions()}{#if file}
   {#if pdfs.busy}<button onclick={() => pdfs.stop()}>Stop</button>{/if}
-  <button class="main" onclick={() => pdfs.save()} disabled={!!pdfs.busy}>Save</button>
+  <button class="main" title={file.changed ? '' : 'Nothing to save yet.'} onclick={() => pdfs.save()} disabled={!!pdfs.busy || !file.changed}>Save</button>
 {/if}{/snippet}
 
 

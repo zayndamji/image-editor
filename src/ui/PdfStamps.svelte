@@ -6,14 +6,16 @@
 
   let { file }: { file: PdfFile | null } = $props();
   const choices = $derived(file?.choices ?? pdfs.next), numbers = $derived(choices.numbers), watermark = $derived(choices.watermark);
-  let checked = $state.raw<{ state: unknown; bytes: number } | null>(null);
+  let checked = $state.raw<{ state: unknown; bytes: number } | null>(null), checking = $state(false);
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   const waiting = $derived(!!file && !choices.hidden[pdfs.tool] && (pdfs.tool === 'numbers' ? !same(file.state.numbers, numbers) : !!watermark.text.trim() && !same(file.state.watermark, watermark)));
   function remove(part: 'numbers' | 'watermark') { choices.hidden[part] = true; file!.change({ [part]: null }); }
   const levelNames: Record<Level, string> = { light: 'Light', medium: 'Medium', strong: 'Strong' };
   async function check() {
     if (!file) return;
+    checking = true;
     try { const state = file.state, bytes = (await pdfs.output(file)).length; checked = { state, bytes }; } catch (e) { tabs.message = `The size could not be worked out. ${e instanceof Error ? e.message : ''}`; }
+    checking = false;
   }
 </script>
 
@@ -49,11 +51,11 @@
       <label class="check"><input type="radio" value={id} bind:group={choices.level}> {name}, up to {levels[id as Level].side} pixels</label>
     {/each}
   </fieldset>
-  <button class="main" onclick={() => file!.change({ compress: choices.level })} disabled={!file || file.state.compress === choices.level}>Compress pictures</button>
+  <button class="main" onclick={() => { file!.change({ compress: choices.level }); void check(); }} disabled={!file || file.state.compress === choices.level}>Compress pictures</button>
   {#if file?.state.compress}
-    <button onclick={check} disabled={!!pdfs.busy}>Check the new size</button>
+    {#if checked?.state !== file.state}<button onclick={check} disabled={checking || !!pdfs.busy}>{checking ? 'Working out the new size…' : 'Check the new size'}</button>{/if}
     <button onclick={() => file.change({ compress: null })}>Don't compress</button>
-    {#if checked?.state === file.state}<p role="status">{fileSize(checked.bytes)}. {savedText(file.size, checked.bytes)}.</p>{/if}
+    {#if checked?.state === file.state}<p role="status">{fileSize(checked.bytes)}, {savedText(file.size, checked.bytes).toLowerCase()}, was {fileSize(file.size)}.</p>{/if}
   {/if}
   <p class="soft">Text stays as it is, so a PDF with no pictures hardly shrinks. A picture is replaced only when the new one is smaller.</p>
 {/if}

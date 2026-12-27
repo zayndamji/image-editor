@@ -135,7 +135,6 @@ test('compressing shrinks the pictures inside', async ({ editor: page }) => {
   await tool(page, 'Compress');
   await page.getByRole('radio', { name: /^Strong/ }).check();
   await page.getByRole('button', { name: 'Compress pictures' }).click();
-  await page.getByRole('button', { name: 'Check the new size' }).click();
   await expect(page.locator('.options').getByRole('status')).toContainText('smaller');
   const after = (await savePdf(page)).bytes;
   expect(after.length).toBeLessThan(before.length / 3);
