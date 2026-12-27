@@ -1,11 +1,11 @@
 export type Output = 'jpeg' | 'png' | 'webp' | 'avif' | 'gif' | 'bmp' | 'ico';
 export type VideoFormat = 'mp4' | 'mov' | 'webm' | 'mkv';
 export type AudioFormat = 'mp3' | 'm4a' | 'aac' | 'ogg' | 'flac' | 'wav';
-export type Format = Output | VideoFormat | AudioFormat | 'tiff' | 'heic' | 'jxl' | 'svg' | 'pdf' | 'other';
+export type Format = Output | VideoFormat | AudioFormat | 'tiff' | 'heic' | 'jxl' | 'svg' | 'pdf' | 'raw' | 'other';
 
 export const formatName: Record<Format, string> = {
   jpeg: 'JPG', png: 'PNG', webp: 'WebP', avif: 'AVIF', gif: 'GIF', bmp: 'BMP', tiff: 'TIFF', heic: 'HEIC',
-  jxl: 'JPEG XL', ico: 'ICO', svg: 'SVG', pdf: 'PDF', mp4: 'MP4', mov: 'MOV', webm: 'WebM', mkv: 'MKV', other: 'Unknown',
+  jxl: 'JPEG XL', ico: 'ICO', svg: 'SVG', pdf: 'PDF', raw: 'RAW', mp4: 'MP4', mov: 'MOV', webm: 'WebM', mkv: 'MKV', other: 'Unknown',
   mp3: 'MP3', m4a: 'M4A', aac: 'AAC', ogg: 'Ogg', flac: 'FLAC', wav: 'WAV',
 };
 const extension: Record<Output | VideoFormat | AudioFormat, string> = { mp3: 'mp3', m4a: 'm4a', aac: 'aac', ogg: 'ogg', flac: 'flac', wav: 'wav', jpeg: 'jpg', png: 'png', webp: 'webp', avif: 'avif', gif: 'gif', bmp: 'bmp', ico: 'ico', mp4: 'mp4', mov: 'mov', webm: 'webm', mkv: 'mkv' };
@@ -28,9 +28,12 @@ export function detectFormat(b: Uint8Array): Format {
   if (b[0] === 0xff && (b[1] & 0xf6) === 0xf0) return 'aac';
   if (text(0, 3) === 'GIF') return 'gif';
   if (text(0, 2) === 'BM') return 'bmp';
+  // Canon's CR2 is a TIFF marked "CR". Other RAW files that are TIFFs are only known by their names.
+  if (text(0, 4) === 'II*\0' && text(8, 10) === 'CR') return 'raw';
   if (text(0, 4) === 'II*\0' || text(0, 4) === 'MM\0*') return 'tiff';
   if (text(4, 8) === 'ftyp') {
     const brand = text(8, 12);
+    if (brand === 'crx ') return 'raw';
     if (brand === 'avif' || brand === 'avis') return 'avif';
     if (/^(hei|hev|mif1|msf1)/.test(brand)) return 'heic';
     if (/^M4[AB] /.test(brand)) return 'm4a';
@@ -45,7 +48,7 @@ export function detectFormat(b: Uint8Array): Format {
 
 /** The format used for "same as original": itself when we can write it, otherwise PNG. */
 export function sameFormat(f: Format): Output {
-  return f === 'jpeg' || f === 'webp' || f === 'avif' || f === 'gif' ? f : f === 'heic' ? 'jpeg' : 'png';
+  return f === 'jpeg' || f === 'webp' || f === 'avif' || f === 'gif' ? f : f === 'heic' || f === 'raw' ? 'jpeg' : 'png';
 }
 
 export function outputName(name: string, format: Output | VideoFormat | AudioFormat): string {

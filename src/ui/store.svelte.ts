@@ -14,6 +14,7 @@ import { onlySound } from '../engine/video-protocol';
 import { defaultVideoSettings, type VideoInfo } from '../lib/video';
 import { remember } from './remember.svelte';
 import { tabs } from './tabs.svelte';
+import { findPreview, withOrientation } from '../lib/raw';
 import type { ToolId } from './tools';
 
 /** The video part of the engine is large, so it loads with the first video. */
@@ -237,7 +238,9 @@ class Editor {
     for (const file of files) {
       this.opening++;
       try {
-        const item = await read(file), kind = item.video ? 'video' : 'photo', room = rooms[kind];
+        const item = await read(file);
+        if (item.format === 'raw' && item.w * item.h < 2e6) failed.push(`${file.name} holds only a small preview, ${item.w} × ${item.h} px.`);
+        const kind = item.video ? 'video' : 'photo', room = rooms[kind];
         if (rooms !== this.rooms) { discard(item); continue; } // everything was closed meanwhile
         room.items = [...room.items, item];
         if (show && !opened.length) { tabs.now = kind; this.selected = item; }
@@ -449,6 +452,7 @@ export function download(url: string, name: string) {
 async function read(file: File): Promise<Item> {
   const format = detectFormat(new Uint8Array(await file.slice(0, 1024).arrayBuffer()));
   if (isVideo(format)) return readVideo(file, format);
+  if (format === 'raw' || (format === 'tiff' && /\.(nef|arw|dng)$/i.test(file.name))) return readRaw(file);
   let source: Blob = file;
   if (format === 'svg') source = await drawSvg(file);
   let bitmap: ImageBitmap;
@@ -462,6 +466,16 @@ async function read(file: File): Promise<Item> {
       : `${file.name} is damaged or too large to open.`);
   }
   return finish(file, format, source, bitmap);
+}
+
+/** A RAW file opens as the picture the camera stored in it. */
+async function readRaw(file: File): Promise<Item> {
+  const found = await findPreview(file);
+  if (!found) throw new Error(`${file.name}: this RAW file holds no picture that can be shown here.`);
+  const source = await withOrientation(found.jpeg, found.orientation);
+  let bitmap: ImageBitmap;
+  try { bitmap = await createImageBitmap(source); } catch { throw new Error(`${file.name}: the picture inside this RAW file is damaged.`); }
+  return finish(file, 'raw', source, bitmap);
 }
 
 async function readVideo(file: File, format: VideoFormat): Promise<Item> {

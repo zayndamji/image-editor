@@ -37,15 +37,22 @@ export function pdfAssets(): Plugin {
 
 /** The licences of everything that ends up in the build, which most of them require us to include. */
 function licences(): string {
-  const names = ['@jsquash/avif', '@jsquash/jpeg', '@jsquash/oxipng', '@jsquash/webp', 'libheif-js', 'mediabunny', '@mediabunny/aac-encoder', '@mediabunny/flac-encoder', '@mediabunny/mp3-encoder', 'utif2', 'pako', 'gifenc', 'fflate', '@cantoo/pdf-lib', 'culori', 'node-html-better-parser', 'html-entities', 'tslib', 'pdfjs-dist', 'svelte'];
+  const names = ['@jsquash/avif', '@jsquash/jpeg', '@jsquash/oxipng', '@jsquash/webp', 'libheif-js', 'mediabunny', '@mediabunny/aac-encoder', '@mediabunny/flac-encoder', '@mediabunny/mp3-encoder', 'utif2', 'pako', 'gifenc', 'fflate', '@cantoo/pdf-lib', 'culori', 'node-html-better-parser', 'html-entities', 'tslib', 'pdfjs-dist', 'svelte', 'lean-qr', 'zxing-wasm'];
   return names.map((name) => {
     const dir = join('node_modules', name), about = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
     const folders = [dir, join(dir, 'codec'), join(dir, 'libheif-wasm'), join(dir, 'licenses/ffmpeg'), join(dir, 'licenses/lame'), join(dir, 'licenses/libflac'), join(dir, 'cmaps'), join(dir, 'standard_fonts'), join(dir, 'wasm')].filter((d) => existsSync(d));
     const texts = folders.flatMap((d) => readdirSync(d, { withFileTypes: true }).filter((f) => f.isFile() && /^(licen[cs]e(?!.*quickjs)|notice|copying)/i.test(f.name)).map((f) => readFileSync(join(d, f.name), 'utf8')));
     const link = String(about.repository?.url ?? about.repository ?? about.homepage ?? `https://www.npmjs.com/package/${name}`);
     return `${name} ${about.version}\nLicence: ${about.license}\nSource: ${link}\n\n${texts.join('\n\n')}`;
-  }).concat(readFileSync('src/engine/av1/LICENSES.txt', 'utf8'), readFileSync('src/engine/models/CREDITS.txt', 'utf8')).join(`\n\n${'='.repeat(80)}\n\n`);
+  }).concat(readFileSync('src/engine/av1/LICENSES.txt', 'utf8'), readFileSync('src/engine/models/CREDITS.txt', 'utf8'), zxingCpp()).join(`
+
+${'='.repeat(80)}
+
+`);
 }
+
+/** The C++ library inside zxing-wasm has its own licence, the Apache one that pdf.js also uses. */
+const zxingCpp = () => `zxing-cpp (compiled into zxing-wasm)\nLicence: Apache-2.0\nSource: https://github.com/zxing-cpp/zxing-cpp\n\n${readFileSync('node_modules/pdfjs-dist/LICENSE', 'utf8')}`;
 
 /** Workers are started from blobs so that they follow this policy too. A worker in its own file would not. */
 const policy = [

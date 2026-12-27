@@ -3,6 +3,11 @@
   import { fileSize, savedText } from '../lib/files';
   import Create from './Create.svelte';
   import Clips from './Clips.svelte';
+  import Codes from './Codes.svelte';
+  import { codes } from './codes-state.svelte';
+  import CodeView from './CodeView.svelte';
+  import Collage from './Collage.svelte';
+  import CollageView from './CollageView.svelte';
   import CropView from './CropView.svelte';
   import Join from './Join.svelte';
   import Outcome from './Outcome.svelte';
@@ -13,8 +18,12 @@
   import Shell from './Shell.svelte';
   import { editor, type Item } from './store.svelte';
   import TimeStrip from './TimeStrip.svelte';
-  import { inUse, parts, resetTool, tools, toolsFor } from './tools';
+  import { inUse, parts, resetTool, tools, toolsFor, type ToolId } from './tools';
   import Viewer from './Viewer.svelte';
+  import ZipTool from './ZipTool.svelte';
+
+  /** Tools with buttons of their own, where saving the image on screen would only confuse. */
+  const own: ToolId[] = ['code', 'collage', 'zip'];
 
   const photoJobs: ComponentProps<typeof Starts>['jobs'] = [{ name: 'Make photos smaller', tab: 'photo', tool: 'compress' }, { name: 'Turn HEIC into JPG', tab: 'photo', tool: 'compress' }, { name: 'Crop or resize', tab: 'photo', tool: 'crop' }, { name: 'Clear a background color', tab: 'photo', tool: 'transparency' }, { name: 'Add text or a watermark', tab: 'photo', tool: 'text' }, { name: 'Turn photos into a video', tab: 'photo', tool: 'slideshow' }];
   const videoJobs: ComponentProps<typeof Starts>['jobs'] = [{ name: 'Make a video smaller', tab: 'video', tool: 'compress' }, { name: 'Trim or cut out a part', tab: 'video', tool: 'parts' }, { name: 'Turn a video into a GIF', tab: 'video', tool: 'compress' }, { name: 'Add subtitles', tab: 'video', tool: 'subtitles' }, { name: 'Join clips', tab: 'video', tool: 'clips' }, { name: 'Take the shaking out', tab: 'video', tool: 'steady' }];
@@ -26,12 +35,14 @@
     : i.current ? `${fileSize(i.current.data.blob.size)}, ${savedText(i.size, i.current.data.blob.size)}` : `${fileSize(i.size)}${i.changed ? ', edited' : ''}`);
 </script>
 
-<Shell bare={!item && editor.tool !== 'create' && editor.tool !== 'record'} label={video ? 'Video' : 'Image'} tools={toolsFor(editor.kind)} bind:tool={editor.tool} used={(id) => !!item && inUse(id, item.doc)}
+<Shell bare={!item && !['create', 'record', 'code', 'zip'].includes(editor.tool)} label={video ? 'Video' : 'Image'} tools={toolsFor(editor.kind)} bind:tool={editor.tool} used={(id) => !!item && inUse(id, item.doc)}
   files={editor.items.map((i) => ({ id: i.id, name: i.name, note: note(i), thumb: i.thumb }))} chosen={item?.id ?? null}
   onselect={(id) => (editor.selected = find(id))} onclose={(id) => editor.remove(find(id))}
-  more={video ? 'Add videos' : 'Add images'} onmore={choose} opening={editor.opening} footer={item ? footer : undefined}>
+  more={video ? 'Add videos' : 'Add images'} onmore={choose} opening={editor.opening} footer={item && !own.includes(editor.tool) ? footer : undefined}>
   {#snippet work()}
-    {#if item}
+    {#if editor.tool === 'code' && (codes.mode === 'make' || !item)}<CodeView />
+    {:else if item && editor.tool === 'collage'}<CollageView />
+    {:else if item}
       {#key item.id}
         {#if editor.tool === 'crop' || editor.tool === 'rotate'}<CropView {item} {ratio} />{:else}<Viewer {item} bind:active />{/if}
       {/key}
@@ -57,9 +68,12 @@
   {/snippet}
   {#snippet options()}
       {#if editor.tool === 'create'}<Create />
+      {:else if editor.tool === 'code'}<Codes {item} />
+      {:else if editor.tool === 'zip'}<ZipTool />
       {:else if editor.tool === 'record'}<RecordVideo />
       {:else if editor.tool === 'slideshow' && item}<Slideshow />
       {:else if editor.tool === 'join' && item}<Join />
+      {:else if editor.tool === 'collage' && item}<Collage />
       {:else if editor.tool === 'clips' && item}<Clips />
       {:else if item}
         {#key `${item.id}-${editor.tool}`}<Panel {item} bind:active bind:ratio />{/key}

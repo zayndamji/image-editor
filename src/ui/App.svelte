@@ -18,13 +18,15 @@
   import { tabNames, tabs, type Tab } from './tabs.svelte';
   import TextTab from './TextTab.svelte';
   import { texts } from './texts.svelte';
+  import ZipWindow from './ZipWindow.svelte';
+  import { zips } from './zips.svelte';
 
   let over = $state(false), picker: HTMLInputElement;
   const mac = /Mac|iP(hone|ad)/.test(navigator.userAgent), names = Object.keys(tabNames) as Tab[];
   const now = $derived(tabs.now === 'audio' ? sounds : tabs.now === 'text' ? texts : tabs.now === 'pdf' ? pdfs : editor);
   const count = (tab: Tab) => (tab === 'audio' ? sounds.items.length : tab === 'text' ? texts.items.length : tab === 'pdf' ? pdfs.items.length : editor.count(tab));
   const accept: Record<Tab, string> = {
-    photo: 'image/*,.heic,.heif,.avif,.svg,.tif,.tiff', video: 'video/*,.mov,.mkv,.m4v', audio: 'audio/*,.mp3,.m4a,.aac,.ogg,.opus,.flac,.wav',
+    photo: 'image/*,.heic,.heif,.avif,.svg,.tif,.tiff,.cr2,.cr3,.nef,.arw,.dng', video: 'video/*,.mov,.mkv,.m4v', audio: 'audio/*,.mp3,.m4a,.aac,.ogg,.opus,.flac,.wav',
     text: 'text/*,.txt,.md,.csv,.json,.srt,.vtt,.log,.xml,.yml,.yaml,.ini',
     pdf: 'application/pdf,.pdf,image/*,.heic,.heif,.avif,.tif,.tiff',
   };
@@ -83,12 +85,13 @@
     sounds.long = [];
     for (const t of [...texts.items]) texts.remove(t);
     pdfs.closeAll();
+    zips.close();
   }
 </script>
 
 <svelte:window onpagehide={left} onpageshow={(e) => { if (e.persisted) draft.resume(); }} onkeydown={keys} onpaste={paste} onbeforeunload={leaving} ondragover={(e) => { if (!e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); over = true; }}
   ondragleave={(e) => { if (!e.relatedTarget) over = false; }} ondrop={drop} />
-<input bind:this={picker} type="file" accept={accept[tabs.now]} multiple hidden
+<input bind:this={picker} type="file" accept="{accept[tabs.now]},.zip" multiple hidden
   onchange={(e) => { void openFiles([...e.currentTarget.files!]); e.currentTarget.value = ''; }}>
 
 <div class={['app', { over }]}>
@@ -102,6 +105,7 @@
     <button class="settings" onclick={() => (tabs.panel = 'settings')}>Settings</button>
   </header>
   <Settings bind:open={tabs.panel} {mac} />
+  <ZipWindow />
   <main>{#if tabs.now === 'audio'}<AudioTab {choose} />{:else if tabs.now === 'text'}<TextTab {choose} />{:else if tabs.now === 'pdf'}<PdfTab {choose} />{:else}{#key tabs.now}<PictureTab {choose} />{/key}{/if}</main>
 </div>
 

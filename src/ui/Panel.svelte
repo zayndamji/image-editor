@@ -129,6 +129,7 @@
   {/if}
   {#if item.frames > 1 && to !== 'gif'}<p>Only GIF keeps the animation. This saves one frame.</p>{/if}
   {#if to === 'jpeg' && item.format !== 'jpeg'}<p class="soft">JPG has no transparency, so clear areas turn white.</p>{/if}
+  {#if item.format === 'raw'}<p class="soft">This is the picture the camera stored inside the RAW file. The sensor data is not developed.</p>{/if}
   <p class="soft">Location and camera details are removed.</p>
   <div class="apply">
   {#if editor.items.length > 1}

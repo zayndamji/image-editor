@@ -24,10 +24,12 @@
     "@mediabunny/mp3-encoder": "^1.66.8",
     "fflate": "^0.8.4",
     "gifenc": "^1.0.3",
+    "lean-qr": "2.7.4",
     "libheif-js": "^1.23.7",
     "mediabunny": "^1.66.8",
     "pdfjs-dist": "^6.5.438",
-    "utif2": "^4.1.0"
+    "utif2": "^4.1.0",
+    "zxing-wasm": "3.1.9"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",

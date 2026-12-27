@@ -1,12 +1,13 @@
 import { defaultDoc, type Doc, type Effects } from '../lib/doc';
 
-export type ToolId = 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'green' | 'steady' | 'slideshow' | 'fade' | 'record' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips' | 'recolor';
+export type ToolId = 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'green' | 'steady' | 'slideshow' | 'fade' | 'record' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips' | 'recolor' | 'code' | 'collage' | 'zip';
 export interface Tool { id: ToolId; name: string; group: string; words: string[]; for?: 'video' | 'both' }
 
 /** `words` are the things people look for. Search shows the matching one next to the tool. */
 export const tools: Tool[] = [
   { id: 'compress', name: 'Compress and convert', for: 'both', group: 'File', words: ['MP4', 'video to GIF', 'MOV to MP4', 'MP4 to WebM', 'WebM to MP4', 'target size in MB', 'optimize', 'reduce file size', 'quality', 'target size in KB', 'PNG to JPG', 'JPG to PNG', 'WebP to JPG', 'WebP to PNG', 'JPG to WebP', 'PNG to WebP', 'AVIF to JPG', 'AVIF to PNG', 'JPG to AVIF', 'PNG to AVIF', 'SVG to PNG', 'BMP to PNG', 'GIF to PNG', 'PNG to GIF', 'JPG to GIF', 'WebP to GIF', 'HEIC to JPG', 'TIFF to JPG', 'PNG to BMP', 'JPG to BMP', 'PNG to ICO', 'favicon', 'icon', 'web manifest', 'apple touch icon', 'remove metadata', 'remove EXIF', 'remove location', 'number of colors'] },
   { id: 'details', name: 'Details', for: 'both', group: 'File', words: ['dimensions', 'file size', 'color palette', 'top colors', 'Base64', 'data URI', 'file type', 'aspect ratio', 'info'] },
+  { id: 'zip', name: 'ZIP files', for: 'both', group: 'File', words: ['unzip', 'open a ZIP', 'extract from ZIP', 'archive', 'compressed folder', 'CBZ'] },
   { id: 'trim', name: 'Trim', for: 'video', group: 'Video', words: ['cut', 'shorten', 'start', 'end', 'length', 'clip'] },
   { id: 'parts', name: 'Cut and split', for: 'video', group: 'Video', words: ['remove the middle', 'cut out a part', 'delete a section', 'split into parts', 'separate files', 'keep parts', 'divide', 'segments', 'scissors', 'cut silence', 'remove silent parts', 'jump cuts', 'scene detection', 'split at scenes'] },
   { id: 'speed', name: 'Speed and direction', for: 'video', group: 'Video', words: ['reverse', 'backwards', 'boomerang', 'loop', 'repeat', 'freeze frame', 'pause on a frame', 'slow motion', 'slow down', 'speed up', 'time lapse', 'faster'] },
@@ -24,6 +25,7 @@ export const tools: Tool[] = [
   { id: 'frame', name: 'Border and corners', for: 'both', group: 'Shape', words: ['round corners', 'padding', 'margin', 'stroke', 'space around', 'frame', 'polaroid', 'drop shadow', 'one side', 'film'] },
   { id: 'split', name: 'Split into pieces', group: 'Shape', words: ['slice', 'tiles', 'cut into strips', 'Instagram grid', 'carousel', 'pixel size', 'custom cuts'] },
   { id: 'join', name: 'Join images', group: 'Shape', words: ['collage', 'merge', 'combine', 'side by side', 'stitch', 'sprite sheet', 'make a GIF', 'images to GIF', 'duplicate'] },
+  { id: 'collage', name: 'Collage', group: 'Shape', words: ['free collage', 'photo collage', 'mood board', 'scrapbook', 'layout', 'combine photos', 'arrange pictures', 'picture grid'] },
   { id: 'adjust', name: 'Adjust color', for: 'both', group: 'Color and detail', words: ['brightness', 'contrast', 'saturation', 'hue', 'warmth', 'temperature', 'lightness', 'highlights', 'shadows', 'exposure', 'vibrance', 'tint', 'whites', 'blacks', 'auto fix', 'automatic', 'histogram', 'enhance'] },
   { id: 'curves', name: 'Curves', for: 'both', group: 'Color and detail', words: ['tone curve', 'levels', 'RGB', 'black point', 'white point', 'color balance'] },
   { id: 'looks', name: 'Looks', for: 'both', group: 'Color and detail', words: ['grayscale', 'black and white', 'sepia', 'invert', 'negative', 'dither', 'posterize', 'threshold', 'filter', 'retro', 'presets', 'vintage', 'duotone', 'halftone', 'solarize', 'glitch', 'emboss', 'edges', 'outline drawing'] },
@@ -38,6 +40,7 @@ export const tools: Tool[] = [
   { id: 'frames', name: 'Animation', group: 'Make', words: ['GIF frames', 'GIF speed', 'reverse GIF', 'extract frames', 'slow down', 'speed up'] },
   { id: 'slideshow', name: 'Slideshow', group: 'Make', words: ['photos to video', 'images to video', 'video from pictures', 'photo video', 'JPG to MP4', 'music'] },
   { id: 'record', name: 'Record', for: 'video', group: 'Make', words: ['record screen', 'screen recorder', 'webcam', 'camera', 'screencast', 'capture'] },
+  { id: 'code', name: 'QR code and barcode', group: 'Make', words: ['QR code maker', 'QR generator', 'QR reader', 'scan a code', 'barcode', 'Code 128', 'EAN-13', 'Wi-Fi code', 'vCard', 'contact code', 'link to QR'] },
   { id: 'create', name: 'New image', group: 'Make', words: ['blank image', 'empty image', 'gradient', 'solid color', 'Base64 to image', 'data URI to image', 'decode Base64'] },
 ];
 
