@@ -30,7 +30,7 @@
   void read();
 
   const stem = $derived(item.name.replace(/\.[^.]*$/, ''));
-  const nameOf = (i: number) => saveName(`${stem}-${format === 'psd' ? `${i + 1}-${file!.parts[i].name.replace(/[/\\]/g, '-')}` : `${format === 'tiff' ? 'page' : 'picture'}-${i + 1}`}.png`);
+  const nameOf = (i: number) => saveName(`${stem}-${format === 'psd' ? `${i + 1}-${file!.parts[i].name.replace(/[/\\]/g, '-')}` : `${format === 'tiff' ? 'page' : 'image'}-${i + 1}`}.png`);
   async function run(what: string, job: () => Promise<void>) {
     busy = what;
     note = '';
@@ -64,11 +64,11 @@
     canvas.height = bitmap.height;
     canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
   };
-  const word = $derived(format === 'psd' ? 'layers' : format === 'tiff' ? 'pages' : 'pictures');
+  const word = $derived(format === 'psd' ? 'layers' : format === 'tiff' ? 'pages' : 'images');
 </script>
 
 {#if !format}
-  <p>This file holds one picture.</p>
+  <p>This file holds one image.</p>
   <p class="soft">Open a TIFF with several pages, a HEIC burst or a PSD with layers to choose among them here.</p>
 {:else if !file}
   <p role="status">{note || 'Reading the file…'}</p>
@@ -84,7 +84,7 @@
         <label><input type="checkbox" checked={chosen.includes(i)} onchange={(e) => (chosen = e.currentTarget.checked ? [...chosen, i].sort((a, b) => a - b) : chosen.filter((c) => c !== i))}>
           <canvas width="1" height="1" {@attach show(i)}></canvas>
           <span>{p.name}<small>{p.w} × {p.h} px{p.hidden ? ', hidden' : ''}</small></span></label>
-        <button onclick={() => save(i)} disabled={!!busy} aria-label="Save {p.name} as PNG">{busy === `save-${i}` ? '…' : 'PNG'}</button>
+        <button onclick={() => save(i)} disabled={!!busy} aria-label="Save {p.name} as PNG" title="Save as PNG">{busy === `save-${i}` ? '…' : 'PNG'}</button>
       </li>
     {/each}
   </ul>

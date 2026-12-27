@@ -44,7 +44,7 @@
   <label class="check"><input type="checkbox" checked={choice.date} onchange={(e) => set({ date: e.currentTarget.checked })}> Date and time</label>
   <label class="check"><input type="checkbox" checked={choice.author} onchange={(e) => set({ author: e.currentTarget.checked })}> Author and copyright</label>
   <label class="check"><input type="checkbox" checked={choice.location} onchange={(e) => set({ location: e.currentTarget.checked })}> Location</label>
-  {#if choice.location}<p>Anyone who gets the file can see where the photo was taken.</p>{/if}
+  {#if choice.location}<p>Anyone who gets the file can see where the image was taken.</p>{/if}
 
   <h3>Write</h3>
   <label class="field">Date and time taken<input type="datetime-local" step="1" value={choice.newDate?.replace(' ', 'T') ?? ''} onchange={(e) => { const v = e.currentTarget.value.replace('T', ' '); set({ newDate: v ? (v.length === 16 ? `${v}:00` : v) : undefined }); }}></label>

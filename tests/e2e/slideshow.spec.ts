@@ -14,16 +14,16 @@ test('makes a video of photos with their edits, fades and music', async ({ edito
   await page.getByRole('button', { name: 'Invert', exact: true }).click(); // only the first, which turns yellow
   await apply(page);
   await tool(page, 'Slideshow');
-  for (const [name, value] of [['Time per photo', '1.5'], ['Fade length', '0.5']]) { await page.getByLabel(`${name} value`).fill(value); await page.getByLabel(`${name} value`).blur(); }
+  for (const [name, value] of [['Time per image', '1.5'], ['Fade length', '0.5']]) { await page.getByLabel(`${name} value`).fill(value); await page.getByLabel(`${name} value`).blur(); }
   await page.getByLabel(/^Size/).selectOption('1080x1080');
-  await page.getByLabel('Around photos of another shape').selectOption('white');
+  await page.getByLabel('Around images of another shape').selectOption('white');
   await expect(page.getByText('0:02.5 long')).toBeVisible();
   const n = 8000 * 1, wav = Buffer.alloc(44 + n * 2);
   wav.write('RIFF', 0); wav.writeUInt32LE(36 + n * 2, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(16_000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(n * 2, 40);
   for (let i = 0; i < n; i++) wav.writeInt16LE(Math.round(Math.sin(i / 3) * 12_000), 44 + i * 2);
   await page.locator('.options input[type=file]').setInputFiles({ name: 'song.wav', mimeType: 'audio/wav', buffer: wav });
   await expect(page.getByText('song.wav')).toBeVisible();
-  await page.getByRole('button', { name: 'Make a video of 2 photos' }).click();
+  await page.getByRole('button', { name: 'Make a video of 2 images' }).click();
   await expect(page.getByRole('tab', { name: 'Video 1' })).toHaveAttribute('aria-selected', 'true', { timeout: 28_000 });
   const { name, bytes } = await save(page), at = async (t: number, ...p: [number, number][]) => (await watch(page, bytes, t, ...p)).at;
   expect(name).toBe('slideshow.mp4');

@@ -79,7 +79,7 @@
 </script>
 
 {#snippet adder()}
-  <label class="file">{adding ? 'Opening…' : 'Add pictures as frames'}<input type="file" accept="image/*,.svg" multiple disabled={adding || item.blank} onchange={(e) => { void add([...e.currentTarget.files!]); e.currentTarget.value = ''; }}></label>
+  <label class="file">{adding ? 'Opening…' : 'Add images as frames'}<input type="file" accept="image/*,.svg" multiple disabled={adding || item.blank} onchange={(e) => { void add([...e.currentTarget.files!]); e.currentTarget.value = ''; }}></label>
 {/snippet}
 
 {#if item.blank}
@@ -113,7 +113,7 @@
     {/each}
   </ol>
 {:else}
-  <p>This image doesn't move. Open an animated GIF, WebP or PNG, or add pictures to make an animation.</p>
+  <p>This image doesn't move. Open an animated GIF, WebP or PNG, or add images to make an animation.</p>
   {@render adder()}
 {/if}
 {#if note}<p role="alert">{note}</p>{/if}

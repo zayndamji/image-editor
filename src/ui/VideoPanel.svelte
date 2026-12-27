@@ -186,7 +186,7 @@
   <fieldset class="holds"><legend>Freeze a frame</legend>
     <label class="field">Seconds<input type="number" min="0.1" max="60" step="any" value={still} onchange={(e) => { const v = e.currentTarget.valueAsNumber; if (v >= 0.1 && v <= 60) still = v; else e.currentTarget.value = String(still); }}></label>
     <button disabled={item.blank} onclick={() => setClip({ holds: [...clip.holds.filter((h) => Math.abs(h.at - item.time) > 0.01), { at: item.time, seconds: still }].sort((a, b) => a.at - b.at) })}>Freeze at {item.blank ? 'the moment shown' : timeText(item.time)}</button>
-    {#each clip.holds as h}<p>{timeText(h.at)} stays for {h.seconds} s <button onclick={() => setClip({ holds: clip.holds.filter((o) => o !== h) })} aria-label="Remove the freeze at {timeText(h.at)}">×</button></p>{/each}
+    {#each clip.holds as h}<p>{timeText(h.at)} stays for {h.seconds} s <button onclick={() => setClip({ holds: clip.holds.filter((o) => o !== h) })} aria-label="Remove the freeze at {timeText(h.at)}" title="Remove">×</button></p>{/each}
   </fieldset>
   {#if !item.blank}<p>{timeText(kept)} becomes {timeText(length)}</p>{/if}
   <p class="soft">{info.sound && !clip.mute ? 'Voices and music keep their pitch. ' : ''}Play the video to try it.{clip.direction === 'forwards' ? '' : ' Backwards, the preview is silent and can stutter. The saved video has sound and is smooth.'}{clip.speed < 60 ? ' Slowed down this much, movement can look uneven.' : ''}</p>

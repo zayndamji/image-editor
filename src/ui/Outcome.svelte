@@ -44,10 +44,10 @@
   {/if}
 {/snippet}
 {#snippet actions()}
-  {#if canShare}<button onclick={() => editor.share()} disabled={item.working}>Share</button>
-  {:else if !item.video}<button onclick={async () => { copied = await editor.copy(); setTimeout(() => (copied = false), 2500); }} disabled={item.working}>{copied ? 'Copied' : 'Copy'}</button>{/if}
+  {#if canShare}<button title="Send to another app" onclick={() => editor.share()} disabled={item.working}>Share</button>
+  {:else if !item.video}<button title="Copy the image, to paste into another app" onclick={async () => { copied = await editor.copy(); setTimeout(() => (copied = false), 2500); }} disabled={item.working}>{copied ? 'Copied' : 'Copy'}</button>{/if}
   {#if editor.items.length > 1}<button class="all" onclick={() => editor.saveAll()} disabled={!editor.draft && !editor.items.some((i) => i.changed || i.fresh || editor.renames(i))}>Save all {editor.items.length} as a zip</button>{/if}
-  <button class="main" title={why} onclick={() => editor.save()} disabled={!!why || item.working}>Save</button>
+  <button class="main" title={why || (/Mac|iP(hone|ad)/.test(navigator.userAgent) ? 'Save (⌘S)' : 'Save (Ctrl+S)')} onclick={() => editor.save()} disabled={!!why || item.working}>Save</button>
 {/snippet}
 {#snippet notes()}
   {#if item.error}<p role="alert">{item.error}</p>{/if}

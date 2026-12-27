@@ -58,7 +58,7 @@
   const whole = (e: Event & { currentTarget: HTMLInputElement }, was: number, low: number, high: number) => { const v = Math.round(e.currentTarget.valueAsNumber), next = v >= low && v <= high ? v : was; e.currentTarget.value = String(next); return next; };
 </script>
 
-<label class="field">Picture format<select bind:value={type}><option value="png">PNG (exact)</option><option value="jpeg">JPG (smaller)</option></select></label>
+<label class="field">Image format<select bind:value={type}><option value="png">PNG (exact)</option><option value="jpeg">JPG (smaller)</option></select></label>
 <fieldset><legend>One frame</legend>
   <p class="soft">Pause on the moment you want. {item.blank ? '' : `It is now at ${timeText(item.time)}.`}</p>
   <button class="main" onclick={() => one(false)} disabled={!!busy || item.blank}>Save this frame</button>

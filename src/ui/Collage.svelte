@@ -27,7 +27,7 @@
 <fieldset class="templates"><legend>Layout</legend>
   {#each templates as t}<button aria-pressed={collage.template === t.id} onclick={() => collage.use(t.id)}>{t.name}</button>{/each}
 </fieldset>
-<p class="soft">Drag a picture to move it. The two dots resize and turn it.</p>
+<p class="soft">Drag an image to move it. The two dots resize and turn it.</p>
 <div class="pair">
   <label class="field">Shape<select value={collage.shape} onchange={(e) => collage.reshape(e.currentTarget.value as Shape)}>{#each shapeNames as s}<option>{s}</option>{/each}</select></label>
   <label class="field">Longest side, px<input type="number" min="200" max="8000" value={collage.longest} onchange={(e) => { collage.longest = whole(e.currentTarget.valueAsNumber); e.currentTarget.value = String(collage.longest); }}></label>
@@ -40,13 +40,13 @@
 {#if chosen}
   <div class="group">
     <p><b>{editor.items.find((i) => i.id === chosen.id)?.name}</b></p>
-    <Slider label="Picture width" value={Math.round(chosen.w * 100)} min={5} max={200} unit="%" onchange={(v) => change('width', { w: v / 100 })} />
-    <Slider label="Picture height" value={Math.round(chosen.h * 100)} min={5} max={200} unit="%" onchange={(v) => change('height', { h: v / 100 })} />
+    <Slider label="Image width" value={Math.round(chosen.w * 100)} min={5} max={200} unit="%" onchange={(v) => change('width', { w: v / 100 })} />
+    <Slider label="Image height" value={Math.round(chosen.h * 100)} min={5} max={200} unit="%" onchange={(v) => change('height', { h: v / 100 })} />
     <Slider label="Angle" normal={0} value={chosen.angle} min={-180} max={180} unit="°" onchange={(angle) => change('angle', { angle })} />
     <button onclick={() => collage.front(chosen.id)}>Bring to front</button>
   </div>
 {/if}
-<fieldset class="pictures"><legend>Pictures</legend>
+<fieldset class="pictures"><legend>Images</legend>
   {#each editor.items as i (i.id)}
     <label><input type="checkbox" checked={!collage.skip.includes(i.id)} onchange={(e) => { collage.skip = e.currentTarget.checked ? collage.skip.filter((s) => s !== i.id) : [...collage.skip, i.id]; }}><img src={i.thumb} alt=""><span>{i.name}</span></label>
   {/each}

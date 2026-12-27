@@ -34,7 +34,7 @@ async function flat(page: Page, color: number[], w = 60, h = 40) {
   }, { color, w, h }));
 }
 const add = async (page: Page, ...files: Buffer[]) => {
-  await page.getByLabel('Add pictures as frames').setInputFiles(files.map((buffer, i) => ({ name: `f${i}.png`, mimeType: 'image/png', buffer })));
+  await page.getByLabel('Add images as frames').setInputFiles(files.map((buffer, i) => ({ name: `f${i}.png`, mimeType: 'image/png', buffer })));
 };
 const set = async (page: Page, label: string, value: string) => { const f = page.getByLabel(label); await f.fill(value); await f.press('Tab'); };
 
@@ -107,7 +107,7 @@ test('keeps transparency and changed parts right in every format', async ({ edit
   const part = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="60" height="40"><rect width="20" height="20" fill="#fff"/></svg>');
   await open(page, { name: 'a.png', buffer: await flat(page, red) });
   await tool(page, 'Animation');
-  await page.getByLabel('Add pictures as frames').setInputFiles({ name: 'p.svg', mimeType: 'image/svg+xml', buffer: part });
+  await page.getByLabel('Add images as frames').setInputFiles({ name: 'p.svg', mimeType: 'image/svg+xml', buffer: part });
   await apply(page);
   await tool(page, 'Compress and convert');
   for (const format of ['png', 'webp', 'gif']) {

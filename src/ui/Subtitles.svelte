@@ -79,8 +79,8 @@
         <div class="times">
           <input type="text" inputmode="decimal" aria-label="Subtitle {i + 1} from" value={timeText(c.from)} onchange={(e) => { retime(c, 'from', readTime(e.currentTarget.value)); e.currentTarget.value = timeText(cues.find((o) => o.id === c.id)!.from); }}>
           <input type="text" inputmode="decimal" aria-label="Subtitle {i + 1} until" value={timeText(c.to)} onchange={(e) => { retime(c, 'to', readTime(e.currentTarget.value)); e.currentTarget.value = timeText(cues.find((o) => o.id === c.id)!.to); }}>
-          <button onclick={() => player.seek(c.from)} aria-label="Go to subtitle {i + 1}">Go</button>
-          <button onclick={() => set('remove', (s) => ({ cues: s.cues.filter((o) => o.id !== c.id) }))} aria-label="Remove subtitle {i + 1}">×</button>
+          <button onclick={() => player.seek(c.from)} aria-label="Go to subtitle {i + 1}" title="Show this moment">Go</button>
+          <button onclick={() => set('remove', (s) => ({ cues: s.cues.filter((o) => o.id !== c.id) }))} aria-label="Remove subtitle {i + 1}" title="Remove">×</button>
         </div>
         <textarea id="subtitle-{c.id}" rows="2" aria-label="Text of subtitle {i + 1}" value={c.text} oninput={(e) => edit(c.id, { text: e.currentTarget.value })}></textarea>
       </li>

@@ -29,7 +29,7 @@
   {#each images as i, n (i.id)}
     <div class="line">
       <label><input type="checkbox" checked={!skip.includes(i.id)} onchange={(e) => { skip = e.currentTarget.checked ? skip.filter((s) => s !== i.id) : [...skip, i.id]; }}><img src={i.thumb} alt=""><span>{i.name}</span></label>
-      {#if n}<button onclick={() => earlier(i)} aria-label="Move {i.name} earlier">Up</button>{/if}
+      {#if n}<button onclick={() => earlier(i)} aria-label="Move {i.name} earlier" title="Move earlier">Up</button>{/if}
     </div>
   {/each}
 </fieldset>

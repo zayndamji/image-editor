@@ -152,7 +152,7 @@
   {:else if moving}<label class="check"><input type="checkbox" checked={s.still ?? false} onchange={(e) => editor.set({ still: e.currentTarget.checked })}> Save only the chosen frame</label>{/if}
   {#if to === 'jxl'}<p class="soft">JPEG XL files are small and sharp, but many apps and some browsers can’t show them yet. This editor opens them anywhere.</p>{/if}
   {#if jpeg && (item.blank || item.format !== 'jpeg')}<p class="soft">JPG has no transparency, so clear areas turn white.</p>{/if}
-  {#if item.format === 'raw'}<p class="soft">This is the picture the camera stored inside the RAW file. The sensor data is not developed.</p>{/if}
+  {#if item.format === 'raw'}<p class="soft">This is the image the camera stored inside the RAW file. The sensor data is not developed.</p>{/if}
   {#if !writes(doc.meta)}<p class="soft">Location and camera details are removed.</p>
   {:else if takesDetails(to)}<p class="soft">Metadata is removed, apart from what you chose under Metadata{doc.meta.location ? ', which includes the location' : ''}.</p>
   {:else}<p>{formatName[to]} can't hold metadata here, so all of it is removed. To keep some, choose JPG, PNG, WebP or TIFF.</p>{/if}

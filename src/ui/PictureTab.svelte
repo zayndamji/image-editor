@@ -27,7 +27,7 @@
   /** Tools with buttons of their own, where saving the image on screen would only confuse. */
   const own: ToolId[] = ['code', 'collage', 'zip', 'pages', 'svg'];
 
-  const photoJobs = [{ name: 'Make photos smaller', tool: 'compress' }, { name: 'Turn HEIC into JPG', tool: 'compress' }, { name: 'Crop or resize', tool: 'crop' }, { name: 'Clear a background color', tool: 'transparency' }, { name: 'Add text or a watermark', tool: 'text' }, { name: 'Turn photos into a video', tool: 'slideshow' }];
+  const photoJobs = [{ name: 'Make images smaller', tool: 'compress' }, { name: 'Turn HEIC into JPG', tool: 'compress' }, { name: 'Crop or resize', tool: 'crop' }, { name: 'Clear a background color', tool: 'transparency' }, { name: 'Add text or a watermark', tool: 'text' }, { name: 'Turn images into a video', tool: 'slideshow' }];
   const videoJobs = [{ name: 'Make a video smaller', tool: 'compress' }, { name: 'Trim or cut out a part', tool: 'parts' }, { name: 'Turn a video into a GIF', tool: 'compress' }, { name: 'Add subtitles', tool: 'subtitles' }, { name: 'Join clips', tool: 'clips' }, { name: 'Take the shaking out', tool: 'steady' }];
   /** Why a tool has nothing to do with the file on screen, if so. */
   const off = (id: ToolId) => (!item ? '' : id === 'svg' && item.format !== 'svg' ? 'for SVG files' : id === 'pages' && !['tiff', 'heic', 'psd'].includes(item.format) ? 'for TIFF, HEIC and PSD files' : '');
