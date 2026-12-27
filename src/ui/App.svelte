@@ -7,6 +7,7 @@
   import PictureTab from './PictureTab.svelte';
   import { player } from './player.svelte';
   import { screenRecorder } from './screen-recorder.svelte';
+  import { recorder } from './recorder.svelte';
   import { soundPlayer, sounds } from './sounds.svelte';
   import { editor } from './store.svelte';
   import { tabNames, tabs, type Tab } from './tabs.svelte';
@@ -23,7 +24,7 @@
   };
   const choose = () => picker.click();
 
-  function go(tab: Tab) { soundPlayer.pause(); player.pause(); tabs.now = tab; }
+  function go(tab: Tab) { if (tab !== 'audio') recorder.stop(); soundPlayer.pause(); player.pause(); tabs.now = tab; }
   function tabKeys(e: KeyboardEvent) {
     const at = names.indexOf(tabs.now), next = ({ ArrowRight: at + 1, ArrowLeft: at - 1 + names.length, Home: 0, End: names.length - 1 } as Record<string, number>)[e.key];
     if (next === undefined) return;
@@ -62,6 +63,7 @@
   /** Browsers can keep a whole page for the Back button. Nothing opened here should stay that long. */
   function left(e: PageTransitionEvent) {
     screenRecorder.cancel();
+    recorder.cancel();
     if (!e.persisted) return;
     editor.closeAll();
     for (const s of [...sounds.items]) sounds.remove(s);

@@ -1,3 +1,11 @@
+import { resample } from './audio/combine';
+import { denoise } from './audio/denoise';
+import { pauseCuts } from './audio/silence';
+import { compress, echo, equalize, shiftPitch } from './audio/effects';
+import { toLoudness } from './loudness';
+
+export { eqBands } from './audio/effects';
+
 /** One array of samples, from -1 to 1, for each channel. */
 export type Channels = Float32Array<ArrayBuffer>[];
 /** An edit to a sound. Times are in seconds of the sound as the edits before it left it. */
@@ -6,17 +14,38 @@ export type SoundOp =
   | { type: 'volume'; db: number }
   /** As loud as it goes without distorting. */
   | { type: 'level' }
+  /** To a loudness in LUFS, with true peaks held under `peak` dB. */
+  | { type: 'loudness'; target: number; peak: number }
   | { type: 'fade'; in: number; out: number }
   | { type: 'speed'; percent: number }
-  | { type: 'reverse' };
+  | { type: 'pitch'; semitones: number }
+  /** How much each band of `eqBands` is raised or lowered, in dB. */
+  | { type: 'eq'; gains: number[] }
+  /** `repeats` is how strong each echo is next to the one before, `mix` how loud the echoes are, both in percent. */
+  | { type: 'echo'; delay: number; repeats: number; mix: number }
+  | { type: 'compress'; threshold: number; ratio: number; makeup: number }
+  /** Pauses of at least `pause` seconds under `threshold` dB are cut down to `keep` seconds. */
+  | { type: 'shorten'; threshold: number; pause: number; keep: number }
+  /** Steady noise taken down by up to `amount` dB, learned from `noise` or else from the quietest moments. */
+  | { type: 'denoise'; noise: { from: number; to: number } | null; amount: number }
+  | { type: 'reverse' }
+  /** The copied sound `clip` goes in place of the part from `from` to `to`, which may be empty. */
+  | { type: 'paste'; from: number; to: number; clip: string }
+  | { type: 'insert'; at: number; seconds: number }
+  /** The whole sound, this many times over. */
+  | { type: 'repeat'; times: number };
 
-export type SoundFormat = 'opus' | 'mp3' | 'm4a' | 'wav';
+/** Looks up a copied sound, for pasting. */
+export type Clips = (id: string) => { channels: Channels; rate: number } | undefined;
+
+export type SoundFormat = 'opus' | 'mp3' | 'm4a' | 'wav' | 'flac';
 export interface SoundSettings { format: SoundFormat; kbps: number; mono: boolean; tags: boolean }
 export const soundSetups = [
   { format: 'opus', name: 'Opus', kbps: 96, note: 'Smallest files. Plays in browsers, on Android and in most players, but not in some older apps.' },
   { format: 'mp3', name: 'MP3', kbps: 160, note: 'Plays everywhere.' },
   { format: 'm4a', name: 'M4A', kbps: 128, note: 'Smaller than MP3. Plays on phones, computers and in browsers.' },
   { format: 'wav', name: 'WAV', kbps: 0, note: 'Not compressed, so it is large. For editing in other apps.' },
+  { format: 'flac', name: 'FLAC', kbps: 0, note: 'Keeps every detail, at about half the size of WAV.' },
 ] as const;
 export const soundRates = [32, 48, 64, 96, 128, 160, 192, 256, 320];
 export const defaultSoundSettings: SoundSettings = { format: 'opus', kbps: 96, mono: false, tags: true };
@@ -35,7 +64,27 @@ function soften(c: Float32Array, at: number, n: number) {
   }
 }
 
-function applyOne(source: Channels, rate: number, op: SoundOp): Channels {
+/** The sound with several parts taken out at once. The parts are in order and don't overlap. */
+function without(source: Channels, rate: number, cuts: { from: number; to: number }[]): Channels {
+  const length = source[0].length, edge = Math.round(rate * 0.003);
+  const spans = cuts.map((c) => ({ from: Math.min(length, Math.max(0, Math.round(c.from * rate))), to: Math.min(length, Math.round(c.to * rate)) }));
+  const left = length - spans.reduce((n, s) => n + s.to - s.from, 0);
+  return source.map((c) => {
+    const out = new Float32Array(left), joins: number[] = [];
+    let at = 0, from = 0;
+    for (const s of spans) {
+      out.set(c.subarray(from, s.from), at);
+      at += s.from - from;
+      from = s.to;
+      if (s.from > 0 && s.to < length) joins.push(at);
+    }
+    out.set(c.subarray(from), at);
+    for (const j of joins) soften(out, j, edge);
+    return out;
+  });
+}
+
+function applyOne(source: Channels, rate: number, op: SoundOp, clips?: Clips): Channels {
   const length = source[0].length;
   switch (op.type) {
     case 'keep': case 'remove': case 'silence': {
@@ -62,11 +111,31 @@ function applyOne(source: Channels, rate: number, op: SoundOp): Channels {
       const k = most ? db(-1) / most : 1;
       return source.map((c) => c.map((v) => v * k));
     }
+    case 'loudness': return toLoudness(source, rate, op.target, op.peak);
     case 'fade': {
       const start = Math.max(1, op.in * rate), end = Math.max(1, op.out * rate);
       return source.map((c) => c.map((v, i) => v * (op.in ? Math.min(1, i / start) : 1) * (op.out ? Math.min(1, (length - 1 - i) / end) : 1)));
     }
     case 'speed': return stretch(source, rate, op.percent / 100);
+    case 'pitch': return shiftPitch(source, rate, op.semitones);
+    case 'eq': return equalize(source, rate, op.gains);
+    case 'echo': return echo(source, rate, op.delay, op.repeats, op.mix);
+    case 'compress': return compress(source, rate, op.threshold, op.ratio, op.makeup);
+    case 'shorten': return without(source, rate, pauseCuts(source, rate, op.threshold, op.pause, op.keep));
+    case 'denoise': return op.amount ? denoise(source, rate, op.noise, op.amount) : source.map((c) => c.slice());
+    case 'paste': {
+      const clip = clips?.(op.clip);
+      if (!clip) return source.map((c) => c.slice());
+      // The clip takes on the rate and channels of the sound it goes into.
+      const body = resample(clip.channels, clip.rate, rate), { from } = op, place = (t: number) => Math.min(length, Math.max(0, Math.round(t * rate)));
+      const put = source.map((_, i) => (source.length === 1 && body.length > 1 ? body[0].map((v, n) => (v + body[1][n]) / 2) : body[Math.min(i, body.length - 1)]));
+      return splice(source, rate, place(from), Math.max(place(from), place(op.to)), put);
+    }
+    case 'insert': {
+      const at = Math.min(length, Math.max(0, Math.round(op.at * rate)));
+      return splice(source, rate, at, at, source.map(() => new Float32Array(Math.round(op.seconds * rate))));
+    }
+    case 'repeat': return joined(Array.from({ length: op.times }, () => source), source.length);
     case 'reverse': return source.map((c) => c.toReversed() as Float32Array<ArrayBuffer>);
   }
 }
@@ -77,6 +146,20 @@ const joined = (parts: Channels[], count: number): Channels => Array.from({ leng
   for (const p of parts) { out.set(p[c], at); at += p[c].length; }
   return out;
 });
+
+/** Replaces the samples from `from` to `to` with others, with no click where they meet. */
+function splice(source: Channels, rate: number, from: number, to: number, put: Channels): Channels {
+  const edge = Math.round(rate * 0.003);
+  return source.map((c, i) => {
+    const middle = put[i], out = new Float32Array(c.length - (to - from) + middle.length);
+    out.set(c.subarray(0, from));
+    out.set(middle, from);
+    out.set(c.subarray(to), from + middle.length);
+    if (from > 0) soften(out, from, edge);
+    if (from + middle.length < out.length) soften(out, from + middle.length, edge);
+    return out;
+  });
+}
 
 /**
  * Changes the length and keeps the pitch, a piece at a time. Short overlapping pieces are taken from the sound closer
@@ -188,15 +271,32 @@ export function gain(source: Channels, by: number) {
 }
 
 /** Applies edits in order. The source is never changed, and the result is always a copy. */
-export const applyOps = (source: Channels, rate: number, ops: SoundOp[]): Channels =>
-  ops.length ? ops.reduce((s, op) => applyOne(s, rate, op), source) : source.map((c) => c.slice());
+export const applyOps = (source: Channels, rate: number, ops: SoundOp[], clips?: Clips): Channels =>
+  ops.length ? ops.reduce((s, op) => applyOne(s, rate, op, clips), source) : source.map((c) => c.slice());
+
+/** Samples summed up in one pair of low and high values, so that long sounds draw quickly. */
+export const blockSize = 256;
+export const blockPeaks = (source: Channels) => peaks(source, Math.ceil(source[0].length / blockSize), blockSize);
+
+/** As `peaks`, but of the samples from `from` to `to` only. Long stretches are read from `blocks`. */
+export function windowPeaks(source: Channels, blocks: Float32Array, from: number, to: number, count: number): Float32Array<ArrayBuffer> {
+  const each = (to - from) / count, out = new Float32Array(count * 2), length = source[0].length;
+  for (let n = 0; n < count; n++) {
+    const a = Math.floor(from + n * each), b = Math.min(length, Math.max(a + 1, Math.floor(from + (n + 1) * each)));
+    let low = 0, high = 0;
+    if (each >= blockSize * 2) for (let k = Math.floor(a / blockSize); k < Math.ceil(b / blockSize); k++) { low = Math.min(low, blocks[k * 2]); high = Math.max(high, blocks[k * 2 + 1]); }
+    else for (const c of source) for (let i = a; i < b; i++) { if (c[i] < low) low = c[i]; if (c[i] > high) high = c[i]; }
+    out[n * 2] = low; out[n * 2 + 1] = high;
+  }
+  return out;
+}
 
 /** The lowest and highest sample in each of `count` slices, one after the other, for drawing. */
-export function peaks(source: Channels, count: number): Float32Array<ArrayBuffer> {
+export function peaks(source: Channels, count: number, size?: number): Float32Array<ArrayBuffer> {
   const length = source[0].length, out = new Float32Array(count * 2);
   for (let n = 0; n < count; n++) {
     let low = 0, high = 0;
-    const from = Math.floor((n * length) / count), to = Math.max(from + 1, Math.floor(((n + 1) * length) / count));
+    const from = size ? n * size : Math.floor((n * length) / count), to = size ? from + size : Math.max(from + 1, Math.floor(((n + 1) * length) / count));
     for (const c of source) for (let i = from; i < Math.min(to, length); i++) { if (c[i] < low) low = c[i]; else if (c[i] > high) high = c[i]; }
     out[n * 2] = low; out[n * 2 + 1] = high;
   }

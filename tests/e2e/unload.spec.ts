@@ -143,3 +143,29 @@ test('stores nothing but its own files and settings', async ({ editor: page }) =
   expect(stored.settings.filter((k) => !['compress', 'sound'].includes(k))).toEqual([]);
   expect(stored.text).not.toContain('secret');
 });
+
+test('copied, joined and tagged sounds are gone once closed', async ({ editor: page }) => {
+  await openVideo(page, 'phone.mov');
+  await tool(page, 'Sound');
+  await page.getByRole('button', { name: 'Open the sound in Audio' }).click();
+  await expect(page.locator('footer')).toContainText('0:04');
+  await tool(page, 'Trim, cut and paste');
+  await page.getByLabel('End', { exact: true }).fill('1');
+  await page.keyboard.press('Tab');
+  await page.getByRole('button', { name: 'Copy', exact: true }).click();
+  await page.getByRole('button', { name: 'Paste', exact: true }).click();
+  await tool(page, 'Details and tags');
+  await page.evaluate(async () => {
+    const list = new DataTransfer(), input = document.querySelector<HTMLInputElement>('.options input[type=file]')!;
+    const c = new OffscreenCanvas(60, 60);
+    c.getContext('2d')!.fillRect(0, 0, 60, 60);
+    list.items.add(new File([await c.convertToBlob()], 'cover.png', { type: 'image/png' }));
+    input.files = list.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect(page.getByRole('img', { name: 'Cover' })).toBeVisible();
+  await page.getByRole('button', { name: /^Close phone/ }).click();
+  await page.getByRole('tab', { name: /Video/ }).click();
+  await page.getByRole('button', { name: 'Close phone.mov' }).click();
+  await expect.poll(() => kept(page)).toEqual(nothing);
+});

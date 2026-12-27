@@ -1,16 +1,21 @@
 import type { SoundInfo } from '../engine/sound';
-import { outputName, type AudioFormat } from '../lib/files';
-import { defaultSoundSettings, type SoundOp, type SoundSettings } from '../lib/sound';
+import type { Measured } from '../engine/sound-worker';
+import { zip } from 'fflate';
+import { outputName, uniqueNames, type AudioFormat } from '../lib/files';
+import { applyOps, defaultSoundSettings, type Channels, type SoundOp, type SoundSettings } from '../lib/sound';
+import { recorder } from './recorder.svelte';
 import { download } from './store.svelte';
 
-export type SoundTool = 'convert' | 'details' | 'cut' | 'volume' | 'fade' | 'speed' | 'reverse';
+export type SoundTool = 'convert' | 'details' | 'cut' | 'volume' | 'loudness' | 'fade' | 'speed' | 'pitch' | 'eq' | 'compress' | 'echo' | 'silence' | 'noise' | 'reverse' | 'join' | 'split' | 'mix' | 'record' | 'ringtone';
 /** The sound engine is large, so it loads with the first sound. */
 const engine = () => import('../engine/sound').catch(() => { throw new Error('The sound tools could not be loaded. Connect to the internet once, then reload.'); });
 /** What was done to a sound: its edits, and the file asked for with Convert. */
-interface State { ops: SoundOp[]; output: SoundSettings | null }
+interface State { ops: SoundOp[]; output: SoundSettings | null; tags?: Partial<Tags> }
+/** The details a music player shows, which can be changed. */
+export type Tags = Pick<SoundInfo['tags'], 'title' | 'artist' | 'album' | 'images'>;
 interface Result { state: State; blob: Blob; name: string }
-/** How many points the drawing of a sound has. */
-export const points = 1600;
+/** A copied part: what the worker calls it, its length, and the sound it came from. */
+export interface Clipboard { clip: string; seconds: number; from: string }
 
 export class Sound {
   readonly id: string;
@@ -20,11 +25,13 @@ export class Sound {
   /** An edit being tried out. It is heard and drawn, but not saved until it is applied. */
   draft = $state.raw<SoundOp | null>(null);
   /** The sound as it is heard now. */
-  view = $state.raw<{ buffer: AudioBuffer; peaks: Float32Array } | null>(null);
+  view = $state.raw<{ buffer: AudioBuffer; blocks: Float32Array; measured: Measured | null } | null>(null);
   selection = $state.raw<{ from: number; to: number } | null>(null);
   time = $state(0);
-  /** Taken from a video, so it can be saved without further edits. */
+  /** Taken from a video, or made here, so it can be saved without further edits. */
   fresh = $state(false);
+  /** Made here out of other sounds or recorded, so there is no original file to compare sizes with. */
+  built = $state(false);
   working = $state(false);
   progress = $state(0);
   error = $state('');
@@ -37,7 +44,12 @@ export class Sound {
   /** Kept apart from the sound itself, which is let go while another is on screen. */
   private length = $state<number | null>(null);
   get seconds() { return this.length ?? this.info.seconds; }
-  get edited() { return this.state.ops.length > 0; }
+  get edited() { return this.state.ops.length > 0 || !!this.state.tags; }
+  /** The tags that will be saved: the file's own, with any changes. */
+  get tags(): SoundInfo['tags'] { return { ...this.info.tags, ...this.state.tags }; }
+  setTags(change: Partial<Tags>) { this.change({ ...this.state, tags: { ...this.state.tags, ...change } }); }
+  /** Changed tags are written even when the box to keep them is off. */
+  private settingsFor(s: SoundSettings): SoundSettings { return this.state.tags ? { ...s, tags: true } : s; }
   get changed() { return this.fresh || this.edited || !!this.state.output; }
   get current() { return this.result?.state === this.state ? this.result : null; }
   get canUndo() { return !!this.draft || this.past.length > 0; }
@@ -51,7 +63,7 @@ export class Sound {
       if (mine !== this.wanted) return this.drawing;
       const ops = this.draft ? [...this.state.ops, this.draft] : this.state.ops;
       try {
-        const view = await (await engine()).renderSound(this.id, this.info.rate, ops, points);
+        const view = await (await engine()).renderSound(this.id, this.info.rate, ops, sounds.tool === 'loudness' && sounds.chosen === this);
         if (mine !== this.wanted) return this.drawing;
         const at = soundPlayer.playing && sounds.chosen === this;
         this.view = view;
@@ -79,8 +91,11 @@ export class Sound {
     this.draft = null;
     this.change({ ...this.state, ops: [...this.state.ops, op] });
     if (op.type === 'keep' || op.type === 'remove') { this.selection = null; this.time = op.type === 'remove' ? op.from : 0; }
-    if (op.type === 'speed') this.selection = null;
-    void this.draw();
+    // After these, the selected times would mean another part.
+    if (['speed', 'shorten', 'paste', 'insert', 'repeat'].includes(op.type)) this.selection = null;
+    // A sound that isn't on screen is worked out only when it is shown or saved.
+    if (sounds.chosen === this) void this.draw();
+    else { this.wanted++; this.view = null; }
   }
   undo() {
     if (this.draft) return this.try(null);
@@ -101,13 +116,15 @@ export class Sound {
     this.selection = null;
     void this.draw();
   }
+  /** Asks for a kind of file, without making it yet. */
+  want(output: SoundSettings | null) { this.change({ ...this.state, output }); }
   convert(output: SoundSettings | null) {
-    this.change({ ...this.state, output });
+    this.want(output);
     if (output) void this.make();
   }
   /** Without Convert, a sound keeps its kind of file, in high quality. */
   private get plain(): SoundSettings {
-    const f = this.format, format = f === 'mp3' ? 'mp3' : f === 'm4a' || f === 'aac' ? 'm4a' : f === 'ogg' ? 'opus' : 'wav';
+    const f = this.format, format = f === 'flac' ? 'flac' : f === 'mp3' ? 'mp3' : f === 'm4a' || f === 'aac' ? 'm4a' : f === 'ogg' ? 'opus' : 'wav';
     return { format, kbps: Math.min(320, Math.max(192, Math.round(this.info.bitrate / 1000))), mono: false, tags: true };
   }
   async make(): Promise<Result | null> {
@@ -120,7 +137,7 @@ export class Sound {
     try {
       await (this.view ? this.drawing : this.draw());
       if (job.signal.aborted || !this.view) return null;
-      const kind = s.format === 'opus' ? 'ogg' : s.format, blob = await (await engine()).writeSound(this.view.buffer, s, this.info.tags, (p) => { if (this.job === job) this.progress = p; }, job.signal);
+      const kind = s.format === 'opus' ? 'ogg' : s.format, blob = await (await engine()).writeSound(this.view.buffer, this.settingsFor(s), this.tags, (p) => { if (this.job === job) this.progress = p; }, job.signal);
       if (this.job !== job || job.signal.aborted) return null;
       return (this.result = { state, blob, name: this.fresh ? `${this.name.replace(/\.[^.]+$/, '')}.${kind}` : outputName(this.name, kind) });
     } catch (e) {
@@ -128,18 +145,68 @@ export class Sound {
       return null;
     } finally { if (this.job === job) { this.working = false; this.job = null; } }
   }
+  /** Saves each span of the edited sound as its own file, together in one zip. */
+  async split(spans: { from: number; to: number }[]) {
+    this.job?.abort();
+    const job = this.job = new AbortController(), s = this.state.output ?? this.plain, kind = s.format === 'opus' ? 'ogg' : s.format;
+    const base = this.name.replace(/\.[^.]+$/, ''), digits = String(spans.length).length;
+    this.working = true;
+    this.progress = 0;
+    this.error = '';
+    try {
+      await (this.view ? this.drawing : this.draw());
+      const whole = this.view?.buffer;
+      if (!whole || job.signal.aborted) return;
+      const files: { name: string; data: Uint8Array }[] = [], { writeSound } = await engine();
+      for (const [n, span] of spans.entries()) {
+        const from = Math.round(span.from * whole.sampleRate), to = Math.min(whole.length, Math.round(span.to * whole.sampleRate));
+        const part = new AudioBuffer({ length: Math.max(1, to - from), numberOfChannels: whole.numberOfChannels, sampleRate: whole.sampleRate });
+        for (let c = 0; c < whole.numberOfChannels; c++) part.copyToChannel(whole.getChannelData(c).subarray(from, to), c);
+        const blob = await writeSound(part, this.settingsFor(s), this.tags, (p) => { if (this.job === job) this.progress = (n + p) / spans.length; }, job.signal);
+        files.push({ name: `${base}-${String(n + 1).padStart(digits, '0')}.${kind}`, data: new Uint8Array(await blob.arrayBuffer()) });
+      }
+      const all = await zipped(files);
+      if (this.job === job && !job.signal.aborted) give(all, `${base}-parts.zip`);
+    } catch (e) {
+      if (this.job === job && !job.signal.aborted) this.error = (e as Error).message;
+    } finally { if (this.job === job) { this.working = false; this.job = null; } }
+  }
+  /** The copied parts that this sound's edits, past and undone ones too, take samples from. */
+  get clips() {
+    return [this.state, ...this.past, ...this.future].flatMap((s) => s.ops.flatMap((op) => (op.type === 'paste' ? [op.clip] : [])));
+  }
+  /** Saves a stretch of the sound, up to 30 seconds, as a ringtone file for phones. */
+  async ringtone(from: number, to: number, fade: boolean) {
+    this.job?.abort();
+    const job = this.job = new AbortController();
+    this.working = true;
+    this.progress = 0;
+    this.error = '';
+    try {
+      await (this.view ? this.drawing : this.draw());
+      const whole = this.view?.buffer;
+      if (!whole || job.signal.aborted) return;
+      const all = Array.from({ length: whole.numberOfChannels }, (_, i) => whole.getChannelData(i)) as Channels;
+      const channels = applyOps(all, whole.sampleRate, [{ type: 'keep', from, to }, { type: 'fade', in: 0, out: fade ? 1.5 : 0 }]);
+      const part = new AudioBuffer({ length: channels[0].length, numberOfChannels: channels.length, sampleRate: whole.sampleRate });
+      channels.forEach((c, i) => part.copyToChannel(c, i));
+      const blob = await (await engine()).writeSound(part, { format: 'm4a', kbps: 192, mono: false, tags: true }, this.tags, (p) => { if (this.job === job) this.progress = p; }, job.signal);
+      if (this.job === job && !job.signal.aborted) give(blob, `${this.name.replace(/\.[^.]+$/, '')}.m4r`);
+    } catch (e) {
+      if (this.job === job && !job.signal.aborted) this.error = (e as Error).message;
+    } finally { if (this.job === job) { this.working = false; this.job = null; } }
+  }
   /** Stops making a file. If it was being converted, that request goes too. */
   stop() {
     this.job?.abort();
+    this.job = null;
+    this.working = false;
     if (this.state.output) this.change({ ...this.state, output: null });
   }
   async save() {
     if (this.draft || !this.changed) return;
     const r = await this.make();
-    if (!r) return;
-    const url = URL.createObjectURL(r.blob);
-    download(url, r.name);
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    if (r) give(r.blob, r.name);
   }
   /** Lets go of the edited sound while another is shown. It is worked out again when needed. */
   rest() { if (!this.working) { this.wanted++; this.view = null; } }
@@ -150,6 +217,20 @@ export class Sound {
     void engine().then((e) => e.dropSound(this.id));
   }
 }
+
+/** Hands a file to the browser to save. */
+export function give(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  download(url, name);
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+/** Packs files without compressing them again, since sounds are compressed already. */
+export const zipped = (files: { name: string; data: Uint8Array }[]) => new Promise<Blob>((ok, no) => {
+  const names = uniqueNames(files.map((f) => f.name));
+  zip(Object.fromEntries(files.map((f, i) => [names[i], [f.data, { level: 0 }] as const])), (error, data) => {
+    if (error) no(new Error('The zip file could not be made.')); else ok(new Blob([data as Uint8Array<ArrayBuffer>], { type: 'application/zip' }));
+  });
+});
 
 /** Plays the sound on screen. */
 class SoundPlayer {
@@ -209,7 +290,14 @@ class Sounds {
   get chosen() { return this.shown; }
   set chosen(sound: Sound | null) { if (sound === this.shown) return; soundPlayer.pause(); this.leave(); this.shown?.rest(); this.shown = sound; if (sound && !sound.view) void sound.draw(); }
   get tool() { return this.open_; }
-  set tool(tool: SoundTool) { if (tool !== this.open_) this.leave(); this.open_ = tool; }
+  set tool(tool: SoundTool) {
+    if (tool === this.open_) return;
+    // A recording that is still going is kept, so that nothing keeps listening out of sight.
+    if (this.open_ === 'record') recorder.stop();
+    this.leave();
+    this.open_ = tool;
+    if (tool === 'loudness' && this.shown?.view && !this.shown.view.measured) void this.shown.draw();
+  }
   private leave() { if (this.shown?.draft) this.shown.try(null); }
 
   setOutput(change: Partial<SoundSettings>) {
@@ -217,14 +305,12 @@ class Sounds {
     try { localStorage.setItem('sound', JSON.stringify(this.settings)); } catch { /* not kept, still works */ }
   }
   /** Opens one file. Returns what went wrong, or nothing. */
-  async open(file: File, format: AudioFormat, show: boolean): Promise<string> {
+  async open(file: File, format: AudioFormat, show: boolean, built = false): Promise<string> {
     this.opening++;
     try {
       const id = crypto.randomUUID(), info = await (await engine()).openSound(id, file), sound = new Sound(id, file.name || `pasted.${format}`, info.size, format, info);
-      await sound.draw();
-      if (!sound.view) throw new Error(sound.error);
-      this.items = [...this.items, sound];
-      if (!this.shown || show) this.chosen = sound;
+      sound.built = sound.fresh = built;
+      await this.add(sound, show);
       return '';
     } catch (e) { return `${file.name} could not be opened. ${(e as Error).message}`; } finally { this.opening--; }
   }
@@ -233,7 +319,116 @@ class Sounds {
     if (sound === this.shown) this.chosen = this.items[at + 1] ?? this.items[at - 1] ?? null;
     this.items = this.items.filter((s) => s !== sound);
     sound.close();
+    // Closed sound leaves memory, so what was copied from it goes too.
+    if (this.clipboard?.from === sound.id || !this.items.length) this.clipboard = null;
     if (!this.items.length) soundPlayer.release();
+    else void this.tidyClips();
+  }
+  clipboard = $state.raw<Clipboard | null>(null);
+  async copy() {
+    const sound = this.shown, part = sound?.selection;
+    if (!sound || !part || sound.draft) return;
+    const clip = crypto.randomUUID();
+    await (await engine()).copyPart(clip, sound.id, sound.state.ops, part.from, part.to);
+    this.clipboard = { clip, seconds: part.to - part.from, from: sound.id };
+    await this.tidyClips();
+  }
+  async cut() {
+    const sound = this.shown, part = sound?.selection;
+    if (!sound || !part || sound.draft || (part.from <= 0 && part.to >= sound.seconds)) return;
+    await this.copy();
+    sound.apply({ type: 'remove', ...part });
+  }
+  /** Over the selected part, or else at the position. */
+  paste() {
+    const sound = this.shown, clip = this.clipboard;
+    if (!sound || !clip || sound.draft) return;
+    const { from, to } = sound.selection ?? { from: sound.time, to: sound.time };
+    sound.apply({ type: 'paste', from, to, clip: clip.clip });
+  }
+  private async tidyClips() {
+    const used = this.items.flatMap((s) => s.clips);
+    if (this.clipboard) used.push(this.clipboard.clip);
+    (await engine()).keepClips(used);
+  }
+  /** The order the open sounds are joined in, by id. Sounds not listed come last. */
+  order = $state.raw<string[]>([]);
+  get ordered() {
+    const at = (s: Sound) => { const n = this.order.indexOf(s.id); return n < 0 ? this.order.length + this.items.indexOf(s) : n; };
+    return [...this.items].sort((a, b) => at(a) - at(b));
+  }
+  move(sound: Sound, by: number) {
+    const list = this.ordered.map((s) => s.id), at = list.indexOf(sound.id), to = at + by;
+    if (to < 0 || to >= list.length) return;
+    [list[at], list[to]] = [list[to], list[at]];
+    this.order = list;
+  }
+  combining = $state(false);
+  /** A new sound made of others, as they are with their applied edits. */
+  async combine(parts: { sound: Sound; offset?: number; db?: number }[], how: { mode: 'join'; fade: number } | { mode: 'mix' }, name: string): Promise<string> {
+    this.combining = true;
+    try {
+      const id = crypto.randomUUID(), first = parts[0].sound;
+      const made = await (await engine()).combineSounds(id, parts.map((p) => ({ sound: p.sound.id, ops: p.sound.state.ops, offset: p.offset ?? 0, db: p.db ?? 0 })), how);
+      const size = made.length * made.channels * 2, seconds = made.length / made.rate;
+      const sound = new Sound(id, `${name}.${first.format}`, size, first.format, { size, seconds, rate: made.rate, channels: made.channels, codec: 'pcm', bitrate: made.rate * made.channels * 16, tags: first.info.tags });
+      sound.fresh = sound.built = true;
+      await this.add(sound, true);
+      return '';
+    } catch (e) { return (e as Error).message; } finally { this.combining = false; }
+  }
+  private async add(sound: Sound, show: boolean) {
+    await sound.draw();
+    if (!sound.view) { sound.close(); throw new Error(sound.error); }
+    this.items = [...this.items, sound];
+    if (!this.shown || show) this.chosen = sound;
+  }
+  /** Which of several sounds is being worked on, counted from 1, and how many there are. */
+  batch = $state.raw<{ at: number; of: number } | null>(null);
+  private cancelled = false;
+  /** Makes each sound in turn, so that only one is held whole at a time. */
+  private async each(list: Sound[]): Promise<{ name: string; blob: Blob }[] | null> {
+    this.cancelled = false;
+    const made: { name: string; blob: Blob }[] = [];
+    try {
+      for (const [n, sound] of list.entries()) {
+        this.batch = { at: n + 1, of: list.length };
+        const r = await sound.make();
+        if (sound !== this.shown) sound.rest();
+        if (this.cancelled) return null;
+        if (r) made.push(r);
+      }
+      return made;
+    } finally { this.batch = null; }
+  }
+  async convertAll() {
+    const list = this.items;
+    for (const sound of list) sound.want(this.settings);
+    await this.each(list);
+  }
+  /** Every sound that has changes, in one zip file. */
+  async saveAll() {
+    const list = this.items.filter((s) => s.changed), made = await this.each(list);
+    if (!made?.length) return;
+    try {
+      give(await zipped(await Promise.all(made.map(async (m) => ({ name: m.name, data: new Uint8Array(await m.blob.arrayBuffer()) })))), 'sounds.zip');
+    } catch (e) { this.shown!.error = (e as Error).message; }
+  }
+  /** The same edit for every open sound, each undone on its own. */
+  applyAll(op: SoundOp) {
+    this.shown?.try(null);
+    for (const s of this.items) s.apply(op);
+  }
+  stopAll() {
+    this.cancelled = true;
+    for (const s of this.items) if (s.working) s.stop();
+  }
+  record(clean: boolean) {
+    void recorder.start(clean, async (made) => {
+      const kind = made.type.includes('mp4') ? 'm4a' as const : 'ogg' as const;
+      const problem = await this.open(new File([made], `recording.${kind}`), kind, true, true);
+      if (problem) recorder.error = problem;
+    });
   }
   undo() { this.shown?.undo(); }
   redo() { this.shown?.redo(); }

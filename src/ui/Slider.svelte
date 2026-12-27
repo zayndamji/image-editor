@@ -7,8 +7,8 @@
 
 <div class="slider">
   <label for={id}>{label}</label>
-  <span><input type="number" aria-label="{label} value" {value} {min} {max} {step} onchange={(e) => { put(e.currentTarget.valueAsNumber); e.currentTarget.value = String(value); ondone?.(); }}>{unit}</span>
-  <input {id} type="range" {value} {min} {max} {step} oninput={(e) => put(e.currentTarget.valueAsNumber)} onchange={() => ondone?.()}>
+  <span><input type="number" aria-label="{label} value" {min} {max} {step} {value} onchange={(e) => { put(e.currentTarget.valueAsNumber); e.currentTarget.value = String(value); ondone?.(); }}>{unit}</span>
+  <input {id} type="range" {min} {max} {step} {value} oninput={(e) => put(e.currentTarget.valueAsNumber)} onchange={() => ondone?.()}>
 </div>
 
 <style>

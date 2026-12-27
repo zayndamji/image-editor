@@ -1,24 +1,25 @@
 import { registerAacEncoder } from '@mediabunny/aac-encoder';
+import { registerFlacEncoder } from '@mediabunny/flac-encoder';
 import { registerMp3Encoder } from '@mediabunny/mp3-encoder';
 import {
-  ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, canEncodeAudio, Input, Mp3OutputFormat, Mp4OutputFormat, OggOutputFormat, Output, Quality, WavOutputFormat, type MetadataTags,
+  ALL_FORMATS, AudioBufferSink, AudioBufferSource, BlobSource, BufferTarget, canEncodeAudio, FlacOutputFormat, Input, Mp3OutputFormat, Mp4OutputFormat, OggOutputFormat, Output, Quality, WavOutputFormat, type MetadataTags,
 } from 'mediabunny';
 import { mostSamples, type Channels, type SoundOp, type SoundSettings } from '../lib/sound';
 import SoundWorker from './sound-worker?worker&inline';
-import type { Rendered, SoundJob, SoundReply } from './sound-worker';
+import type { Combined, Measured, Part, SoundJob, SoundReply } from './sound-worker';
 
 /** `size` is the sound's own share when it comes from a video. */
 export interface SoundInfo { size: number; seconds: number; rate: number; channels: number; codec: string; bitrate: number; tags: MetadataTags }
 
 let worker: Worker | null = null, next = 0;
-const waiting = new Map<number, { ok: (r: Rendered | undefined) => void; no: (e: Error) => void }>();
-function ask(job: SoundJob, transfer: Transferable[] = []): Promise<Rendered | undefined> {
+const waiting = new Map<number, { ok: (r: SoundReply) => void; no: (e: Error) => void }>();
+function ask(job: SoundJob, transfer: Transferable[] = []): Promise<SoundReply> {
   if (!worker) {
     worker = new SoundWorker();
     worker.onmessage = ({ data: r }: MessageEvent<SoundReply>) => {
       const w = waiting.get(r.id);
       waiting.delete(r.id);
-      if (r.error) w?.no(new Error(r.error)); else w?.ok(r.made);
+      if (r.error) w?.no(new Error(r.error)); else w?.ok(r);
     };
     worker.onerror = (e) => {
       e.preventDefault();
@@ -78,30 +79,46 @@ export function dropSound(id: string) {
 const held = new Set<string>();
 
 /** The sound with edits applied, ready to play or save, and points for drawing it. */
-export async function renderSound(id: string, rate: number, ops: SoundOp[], points: number): Promise<{ buffer: AudioBuffer; peaks: Float32Array<ArrayBuffer> }> {
-  const made = (await ask({ type: 'render', sound: id, ops, points }))!, length = made.channels[0].length;
+export async function renderSound(id: string, rate: number, ops: SoundOp[], measure = false): Promise<{ buffer: AudioBuffer; blocks: Float32Array<ArrayBuffer>; measured: Measured | null }> {
+  const made = (await ask({ type: 'render', sound: id, ops, measure })).made!, length = made.channels[0].length;
   if (!length) throw new Error('Nothing would be left of the sound.');
   if (length * made.channels.length > mostSamples) throw tooLong();
   const buffer = new AudioBuffer({ length, numberOfChannels: made.channels.length, sampleRate: rate });
   made.channels.forEach((c, i) => buffer.copyToChannel(c, i));
-  return { buffer, peaks: made.peaks };
+  return { buffer, blocks: made.blocks, measured: made.measured };
 }
 
-const types = { opus: 'audio/ogg', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav' };
+/** Makes a new sound from open ones, joined or mixed. It can then be edited like any other. */
+export async function combineSounds(id: string, parts: Part[], how: { mode: 'join'; fade: number } | { mode: 'mix' }): Promise<Combined> {
+  held.add(id);
+  try {
+    const made = (await ask({ type: 'combine', sound: id, parts, how })).combined!;
+    if (made.length * made.channels > mostSamples) { dropSound(id); throw tooLong(); }
+    return made;
+  } catch (e) { held.delete(id); throw e; }
+}
+
+/** Keeps a part of a sound, with its edits, under the name `clip`. Pasted edits name it. */
+export async function copyPart(clip: string, id: string, ops: SoundOp[], from: number, to: number) { await ask({ type: 'copy', clip, sound: id, ops, from, to }); }
+/** Frees every copied part that no edit can need any more. */
+export function keepClips(keep: string[]) { if (worker) void ask({ type: 'clips', keep }).catch(() => {}); }
+
+const types = { opus: 'audio/ogg', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', flac: 'audio/flac' };
 /** Writes a sound file. Location, software and other details are left out; `tags` keeps what a music player shows. */
 export async function writeSound(buffer: AudioBuffer, s: SoundSettings, tags: MetadataTags, progress: (share: number) => void, signal: AbortSignal): Promise<Blob> {
   const codec = s.format === 'wav' ? 'pcm-s16' as const : s.format === 'm4a' ? 'aac' as const : s.format, rate = buffer.sampleRate;
   if (codec === 'mp3' && !(await canEncodeAudio('mp3'))) registerMp3Encoder();
   if (codec === 'aac' && !(await canEncodeAudio('aac'))) registerAacEncoder();
+  if (codec === 'flac' && !(await canEncodeAudio('flac'))) registerFlacEncoder();
   if (codec === 'opus' && !(await canEncodeAudio('opus'))) throw new Error("This browser can't make Opus files. Choose MP3 instead.");
-  const target = new BufferTarget(), format = s.format === 'wav' ? new WavOutputFormat() : s.format === 'mp3' ? new Mp3OutputFormat() : s.format === 'm4a' ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new OggOutputFormat();
+  const target = new BufferTarget(), format = s.format === 'wav' ? new WavOutputFormat() : s.format === 'flac' ? new FlacOutputFormat() : s.format === 'mp3' ? new Mp3OutputFormat() : s.format === 'm4a' ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new OggOutputFormat();
   const output = new Output({ format, target });
   const source = new AudioBufferSource({
-    codec, ...(codec !== 'pcm-s16' && { quality: new Quality({ bitrate: s.kbps * 1000 }) }),
+    codec, ...(codec !== 'pcm-s16' && codec !== 'flac' && { quality: new Quality({ bitrate: s.kbps * 1000 }) }),
     transform: {
       numberOfChannels: s.mono ? 1 : buffer.numberOfChannels,
       // Opus works at 48 kHz. MP3 and AAC encoders take few rates, so unusual ones are changed.
-      sampleRate: codec === 'pcm-s16' ? rate : codec === 'opus' || rate === 48_000 ? 48_000 : 44_100,
+      sampleRate: codec === 'pcm-s16' || codec === 'flac' ? rate : codec === 'opus' || rate === 48_000 ? 48_000 : 44_100,
     },
   });
   output.addAudioTrack(source);

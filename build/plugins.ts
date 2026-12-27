@@ -18,10 +18,10 @@ export function codecLinks(): Plugin {
 
 /** The licences of everything that ends up in the build, which most of them require us to include. */
 function licences(): string {
-  const names = ['@jsquash/avif', '@jsquash/jpeg', '@jsquash/oxipng', '@jsquash/webp', 'libheif-js', 'mediabunny', '@mediabunny/aac-encoder', '@mediabunny/mp3-encoder', 'utif2', 'pako', 'gifenc', 'fflate', 'svelte'];
+  const names = ['@jsquash/avif', '@jsquash/jpeg', '@jsquash/oxipng', '@jsquash/webp', 'libheif-js', 'mediabunny', '@mediabunny/aac-encoder', '@mediabunny/flac-encoder', '@mediabunny/mp3-encoder', 'utif2', 'pako', 'gifenc', 'fflate', 'svelte'];
   return names.map((name) => {
     const dir = join('node_modules', name), about = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
-    const folders = [dir, join(dir, 'codec'), join(dir, 'libheif-wasm'), join(dir, 'licenses/ffmpeg'), join(dir, 'licenses/lame')].filter((d) => existsSync(d));
+    const folders = [dir, join(dir, 'codec'), join(dir, 'libheif-wasm'), join(dir, 'licenses/ffmpeg'), join(dir, 'licenses/lame'), join(dir, 'licenses/libflac')].filter((d) => existsSync(d));
     const texts = folders.flatMap((d) => readdirSync(d, { withFileTypes: true }).filter((f) => f.isFile() && /^(licen[cs]e|notice|copying)/i.test(f.name)).map((f) => readFileSync(join(d, f.name), 'utf8')));
     const link = String(about.repository?.url ?? about.repository ?? about.homepage ?? `https://www.npmjs.com/package/${name}`);
     return `${name} ${about.version}\nLicence: ${about.license}\nSource: ${link}\n\n${texts.join('\n\n')}`;

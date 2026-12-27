@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
+import { unzipSync } from 'fflate';
 import { detectFormat } from '../../src/lib/files';
-import { expect, open, save, test, tool } from './helpers';
+import { loudness } from '../../src/lib/loudness';
+import { expect, open, picture, save, test, tool } from './helpers';
 
 /** A WAV file: 200 Hz on the left for the first half, 800 Hz after that, and silence on the right. */
 function wav(seconds: number, rate = 44_100) {
@@ -8,6 +10,14 @@ function wav(seconds: number, rate = 44_100) {
   b.write('RIFF', 0); b.writeUInt32LE(36 + n * 4, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22);
   b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 4, 40);
   for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(10_000 * Math.sin((2 * Math.PI * (i < n / 2 ? 200 : 800) * i) / rate)), 44 + i * 4);
+  return b;
+}
+/** A mono 16-bit WAV of these samples. */
+function wavOf(data: Float32Array, rate: number) {
+  const b = Buffer.alloc(44 + data.length * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + data.length * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(data.length * 2, 40);
+  data.forEach((v, i) => b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), 44 + i * 2));
   return b;
 }
 /** Decodes a saved sound: its length, and pitch and level of the left side around some times. */
@@ -127,4 +137,237 @@ test('fits a phone with a sound open', async ({ editor: page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeInViewport();
   expect((await page.locator('.stage').boundingBox())!.height).toBeGreaterThan(80);
+});
+
+const openTwo = async (page: Page) => {
+  await open(page, { name: 'one.wav', buffer: wav(4) }, { name: 'two.wav', buffer: wav(2) });
+  await expect(page.getByRole('slider', { name: 'Position' })).toBeVisible();
+};
+
+test('converts several sounds at once, and saves them as one zip', async ({ editor: page }) => {
+  await openTwo(page);
+  await tool(page, 'Compress and convert');
+  await page.getByRole('button', { name: 'MP3', exact: true }).click();
+  await page.getByRole('button', { name: 'Make all 2 MP3' }).click();
+  await expect(page.getByRole('button', { name: /^one\.wav.*smaller/ })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: /^two\.wav.*smaller/ })).toBeVisible({ timeout: 20_000 });
+  const { name, bytes } = await save(page, 'Save all 2 as zip');
+  expect(name).toBe('sounds.zip');
+  const files = unzipSync(bytes);
+  expect(Object.keys(files).sort()).toEqual(['one.mp3', 'two.mp3']);
+  expect((await listen(page, Buffer.from(files['two.mp3']), 1)).seconds).toBeCloseTo(2, 1);
+});
+
+/** The samples of a saved 16-bit WAV. */
+function samples(bytes: Buffer) {
+  const count = bytes.readUInt16LE(22), rate = bytes.readUInt32LE(24), at = bytes.indexOf('data') + 8, n = bytes.readUInt32LE(at - 4) / 2 / count;
+  return { rate, channels: Array.from({ length: count }, (_, c) => Float32Array.from({ length: n }, (_, i) => bytes.readInt16LE(at + (i * count + c) * 2) / 32768)) };
+}
+
+test('measures loudness and brings a sound to a target level', async ({ editor: page }) => {
+  await openSound(page);
+  await tool(page, 'Loudness');
+  await expect(page.getByTestId('measured')).toContainText(/-1\d\.\d LUFS/);
+  await page.getByRole('button', { name: /^Broadcast/ }).click();
+  await expect(page.getByTestId('measured')).toContainText('-23.0 LUFS');
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  const { rate, channels } = samples((await save(page)).bytes);
+  expect(Math.abs(loudness(channels, rate) - -23)).toBeLessThan(0.2);
+});
+
+test('levels every open sound to the same loudness', async ({ editor: page }) => {
+  await openTwo(page);
+  await tool(page, 'Loudness');
+  await page.getByRole('button', { name: 'Level all 2 sounds to -16 LUFS' }).click();
+  await expect(page.getByRole('button', { name: /^two\.wav.*edited/ })).toBeVisible();
+  const files = unzipSync((await save(page, 'Save all 2 as zip')).bytes);
+  for (const data of Object.values(files)) {
+    const { rate, channels } = samples(Buffer.from(data));
+    expect(Math.abs(loudness(channels, rate) - -16)).toBeLessThan(0.3);
+  }
+});
+
+test('shifts pitch, shapes tone, adds echo and compresses, each heard before it is applied', async ({ editor: page }) => {
+  await openSound(page);
+  await tool(page, 'Pitch');
+  await field(page, 'Pitch value', '12');
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await tool(page, 'Equalizer');
+  await field(page, 'Bass (150 Hz) value', '6');
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await tool(page, 'Compressor');
+  await page.getByRole('button', { name: 'Medium', exact: true }).click();
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await tool(page, 'Echo');
+  await page.getByRole('button', { name: 'Hall', exact: true }).click();
+  await expect(page.locator('footer')).not.toContainText('0:04.0 edited');
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  const heard = await listen(page, (await save(page)).bytes, 1);
+  expect(heard.seconds).toBeGreaterThan(5);
+  expect(Math.abs(heard.at[0].hz - 400)).toBeLessThan(30);
+});
+
+test('removes pauses and reduces noise from the selected quiet part', async ({ editor: page }) => {
+  const rate = 16_000, b = wavOf(Float32Array.from({ length: rate * 5 }, (_, i) => (i % 7919 / 7919 - 0.5) * 0.02 + (i > rate && i < rate * 2 || i > rate * 4 ? 0.4 * Math.sin((2 * Math.PI * 300 * i) / rate) : 0)), rate);
+  await open(page, { name: 'talk.wav', buffer: b });
+  await tool(page, 'Reduce noise');
+  await field(page, 'Start', '0');
+  await field(page, 'End', '0.8');
+  await page.getByRole('button', { name: 'Learn from the selected part' }).click();
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await tool(page, 'Remove silence');
+  await page.getByRole('button', { name: 'Find and shorten pauses' }).click();
+  await expect(page.locator('footer')).toContainText('0:02.');
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(page.locator('footer')).toContainText('edited');
+  const { channels } = samples((await save(page)).bytes);
+  expect(channels[0].length / rate).toBeLessThan(2.8);
+});
+
+test('joins sounds in the chosen order with a crossfade', async ({ editor: page }) => {
+  await openTwo(page);
+  await tool(page, 'Join');
+  await page.getByRole('button', { name: 'Move two.wav up' }).click();
+  await field(page, 'Crossfade value', '0.5');
+  await expect(page.getByText('The result will be 0:05.5 long.')).toBeVisible();
+  await page.getByRole('button', { name: 'Join 2 sounds' }).click();
+  await expect(page.getByRole('tab', { name: 'Audio 3' })).toBeVisible();
+  const { name, bytes } = await save(page), heard = await listen(page, bytes, 0.5, 4.8);
+  expect(name).toBe('joined.wav');
+  expect(heard.seconds).toBeCloseTo(5.5, 1);
+  near(heard.at[0].hz, 200);
+  near(heard.at[1].hz, 800);
+});
+
+test('splits a sound into equal parts, saved as a zip', async ({ editor: page }) => {
+  await openSound(page);
+  await tool(page, 'Split into files');
+  await field(page, 'Number of parts value', '4');
+  const { name, bytes } = await save(page, 'Save 4 files as zip');
+  expect(name).toBe('tone-parts.zip');
+  const files = unzipSync(bytes);
+  expect(Object.keys(files).sort()).toEqual(['tone-1.wav', 'tone-2.wav', 'tone-3.wav', 'tone-4.wav']);
+  expect((await listen(page, Buffer.from(files['tone-4.wav']), 0.5)).seconds).toBeCloseTo(1, 2);
+});
+
+test('mixes sounds, each with its own start and volume', async ({ editor: page }) => {
+  await openTwo(page);
+  await tool(page, 'Mix');
+  await field(page, 'Start of two.wav in seconds', '3');
+  await field(page, 'Volume of two.wav in dB', '-6');
+  await expect(page.getByText('The result will be 0:05.0 long.')).toBeVisible();
+  await page.getByRole('button', { name: 'Mix 2 sounds' }).click();
+  await expect(page.getByRole('tab', { name: 'Audio 3' })).toBeVisible();
+  const { name, bytes } = await save(page), heard = await listen(page, bytes, 1, 4.5);
+  expect(name).toBe('mix.wav');
+  expect(heard.seconds).toBeCloseTo(5, 1);
+  near(heard.at[0].hz, 200);
+  expect(heard.at[1].level).toBeCloseTo(0.153, 1);
+});
+
+test('zooms into the waveform and scrolls, so a small part can be selected', async ({ editor: page }) => {
+  await openSound(page);
+  const position = page.getByRole('slider', { name: 'Position' }), stage = (await page.locator('.stage').boundingBox())!, y = stage.y + stage.height / 2;
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.mouse.click(stage.x + stage.width - 1, y);
+  expect(Number(await position.getAttribute('aria-valuenow'))).toBeCloseTo(1, 1);
+  await page.getByLabel('Scroll along the sound').fill('3');
+  await page.mouse.click(stage.x + stage.width / 2, y);
+  expect(Number(await position.getAttribute('aria-valuenow'))).toBeCloseTo(3.5, 1);
+  await page.mouse.wheel(0, 2000);
+  await expect(page.getByLabel('Scroll along the sound')).toHaveCount(0);
+  await page.mouse.wheel(0, -500);
+  await expect(page.getByLabel('Scroll along the sound')).toBeVisible();
+});
+
+test('copies, cuts and pastes, also into another sound, with buttons and keys', async ({ editor: page }) => {
+  await openTwo(page);
+  await field(page, 'Start', '0');
+  await field(page, 'End', '1');
+  await page.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(page.getByText('Copied 0:01.0.')).toBeVisible();
+  await page.getByRole('button', { name: /^two\.wav/ }).click();
+  // A picture that was copied earlier does not get in the way.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(8, 8);
+    canvas.getContext('2d')!.fillRect(0, 0, 8, 8);
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': await canvas.convertToBlob() })]);
+  });
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+v' : 'Control+v');
+  await expect(page.locator('footer')).toContainText('0:03.0');
+  await field(page, 'Start', '0');
+  await field(page, 'End', '0.5');
+  await page.getByRole('button', { name: 'Cut', exact: true }).click();
+  await expect(page.locator('footer')).toContainText('0:02.5');
+  await page.getByRole('button', { name: 'Paste', exact: true }).click();
+  await expect(page.locator('footer')).toContainText('0:03.0');
+  await page.getByRole('button', { name: 'Insert silence' }).click();
+  await expect(page.locator('footer')).toContainText('0:04.0');
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.locator('footer')).toContainText('0:02.5');
+  const heard = await listen(page, (await save(page)).bytes, 0.7);
+  expect(heard.seconds).toBeCloseTo(2.5, 1);
+  await tool(page, 'Reverse and repeat');
+  await page.getByRole('button', { name: 'Repeat the sound' }).click();
+  await expect(page.locator('footer')).toContainText('0:05.0');
+});
+
+test('makes FLAC files that open again', async ({ editor: page }) => {
+  await openSound(page);
+  await tool(page, 'Compress and convert');
+  await page.getByRole('button', { name: 'FLAC', exact: true }).click();
+  await page.getByRole('button', { name: 'Make FLAC' }).click();
+  await expect(page.locator('footer')).toContainText('smaller', { timeout: 15_000 });
+  const { name, bytes } = await save(page), heard = await listen(page, bytes, 1, 3);
+  expect(name).toBe('tone.flac');
+  expect(detectFormat(bytes)).toBe('flac');
+  expect(heard.seconds).toBeCloseTo(4, 1);
+  near(heard.at[1].hz, 800);
+});
+
+test('edits title, artist, album and cover, which are saved with the sound', async ({ editor: page }) => {
+  await openSound(page);
+  await tool(page, 'Details and tags');
+  await field(page, 'Title', 'Morning');
+  await field(page, 'Artist', 'Someone');
+  await field(page, 'Album', 'First');
+  await page.getByLabel('Choose a cover').setInputFiles({ name: 'c.png', mimeType: 'image/png', buffer: await picture(page, 64, 64, 'image/png') });
+  await expect(page.getByRole('img', { name: 'Cover' })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(page.getByRole('img', { name: 'Cover' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Redo' }).click();
+  for (const format of ['MP3', 'M4A']) {
+    await tool(page, 'Compress and convert');
+    await page.getByRole('button', { name: format, exact: true }).click();
+    await page.getByRole('button', { name: `Make ${format}` }).click();
+    await expect(page.locator('footer')).toContainText(/smaller|larger/, { timeout: 15_000 });
+    const { name, bytes } = await save(page);
+    await open(page, { name: `tagged-${name}`, buffer: bytes });
+    await page.getByRole('button', { name: new RegExp(`^tagged-${name}`) }).click();
+    await tool(page, 'Details and tags');
+    await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Morning');
+    await expect(page.getByLabel('Artist', { exact: true })).toHaveValue('Someone');
+    await expect(page.getByLabel('Album', { exact: true })).toHaveValue('First');
+    await expect(page.getByRole('img', { name: 'Cover' })).toBeVisible();
+    await page.getByRole('button', { name: `Close tagged-${name}` }).click();
+  }
+});
+
+test('saves up to 30 seconds as a ringtone', async ({ editor: page }) => {
+  await openSound(page, 40);
+  await tool(page, 'Ringtone');
+  await expect(page.getByText('0:30.0 will be saved.')).toBeVisible();
+  const { name, bytes } = await save(page, 'Save ringtone');
+  expect(name).toBe('tone.m4r');
+  expect((await listen(page, bytes, 1)).seconds).toBeCloseTo(30, 0);
+});
+
+test('shows sliders with negative ranges at their values', async ({ editor: page }) => {
+  await openSound(page);
+  await tool(page, 'Loudness');
+  await expect(page.getByRole('slider', { name: 'Other level' })).toHaveValue('-16');
+  await expect(page.getByRole('slider', { name: 'Highest peak' })).toHaveValue('-1');
 });
