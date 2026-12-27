@@ -60,3 +60,18 @@ for (const [tab, name] of [['Photos', 'Forest stream'], ['Video', 'Coast and for
   await expect(page.getByRole('tab', { name: `${tab} 1` })).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });
   await expect(page.locator('.document')).toBeVisible();
 });
+
+test('says so when a picture is damaged, and does not open it as text', async ({ editor: page }) => {
+  await open(page, { name: 'broken.jpg', buffer: Buffer.from('not a picture') });
+  await expect(page.getByRole('alert')).toContainText('broken.jpg is not a file this editor can open.');
+  await expect(page.getByRole('tab', { name: 'Photos' })).toHaveAttribute('aria-selected', 'true');
+});
+
+test('closing a file moves the keyboard to the next one, then to the button that opens files', async ({ editor: page }) => {
+  const buffer = await picture(page, 60, 40, 'image/png');
+  await open(page, { name: 'one.png', buffer }, { name: 'two.png', buffer });
+  await page.getByRole('button', { name: 'Close one.png' }).press('Enter');
+  await expect(page.getByLabel('Open files').getByRole('button', { name: /^two/ })).toBeFocused();
+  await page.getByRole('button', { name: 'Close two.png' }).press('Enter');
+  await expect(page.getByRole('button', { name: 'Choose files' })).toBeFocused();
+});

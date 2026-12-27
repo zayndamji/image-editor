@@ -1,5 +1,5 @@
 <script lang="ts" generics="T extends { id: string; name: string; short?: string; words: string[] }">
-  import type { Snippet } from 'svelte';
+  import { tick, type Snippet } from 'svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
@@ -46,6 +46,14 @@
     if (e.key !== '/' || (e.target as HTMLElement).matches('textarea, input:not([type=range]):not([type=checkbox]):not([type=radio])')) return;
     e.preventDefault();
     find();
+  }
+  /** Keeps the keyboard where it was: on the file that takes the closed one's place. */
+  async function closing(button: HTMLElement, id: string) {
+    const strip = button.closest('.files')!, at = [...strip.querySelectorAll('.close')].indexOf(button);
+    onclose(id);
+    await tick();
+    const left = document.querySelectorAll<HTMLElement>('.files .show');
+    (left[Math.min(at, left.length - 1)] ?? document.querySelector<HTMLElement>('.start .main'))?.focus();
   }
   function find() { all = matchMedia('(max-width: 800px)').matches; requestAnimationFrame(() => finder.focus()); }
 </script>
@@ -115,7 +123,7 @@
             <button class="show" aria-pressed={f.id === chosen} onclick={() => onselect(f.id)}>
               {#if f.thumb !== undefined}<img src={f.thumb} alt="">{/if}<span><b>{f.name}</b><small>{f.note}</small></span>
             </button>
-            <button class="close" aria-label="Close {f.name}" title="Close" onclick={() => onclose(f.id)}><X size={16} /></button>
+            <button class="close" aria-label="Close {f.name}" title="Close" onclick={(e) => void closing(e.currentTarget, f.id)}><X size={16} /></button>
           </div>
         {/each}
         <button class="more" onclick={onmore}><Plus size={18} />{tabs.opening ? 'Opening…' : more}</button>

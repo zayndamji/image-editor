@@ -9,6 +9,9 @@ import { tabs, type Tab } from './tabs.svelte';
 import { texts } from './texts.svelte';
 import { zips } from './zips.svelte';
 
+/** Files named like these are never texts, so a damaged one is not opened as one. SVG is a picture written as text. */
+const media = /\.(jpe?g|png|webp|avif|gif|bmp|ico|heic|heif|tiff?|jxl|psd|mp4|mov|m4v|mkv|webm|avi|wmv|flv|mpe?g|3gp|mp3|m4a|aac|ogg|opus|flac|wav|wma)$/i;
+
 /**
  * Opens files of any kind, each in the tab it belongs to. `show` brings the first one on screen. Older videos are
  * converted first and then opened here again, with `made`.
@@ -27,7 +30,7 @@ async function sort(given: File[], show: boolean, made: boolean) {
     // A file named .pdf goes to the PDF tab even when it is damaged, which then says so.
     const pdf = format === 'pdf' || (format === 'other' && /\.pdf$/i.test(file.name)), picture = !pdf && !isVideo(format) && !isSound(format) && format !== 'other';
     // Pictures dropped on the PDF tab become pages.
-    const tab: Tab | null = pdf || (picture && tabs.now === 'pdf') ? 'pdf' : isVideo(format) ? 'video' : isSound(format) ? 'audio' : picture ? 'photo' : isText(head) ? 'text' : null;
+    const tab: Tab | null = pdf || (picture && tabs.now === 'pdf') ? 'pdf' : isVideo(format) ? 'video' : isSound(format) ? 'audio' : picture ? 'photo' : isText(head) && !media.test(file.name) ? 'text' : null;
     return { file, format, tab };
   }));
   const found = all.filter((f) => !isOld(f.format));
