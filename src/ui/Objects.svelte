@@ -57,7 +57,7 @@
   /** A press selects, a drag moves, and with Alt the drag takes a copy with it. A second press on a text types in it. */
   function pick(e: PointerEvent, kind: Kind, id: number) {
     if (e.button) return;
-    const again = last.id === id && e.timeStamp - last.at < 400 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 6;
+    const again = last.id === id && e.timeStamp - last.at < 400 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < (e.pointerType === 'touch' ? 24 : 6);
     last = { id, at: e.timeStamp, x: e.clientX, y: e.clientY };
     open(kind, id);
     if (again && kind === 'text') { e.preventDefault(); e.stopPropagation(); typing = id; return; }
@@ -235,6 +235,8 @@
   .point { cursor: move; }
   @media (pointer: coarse) {
     button.handle { width: 16px; height: 16px; margin: -8px; } .handle::after { inset: -16px; }
+    /* The corners reach outwards, so a small text can still be held in its middle. */
+    .nw::after { inset: -28px -4px -4px -28px; } .ne::after { inset: -28px -28px -4px -4px; } .se::after { inset: -4px -28px -28px -4px; } .sw::after { inset: -4px -4px -28px -28px; }
     .turn { top: -46px; } .turn::before { left: 5px; top: 14px; height: 30px; }
   }
 

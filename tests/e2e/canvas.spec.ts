@@ -228,3 +228,32 @@ test('removes, undoes and lets go of collage pictures with the keyboard', async 
   await page.keyboard.up('Shift');
   await expect(page.getByRole('slider', { name: 'Angle' })).toHaveValue('90');
 });
+
+test('works by touch: holds for the original, splits the view and resizes a text', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), page = await context.newPage();
+  await page.goto('/');
+  await start(page);
+  const cdp = await context.newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const see = (await page.getByRole('button', { name: 'See original' }).boundingBox())!;
+  await touch('touchStart', see.x + 10, see.y + 10);
+  await expect(page.locator('.original')).toBeVisible();
+  await touch('touchEnd');
+  await expect(page.locator('.original')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Split view' }).tap();
+  await expect(page.getByRole('slider', { name: 'Before and after position' })).toBeVisible();
+  await page.getByRole('button', { name: 'Split view' }).tap();
+  const y = (await middle(page))[1], corner = (await handle(page).boundingBox())!;
+  // Well outside the dot itself.
+  const from = [corner.x + corner.width / 2 + 16, corner.y + corner.height / 2 + 16] as const, size = page.getByLabel('Size value'), was = Number(await size.inputValue());
+  await touch('touchStart', ...from);
+  for (let i = 1; i <= 5; i++) await touch('touchMove', from[0] + i * 6, from[1] + i * 3);
+  await touch('touchEnd');
+  await expect.poll(async () => Number(await size.inputValue())).toBeGreaterThan(was);
+  const before = (await middle(page))[0];
+  await touch('touchStart', before, y);
+  for (let i = 1; i <= 5; i++) await touch('touchMove', before + i * 6, y);
+  await touch('touchEnd');
+  await expect.poll(async () => (await middle(page))[0] - before).toBeGreaterThan(20);
+  await context.close();
+});
