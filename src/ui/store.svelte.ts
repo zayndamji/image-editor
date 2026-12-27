@@ -13,7 +13,7 @@ import type { Stroke } from '../lib/retouch';
 import { movePlaces } from '../lib/places';
 import type { Histogram } from '../lib/histogram';
 import { covers, noUpscale, tooLarge, wanted, type Wanted } from '../lib/upscale';
-import { onlySound } from '../engine/video-protocol';
+import { oldCodec, onlySound } from '../engine/video-protocol';
 import { defaultVideoSettings, type VideoInfo } from '../lib/video';
 import { remember } from './remember.svelte';
 import { tabs } from './tabs.svelte';
@@ -246,9 +246,9 @@ class Editor {
 
   /**
    * Opens photos and videos, each into its own tab, and returns those that worked. `show` brings the first of them
-   * on screen. Files that turn out to have only sound go into `sounds`.
+   * on screen. Files that turn out to have only sound go into `sounds`, and videos in an old codec into `older`.
    */
-  async open(files: Iterable<File>, show = false, sounds: File[] = []): Promise<Item[]> {
+  async open(files: Iterable<File>, show = false, sounds: File[] = [], older?: File[]): Promise<Item[]> {
     this.message = '';
     const failed: string[] = [], opened: Item[] = [], { rooms } = this;
     for (const file of files) {
@@ -265,6 +265,7 @@ class Editor {
         opened.push(item);
       } catch (e) {
         if (e instanceof Error && e.message.endsWith(onlySound)) sounds.push(file);
+        else if (older && e instanceof Error && e.message.endsWith(oldCodec)) older.push(file);
         else failed.push(e instanceof Error ? e.message : String(e));
       } finally { this.opening--; }
     }

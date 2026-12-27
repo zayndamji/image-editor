@@ -44,7 +44,20 @@
           ".mov",
           ".m4v",
           ".webm",
-          ".mkv"
+          ".mkv",
+          ".avi",
+          ".wmv",
+          ".asf",
+          ".flv",
+          ".mpg",
+          ".mpeg",
+          ".vob",
+          ".ts",
+          ".m2ts",
+          ".mts",
+          ".3gp",
+          ".3g2",
+          ".divx"
         ],
         "audio/*": [
           ".mp3",
@@ -53,7 +66,8 @@
           ".wav",
           ".flac",
           ".ogg",
-          ".opus"
+          ".opus",
+          ".wma"
         ],
         "application/pdf": [
           ".pdf"

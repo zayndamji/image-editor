@@ -1,6 +1,7 @@
-import { detectFormat, isSound, isVideo, type AudioFormat } from '../lib/files';
+import { detectFormat, isOld, isSound, isVideo, type AudioFormat } from '../lib/files';
 import { isText } from '../lib/text';
 import { isZip } from '../lib/zip';
+import { converting } from './converting-state.svelte';
 import { pdfs } from './pdfs.svelte';
 import { sounds } from './sounds.svelte';
 import { editor } from './store.svelte';
@@ -8,12 +9,16 @@ import { tabs, type Tab } from './tabs.svelte';
 import { texts } from './texts.svelte';
 import { zips } from './zips.svelte';
 
-/** Opens files of any kind, each in the tab it belongs to. `show` brings the first one on screen. */
-export async function openFiles(files: Iterable<File>, show = false) {
+/**
+ * Opens files of any kind, each in the tab it belongs to. `show` brings the first one on screen. Older videos are
+ * converted first and then opened here again, with `made`.
+ */
+export async function openFiles(files: Iterable<File>, show = false, made = false) {
+  const later = (file: File) => converting.add(file, show, (result, show) => openFiles([result], show, true));
   // A ZIP shows its list. Documents that are ZIPs inside, such as .docx, are told apart by name.
-  const all = [...files], archive = await firstZip(all), zipFailed = archive ? await zips.open(archive) : '';
-  if (archive && all.length === 1) return void (tabs.message = zipFailed);
-  const found = await Promise.all(all.filter((f) => f !== archive).map(async (file) => {
+  const given = [...files], archive = await firstZip(given), zipFailed = archive ? await zips.open(archive) : '';
+  if (archive && given.length === 1) return void (tabs.message = zipFailed);
+  const all = await Promise.all(given.filter((f) => f !== archive).map(async (file) => {
     const head = new Uint8Array(await file.slice(0, 1024).arrayBuffer()), format = detectFormat(head);
     // A file named .pdf goes to the PDF tab even when it is damaged, which then says so.
     const pdf = format === 'pdf' || (format === 'other' && /\.pdf$/i.test(file.name)), picture = !pdf && !isVideo(format) && !isSound(format) && format !== 'other';
@@ -21,11 +26,14 @@ export async function openFiles(files: Iterable<File>, show = false) {
     const tab: Tab | null = pdf || (picture && tabs.now === 'pdf') ? 'pdf' : isVideo(format) ? 'video' : isSound(format) ? 'audio' : picture ? 'photo' : isText(head) ? 'text' : null;
     return { file, format, tab };
   }));
+  const found = all.filter((f) => !isOld(f.format));
+  for (const f of all) if (isOld(f.format)) later(f.file);
+  if (!found.length) { tabs.message = zipFailed; return; }
   const first = found.find((f) => f.tab);
   // Stay on this tab when it gets a file. Otherwise go where the files went.
   if (first && (show || !found.some((f) => f.tab === tabs.now))) tabs.now = first.tab!;
 
-  const onlySound: File[] = [], failed = [zipFailed, ...found.filter((f) => !f.tab).map((f) => `${f.file.name} is not a file this editor can open.`)];
+  const onlySound: File[] = [], older: File[] = [], failed = [zipFailed, ...found.filter((f) => !f.tab).map((f) => `${f.file.name} is not a file this editor can open.`)];
   const pictures = found.filter((f) => f.tab === 'photo' || f.tab === 'video').map((f) => f.file);
   const toPages = found.filter((f) => f.tab === 'pdf' && f.format !== 'pdf' && !/\.pdf$/i.test(f.file.name)).map((f) => f.file);
   await Promise.all([
@@ -34,11 +42,14 @@ export async function openFiles(files: Iterable<File>, show = false) {
       let one = show;
       for (const f of found) if (f.tab === 'pdf' && !toPages.includes(f.file)) { failed.push(await pdfs.open(f.file, one)); one = false; }
     })(),
-    editor.open(pictures, show && pictures.includes(first!.file), onlySound).then(() => { failed.push(tabs.message); }),
+    editor.open(pictures, show && pictures.includes(first!.file), onlySound, older).then((opened) => {
+      if (made) for (const item of opened) item.fresh = true;
+      failed.push(tabs.message);
+    }),
     (async () => {
       let one = show;
       for (const f of found) {
-        if (f.tab === 'audio') failed.push(await sounds.open(f.file, f.format as AudioFormat, one));
+        if (f.tab === 'audio') failed.push(await sounds.open(f.file, f.format as AudioFormat, one, made));
         else if (f.tab === 'text') failed.push(await texts.open(f.file, one));
         else continue;
         one = false;
@@ -47,8 +58,9 @@ export async function openFiles(files: Iterable<File>, show = false) {
   ]);
   for (const file of onlySound) {
     if (!editor.count('video') && tabs.now === 'video') tabs.now = 'audio';
-    failed.push(await sounds.open(file, detectFormat(new Uint8Array(await file.slice(0, 1024).arrayBuffer())) === 'webm' ? 'ogg' : 'm4a', show));
+    failed.push(await sounds.open(file, detectFormat(new Uint8Array(await file.slice(0, 1024).arrayBuffer())) === 'webm' ? 'ogg' : 'm4a', show, made));
   }
+  for (const file of older) if (made) failed.push(`${file.name} could not be opened.`); else later(file);
   tabs.message = failed.filter(Boolean).join(' ');
 }
 

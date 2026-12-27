@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onDestroy, untrack } from 'svelte';
-  import { smallPicture } from '../engine/collage';
   import { angleTo, box, drawBackground, drawPiece, gapPixels, move, resizeTo, type Piece } from '../lib/collage';
   import type { Doc } from '../lib/doc';
   import { collage } from './collage-state.svelte';
@@ -16,6 +15,8 @@
     const entry = { doc, bitmap: small.get(item.id)?.bitmap ?? null };
     small.set(item.id, entry);
     try {
+      // The maker is only loaded once a collage is arranged.
+      const { smallPicture } = await import('../engine/collage');
       const bitmap = await smallPicture(item, doc, 800);
       if (gone || small.get(item.id) !== entry) return bitmap.close();
       entry.bitmap?.close();

@@ -25,7 +25,7 @@ import { writeSlides } from './slides';
 import { quietSpans, samplesOf, SoundReader, soundSeconds } from './sound-reader';
 import { useSmallest } from './smallest';
 import { painter } from './video-paint';
-import { onlySound, type FromVideoWorker, type JoinPart, type ToVideoWorker, type Shaking, type VideoJob, type VideoMade, type VideoOpened } from './video-protocol';
+import { oldCodec, onlySound, type FromVideoWorker, type JoinPart, type ToVideoWorker, type Shaking, type VideoJob, type VideoMade, type VideoOpened } from './video-protocol';
 
 type Of<T extends VideoJob['type']> = Extract<VideoJob, { type: T }>;
 const send = (m: FromVideoWorker, transfer: Transferable[] = []) => self.postMessage(m, { transfer });
@@ -78,8 +78,12 @@ function framePainter(doc: Doc, w: number, h: number, size: { w: number; h: numb
 
 async function open(job: Of<'open'>, size: number): Promise<VideoOpened> {
   const input = openInput(size), track = await pictureTrack(input), codec = await track.getCodec();
-  if (!codec || !(await track.canDecode())) {
-    const name = codec === 'hevc' ? 'HEVC (used by iPhones)' : (codec?.toUpperCase() ?? 'an unknown format');
+  // Formats only the converter for old files knows, such as DivX in MP4 or AC-3 sound beside H.264.
+  if (!codec) throw new Error(oldCodec);
+  const heard = await input.getPrimaryAudioTrack(), sounds = heard && (await heard.getCodec());
+  if (heard && (codec === 'avc' || codec === 'hevc') && (!sounds || ((sounds === 'ac3' || sounds === 'eac3') && !(await heard.canDecode())))) throw new Error(oldCodec);
+  if (!(await track.canDecode())) {
+    const name = codec === 'hevc' ? 'HEVC (used by iPhones)' : codec.toUpperCase();
     throw new Error(`This browser can't edit ${name} video.${codec === 'hevc' ? ' Safari and Chrome usually can.' : ''}`);
   }
   const [w, h, duration, stats, wide, sound, color] = await Promise.all([

@@ -56,7 +56,7 @@
         <h2>{video ? 'Open a video to start' : 'Open an image to start'}</h2>
         <p>Drop files anywhere, paste one, or choose them. You can open many at once.</p>
         <p><button class="main" onclick={choose}>Choose files</button>{#if video}{' '}<button onclick={() => (editor.tool = 'record')}>Record a video</button>{/if}</p>
-        <p class="soft">{video ? 'MP4, MOV, WebM or MKV.' : 'JPG, PNG, WebP, AVIF, GIF, HEIC, TIFF, JPEG XL, SVG, BMP or ICO.'} Everything happens in this browser. Your files are never uploaded.</p>
+        <p class="soft">{video ? 'MP4, MOV, WebM or MKV. Older files such as AVI, WMV, FLV, MPEG and 3GP are converted first.' : 'JPG, PNG, WebP, AVIF, GIF, HEIC, TIFF, JPEG XL, SVG, BMP or ICO.'} Everything happens in this browser. Your files are never uploaded.</p>
         <Starts jobs={video ? videoJobs : photoJobs} {choose} />
       </div>
     {/if}

@@ -11,6 +11,8 @@
   import PictureTab from './PictureTab.svelte';
   import { player } from './player.svelte';
   import Settings from './Settings.svelte';
+  import Converting from './Converting.svelte';
+  import { converting } from './converting-state.svelte';
   import { screenRecorder } from './screen-recorder.svelte';
   import { recorder } from './recorder.svelte';
   import { soundPlayer, sounds } from './sounds.svelte';
@@ -26,7 +28,8 @@
   const now = $derived(tabs.now === 'audio' ? sounds : tabs.now === 'text' ? texts : tabs.now === 'pdf' ? pdfs : editor);
   const count = (tab: Tab) => (tab === 'audio' ? sounds.items.length : tab === 'text' ? texts.items.length : tab === 'pdf' ? pdfs.items.length : editor.count(tab));
   const accept: Record<Tab, string> = {
-    photo: 'image/*,.heic,.heif,.avif,.jxl,.svg,.tif,.tiff,.cr2,.cr3,.nef,.arw,.dng,.psd', video: 'video/*,.mov,.mkv,.m4v', audio: 'audio/*,.mp3,.m4a,.aac,.ogg,.opus,.flac,.wav',
+    photo: 'image/*,.heic,.heif,.avif,.jxl,.svg,.tif,.tiff,.cr2,.cr3,.nef,.arw,.dng,.psd', video: 'video/*,.mov,.mkv,.m4v,.avi,.wmv,.asf,.flv,.mpg,.mpeg,.vob,.ts,.m2ts,.mts,.3gp,.3g2,.divx',
+    audio: 'audio/*,.mp3,.m4a,.aac,.ogg,.opus,.flac,.wav,.wma',
     text: 'text/*,.txt,.md,.csv,.json,.srt,.vtt,.log,.xml,.yml,.yaml,.ini',
     pdf: 'application/pdf,.pdf,image/*,.heic,.heif,.avif,.jxl,.tif,.tiff',
   };
@@ -80,6 +83,7 @@
     recorder.cancel();
     if (!e.persisted) return void draft.flush();
     draft.pause();
+    converting.stopAll();
     editor.closeAll();
     for (const s of [...sounds.items]) sounds.remove(s);
     sounds.long = [];
@@ -106,6 +110,7 @@
   </header>
   <Settings bind:open={tabs.panel} {mac} />
   <ZipWindow />
+  <Converting />
   <main>{#if tabs.now === 'audio'}<AudioTab {choose} />{:else if tabs.now === 'text'}<TextTab {choose} />{:else if tabs.now === 'pdf'}<PdfTab {choose} />{:else}{#key tabs.now}<PictureTab {choose} />{/key}{/if}</main>
 </div>
 

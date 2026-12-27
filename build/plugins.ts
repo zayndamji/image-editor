@@ -44,7 +44,7 @@ function licences(): string {
     const texts = folders.flatMap((d) => readdirSync(d, { withFileTypes: true }).filter((f) => f.isFile() && /^(licen[cs]e(?!.*quickjs)|notice|copying)/i.test(f.name)).map((f) => readFileSync(join(d, f.name), 'utf8')));
     const link = String(about.repository?.url ?? about.repository ?? about.homepage ?? `https://www.npmjs.com/package/${name}`);
     return `${name} ${about.version}\nLicence: ${about.license}\nSource: ${link}\n\n${texts.join('\n\n')}`;
-  }).concat(readFileSync('src/engine/av1/LICENSES.txt', 'utf8'), readFileSync('src/engine/models/CREDITS.txt', 'utf8'), readFileSync('build/libjxl-licences.txt', 'utf8'), zxingCpp()).join(`\n\n${'='.repeat(80)}\n\n`);
+  }).concat(readFileSync('src/engine/av1/LICENSES.txt', 'utf8'), readFileSync('src/engine/old/LICENSES.txt', 'utf8'), readFileSync('src/engine/models/CREDITS.txt', 'utf8'), readFileSync('build/libjxl-licences.txt', 'utf8'), zxingCpp()).join(`\n\n${'='.repeat(80)}\n\n`);
 }
 
 /** The C++ library inside zxing-wasm has its own licence, the Apache one that pdf.js also uses. */

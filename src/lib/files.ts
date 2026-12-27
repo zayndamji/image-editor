@@ -1,16 +1,20 @@
 export type Output = 'jpeg' | 'png' | 'webp' | 'avif' | 'jxl' | 'tiff' | 'gif' | 'bmp' | 'ico';
 export type VideoFormat = 'mp4' | 'mov' | 'webm' | 'mkv';
 export type AudioFormat = 'mp3' | 'm4a' | 'aac' | 'ogg' | 'flac' | 'wav';
-export type Format = Output | VideoFormat | AudioFormat | 'heic' | 'svg' | 'pdf' | 'raw' | 'psd' | 'other';
+/** Older videos, which are converted once before they are edited. */
+export type OldFormat = 'avi' | 'asf' | 'flv' | 'mpg' | 'ts';
+export type Format = Output | VideoFormat | AudioFormat | OldFormat | 'heic' | 'svg' | 'pdf' | 'raw' | 'psd' | 'other';
 
 export const formatName: Record<Format, string> = {
   jpeg: 'JPG', png: 'PNG', webp: 'WebP', avif: 'AVIF', gif: 'GIF', bmp: 'BMP', tiff: 'TIFF', heic: 'HEIC',
   jxl: 'JPEG XL', ico: 'ICO', svg: 'SVG', pdf: 'PDF', raw: 'RAW', psd: 'PSD', mp4: 'MP4', mov: 'MOV', webm: 'WebM', mkv: 'MKV', other: 'Unknown',
+  avi: 'AVI', asf: 'WMV', flv: 'FLV', mpg: 'MPEG', ts: 'TS',
   mp3: 'MP3', m4a: 'M4A', aac: 'AAC', ogg: 'Ogg', flac: 'FLAC', wav: 'WAV',
 };
 const extension: Record<Output | VideoFormat | AudioFormat, string> = { mp3: 'mp3', m4a: 'm4a', aac: 'aac', ogg: 'ogg', flac: 'flac', wav: 'wav', jpeg: 'jpg', png: 'png', webp: 'webp', avif: 'avif', jxl: 'jxl', tiff: 'tif', gif: 'gif', bmp: 'bmp', ico: 'ico', mp4: 'mp4', mov: 'mov', webm: 'webm', mkv: 'mkv' };
 export const isVideo = (f: Format): f is VideoFormat => f === 'mp4' || f === 'mov' || f === 'webm' || f === 'mkv';
 export const isSound = (f: Format): f is AudioFormat => f === 'mp3' || f === 'm4a' || f === 'aac' || f === 'ogg' || f === 'flac' || f === 'wav';
+export const isOld = (f: Format): f is OldFormat => f === 'avi' || f === 'asf' || f === 'flv' || f === 'mpg' || f === 'ts';
 export const mimeType = (f: Output) => (f === 'ico' ? 'image/x-icon' : `image/${f}`);
 
 export function detectFormat(b: Uint8Array): Format {
@@ -19,6 +23,12 @@ export function detectFormat(b: Uint8Array): Format {
   if (text(1, 4) === 'PNG') return 'png';
   if (text(0, 4) === 'RIFF' && text(8, 12) === 'WEBP') return 'webp';
   if (text(0, 4) === 'RIFF' && text(8, 12) === 'WAVE') return 'wav';
+  if (text(0, 4) === 'RIFF' && text(8, 12) === 'AVI ') return 'avi';
+  if (text(0, 4) === '0&\xb2u' && b[4] === 0x8e && b[5] === 0x66) return 'asf';
+  if (text(0, 3) === 'FLV' && b[3] === 1) return 'flv';
+  if (b[0] === 0 && b[1] === 0 && b[2] === 1 && (b[3] === 0xba || b[3] === 0xb3)) return 'mpg';
+  // Transport streams mark every block. Cameras add four bytes before each one.
+  if ([0, 4].some((from) => [0, 1, 2, 3].every((i) => b[from + i * (188 + from)] === 0x47))) return 'ts';
   if (text(0, 4) === 'fLaC') return 'flac';
   if (text(0, 4) === 'OggS') return 'ogg';
   if (text(0, 5) === '%PDF-') return 'pdf';

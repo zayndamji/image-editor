@@ -85,6 +85,12 @@ test('a closed video leaves nothing behind', async ({ editor: page }) => {
   await expect.poll(() => kept(page)).toEqual(nothing);
 });
 
+test('a closed older video leaves nothing behind', async ({ editor: page }) => {
+  await openVideo(page, 'old-divx.avi');
+  await page.getByRole('button', { name: 'Close old-divx.mp4' }).click();
+  await expect.poll(() => kept(page)).toEqual(nothing);
+});
+
 test('a closed sound leaves nothing behind', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
   await tool(page, 'Sound');
