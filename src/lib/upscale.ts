@@ -1,4 +1,5 @@
 import type { Doc } from './doc';
+import { distorts } from './warp';
 import { apply, effectiveCrop, invert, matrix, roundCrop, type Rect } from './geometry';
 
 /** A scale of 1 means the upscaler is not used. */
@@ -10,6 +11,7 @@ export interface Wanted extends Upscale { rect: Rect }
 
 /** The part of the original that shows after the crop, with some pixels around it. */
 function shown(doc: Doc, w: number, h: number, around: number): Rect {
+  if (doc.perspective || distorts(doc.distort)) return { x: 0, y: 0, w, h }; // any part may be bent into view
   const crop = roundCrop(effectiveCrop(doc.shape, w, h), doc.shape.angle !== 0), back = invert(matrix(doc.shape, w, h));
   const points = [[0, 0], [crop.w, 0], [crop.w, crop.h], [0, crop.h]].map(([x, y]) => apply(back, x, y));
   const xs = points.map((p) => p.x), ys = points.map((p) => p.y), near = 1e-6; // rounding in the matrix must not add a pixel

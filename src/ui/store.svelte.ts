@@ -9,6 +9,7 @@ import { defaultDoc, defaultSettings, isUntouched, type Doc, type HideBox, type 
 import { detectFormat, formatName, isVideo, outputName, sameFormat, uniqueNames, type Format, type Output, type VideoFormat } from '../lib/files';
 import type { Area } from '../lib/area';
 import type { Pieces } from '../lib/cuts';
+import type { Stroke } from '../lib/retouch';
 import type { Histogram } from '../lib/histogram';
 import { covers, noUpscale, tooLarge, wanted, type Wanted } from '../lib/upscale';
 import { onlySound } from '../engine/video-protocol';
@@ -179,6 +180,14 @@ class Editor {
   pieces = $state.raw<Pieces>({ by: 'grid', columns: 3, rows: 3, width: 1000, height: 1000, across: '', down: '' });
   /** What a drag selects, in the tools that select a part of the image. */
   selecting = $state<Area['shape']>('rect');
+  /** The retouching brush. Lightening and darkening keep their own strength, which should be low. */
+  brush = $state.raw<{ kind: Stroke['kind']; size: number; hard: number; strength: Record<Stroke['kind'], number> }>({ kind: 'heal', size: 5, hard: 50, strength: { clone: 100, heal: 100, dodge: 30, burn: 30, erase: 100 } });
+  /** Where clone and heal copy from in one image, and how far that is from where painting began. */
+  copying = $state.raw<{ item: string; from: [number, number]; offset: [number, number] | null } | null>(null);
+  /** The next tap chooses where to copy from. */
+  choosingSource = $state(false);
+  /** Whether straightening perspective shows its result, in place of the corners to drag. */
+  showResult = $state(false);
   /** The shape the next covered area is drawn in. */
   hiding = $state<NonNullable<HideBox['shape']>>('rect');
   /** What a drag on the image does in the drawing tool. */

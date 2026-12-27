@@ -12,6 +12,7 @@ import { nearest, resample } from '../lib/resample';
 import { plainText, wrapText, type Subtitles } from '../lib/subtitles';
 import { layoutText } from '../lib/textlayout';
 import { useFont } from './fontfile';
+import { editedSource } from './source-edits';
 import type { Still } from './protocol';
 
 type Ctx = OffscreenCanvasRenderingContext2D;
@@ -38,11 +39,13 @@ export function render({ bitmap: source, place }: Pick<Still, 'bitmap' | 'place'
   const w = Math.max(1, Math.round(full.inner.w * k)), h = Math.max(1, Math.round(full.inner.h * k));
   const o = matrix(finalShape(doc, W, H), W, H), m: Matrix = [o[0], o[1], o[2], o[3], ...scaled(apply(o, x, y), grow)];
 
+  // Perspective and the like are worked into the source first, only as finely as it will be shown.
+  const from = editedSource(source, doc, place, k < 1 ? Math.min(1, Math.max(w / cw, h / ch)) : 1);
   let ctx: Ctx;
   if (k === 1 && (w !== cw || h !== ch)) { // the real file, resized here
     const big = canvas(cw, ch);
     big.setTransform(...m);
-    big.drawImage(source, 0, 0);
+    big.drawImage(from, 0, 0, source.width, source.height);
     const small = (doc.resize.sharp ? nearest : resample)(big.getImageData(0, 0, cw, ch).data, cw, ch, w, h);
     ctx = canvas(w, h);
     ctx.putImageData(new ImageData(small as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
@@ -51,7 +54,7 @@ export function render({ bitmap: source, place }: Pick<Still, 'bitmap' | 'place'
     const sx = w / cw, sy = h / ch;
     ctx.imageSmoothingEnabled = !doc.resize.sharp && (doc.shape.angle !== 0 || sx !== 1 || sy !== 1);
     ctx.setTransform(m[0] * sx, m[1] * sy, m[2] * sx, m[3] * sy, m[4] * sx, m[5] * sy);
-    ctx.drawImage(source, 0, 0);
+    ctx.drawImage(from, 0, 0, source.width, source.height);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = true;
   }

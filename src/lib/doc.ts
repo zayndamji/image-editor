@@ -1,6 +1,8 @@
 import type { Area } from './area';
 import { noChoice, type Choice } from './exif';
+import { noDistort, type Distort, type Perspective } from './warp';
 import type { Output } from './files';
+import type { Stroke } from './retouch';
 import type { Layer } from './mix';
 import { defaultVideoSettings, noClip, type Clip, type VideoSettings } from './video';
 import { noEdits, type Edits, type Resize } from './geometry';
@@ -125,6 +127,10 @@ export interface Doc {
   smear: Smear; bokeh: Bokeh;
   /** How strongly noise is taken out, from 0 to 100. Photos only. */
   denoise: number;
+  /** Both change the source before anything else. Photos only. */
+  perspective: Perspective | null; distort: Distort;
+  /** Brush strokes on the source, after perspective and distortion. Photos only. */
+  retouch: Stroke[];
   /** For videos only. */
   clip: Clip; subtitles: Subtitles; music: Music[]; steady: Steady | null;
   /** For photos only: the details kept or written into the saved file. By default all are removed. */
@@ -160,6 +166,9 @@ export const defaultDoc: Doc = {
   smear: { kind: 'none', amount: 30, angle: 0, x: 0.5, y: 0.5 },
   bokeh: { amount: 0, keep: null },
   denoise: 0,
+  perspective: null,
+  distort: noDistort,
+  retouch: [],
   hide: [],
   marks: [],
   text: [],

@@ -10,6 +10,8 @@
   import AreaNote from './AreaNote.svelte';
   import AreaTool from './AreaTool.svelte';
   import BlurOptions from './BlurOptions.svelte';
+  import WarpOptions from './WarpOptions.svelte';
+  import RetouchOptions from './RetouchOptions.svelte';
   import TextOptions from './TextOptions.svelte';
   import LooksOptions from './LooksOptions.svelte';
   import TransparencyOptions from './TransparencyOptions.svelte';
@@ -233,6 +235,12 @@
 
 {:else if editor.tool === 'motion' || editor.tool === 'bokeh' || editor.tool === 'denoise'}
   <BlurOptions {item} {doc} />
+
+{:else if editor.tool === 'perspective' || editor.tool === 'distort'}
+  <WarpOptions {item} {doc} />
+
+{:else if editor.tool === 'retouch'}
+  <RetouchOptions {item} {doc} />
 
 {:else if editor.tool === 'upscale'}
   <Upscale {item} />

@@ -12,6 +12,10 @@
   import { corners, fullMatrix, layout } from '../lib/layout';
   import { boundsOf, outline, reshape } from '../lib/outline';
   import { hasCorners, markPath, moveMark, setCorner } from '../lib/marks';
+  import { brushRadius, pickSource, type Stroke } from '../lib/retouch';
+  import BrushLayer from './BrushLayer.svelte';
+  import { distorts, mapping, perspectiveRect, shapeAround, type Corners } from '../lib/warp';
+  import PerspectiveHandles from './PerspectiveHandles.svelte';
   import { player, unloads } from './player.svelte';
   import { editor, type Item } from './store.svelte';
   import Original from './Original.svelte';
@@ -21,7 +25,9 @@
   let width = $state(0), height = $state(0), canvas = $state<HTMLCanvasElement>();
   let zoom = $state<number | null>(null), pan = $state({ x: 0, y: 0 }), split = $state(50), error = $state('');
 
-  const doc = $derived(editor.view(item)), made = $derived(item.current);
+  /** While corners are dragged, the picture shows as it was, whole. */
+  const cornering = $derived(editor.tool === 'perspective' && !editor.showResult);
+  const doc = $derived.by(() => { const d = editor.view(item); return cornering ? { ...defaultDoc, shape: { ...d.shape, crop: null, angle: 0 }, adjust: d.adjust } : d; }), made = $derived(item.current);
   const sizes = $derived(layout(doc, item.w, item.h)), size = $derived(sizes.out);
   const fit = $derived(Math.min(1 / devicePixelRatio, Math.max(0.001, (width - 32) / size.w), Math.max(0.001, (height - 32) / size.h)));
   const scale = $derived(zoom ?? fit);
@@ -32,7 +38,7 @@
   const toImage = $derived(fullMatrix(doc, item.w, item.h));
   // Before and after: the original in place of the edits while something is held, or left of a line.
   let held = $state(false), splitView = $state(false);
-  const changed = $derived((item.video ? paints(doc) : !samePixels(doc)) && editor.tool !== 'compress');
+  const changed = $derived((item.video ? paints(doc) : !samePixels(doc)) && editor.tool !== 'compress' && !cornering);
   const before = $derived(changed && (held || splitView));
   $effect(() => { void item.id; void editor.tool; untrack(() => { held = false; splitView = false; }); });
 
@@ -178,6 +184,7 @@
   }
   /** `p` is in the original's pixels with `source`, otherwise in the finished image's. */
   async function colorAt(p: { x: number; y: number }, source: boolean): Promise<string | null> {
+    if (source && (doc.perspective || distorts(doc.distort))) { const [x, y] = mapping(doc.perspective?.corners ?? null, doc.distort, item.w, item.h)(p.x, p.y); p = { x, y }; }
     const from = item.video ? player.picture(source ? defaultDoc : doc) : source ? (await still(item, doc)).bitmap : canvas!;
     if (!from) return null;
     const x = Math.floor(source ? p.x : (p.x / size.w) * from.width), y = Math.floor(source ? p.y : (p.y / size.h) * from.height);
@@ -223,9 +230,73 @@
     put(e.clientX, e.clientY);
   }
   const centered = $derived(editor.tool === 'motion' && (doc.smear.kind === 'spin' || doc.smear.kind === 'zoom'));
+  const quad = $derived<Corners>(editor.view(item).perspective?.corners
+    ?? [[item.w * 0.1, item.h * 0.1], [item.w * 0.9, item.h * 0.1], [item.w * 0.9, item.h * 0.9], [item.w * 0.1, item.h * 0.9]]);
+  function putCorner(label: string, i: number, x: number, y: number) {
+    const next = quad.map((c, k) => (k === i ? [Math.round(Math.min(item.w, Math.max(0, x))), Math.round(Math.min(item.h, Math.max(0, y)))] : c)) as Corners;
+    editor.edit(label, (d, of) => {
+      const only = d.perspective?.only ?? true;
+      return { ...d, perspective: { corners: next, only }, shape: only ? shapeAround(d.shape, perspectiveRect(next, of.w, of.h), of.w, of.h) : { ...d.shape, angle: 0 } };
+    });
+  }
+  function dragCorner(e: PointerEvent, i: number) {
+    const a = onSource(e.clientX, e.clientY), was = quad[i], label = `corner-${Date.now()}`;
+    begin(e, (x, y) => { const p = onSource(x, y); putCorner(label, i, was[0] + p.x - a.x, was[1] + p.y - a.y); });
+  }
+  /** The stroke being painted, shown at once and added to the edits when it ends. */
+  let painting = $state.raw<[number, number][] | null>(null);
+  const tenths = (p: { x: number; y: number }): [number, number] => [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10];
+  const source = $derived(editor.copying?.item === item.id ? editor.copying : null);
+  const copies = $derived(editor.brush.kind === 'clone' || editor.brush.kind === 'heal');
+  function chooseSource(from: [number, number]) {
+    editor.copying = { item: item.id, from, offset: null };
+    editor.choosingSource = false;
+  }
+  function startBrush(e: PointerEvent) {
+    const start = tenths(onSource(e.clientX, e.clientY));
+    if (copies && !fingers.size && (e.altKey || editor.choosingSource || (editor.brush.kind === 'clone' && !source))) { begin(e, () => {}); return chooseSource(start); }
+    if (fingers.size) return begin(e, () => {});
+    let last = { x: e.clientX, y: e.clientY };
+    begin(e, (x, y) => {
+      if (Math.hypot(x - last.x, y - last.y) < 3) return;
+      last = { x, y };
+      painting = [...(painting ?? [start]), tenths(onSource(x, y))];
+    });
+    painting = [start];
+    // A second finger takes the stroke away again, so that pinching paints nothing.
+    finish = () => { const points = painting; painting = null; if (points) void paint(points); };
+  }
+  async function paint(points: [number, number][]) {
+    const { kind, size: width, hard, strength } = editor.brush, start = points[0];
+    let dx = 0, dy = 0;
+    if (kind === 'clone' || kind === 'heal') {
+      if (source) {
+        // The distance stays the same from stroke to stroke, as long as the source is not chosen anew.
+        const offset = source.offset ?? [source.from[0] - start[0], source.from[1] - start[1]];
+        [dx, dy] = offset;
+        editor.copying = { ...source, offset };
+      } else if (kind === 'clone') return;
+      else ({ dx, dy } = await nearby(points, brushRadius(width, Math.min(item.w, item.h))));
+    }
+    const stroke: Stroke = { id: Date.now(), kind, points, size: width, hard, strength: strength[kind], dx, dy };
+    editor.edit(`retouch-${stroke.id}`, (d) => ({ ...d, retouch: [...d.retouch, stroke] }));
+  }
+  /** A spot to heal from, judged on a small copy of what is around the stroke. */
+  async function nearby(points: [number, number][], radius: number) {
+    const picture = (await still(item, doc.animation.frame)).bitmap;
+    const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]), room = radius * 6 + Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    const x = Math.max(0, Math.floor(Math.min(...xs) - room)), y = Math.max(0, Math.floor(Math.min(...ys) - room));
+    const w = Math.min(picture.width, Math.ceil(Math.max(...xs) + room)) - x, h = Math.min(picture.height, Math.ceil(Math.max(...ys) + room)) - y;
+    const k = Math.min(1, 400 / Math.max(w, h)), c = new OffscreenCanvas(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k))).getContext('2d', { willReadFrequently: true })!;
+    c.drawImage(picture, x, y, w, h, 0, 0, c.canvas.width, c.canvas.height);
+    picture.close();
+    const found = pickSource(c.getImageData(0, 0, c.canvas.width, c.canvas.height).data, c.canvas.width, c.canvas.height, points.map(([px, py]) => [(px - x) * k, (py - y) * k]), radius * k);
+    return { dx: Math.round(found.dx / k), dy: Math.round(found.dy / k) };
+  }
   function press(e: PointerEvent) {
     if (editor.tool === 'draw' && editor.drawing !== 'select') return startMark(e, editor.drawing);
     if (editor.tool === 'area' || editor.tool === 'bokeh') return startArea(e);
+    if (editor.tool === 'retouch' && !e.button) return startBrush(e);
     if (centered && !e.button) return moveCenter(e);
     if (editor.tool !== 'hide') return startPan(e);
     const a = onSource(e.clientX, e.clientY), id = Date.now(), last = doc.hide.at(-1);
@@ -280,7 +351,7 @@
 
 <svelte:window onkeydown={keys} onkeyup={peek} onblur={() => (held = false)} />
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class={['stage', { draw: editor.tool === 'hide' || editor.tool === 'area' || editor.tool === 'bokeh' || centered || !!editor.picking || (editor.tool === 'draw' && editor.drawing !== 'select') }]} onpointerdowncapture={pickFirst} bind:this={stage} bind:clientWidth={width} bind:clientHeight={height}
+<div class={['stage', { draw: editor.tool === 'hide' || editor.tool === 'area' || editor.tool === 'bokeh' || editor.tool === 'retouch' || centered || !!editor.picking || (editor.tool === 'draw' && editor.drawing !== 'select') }]} onpointerdowncapture={pickFirst} bind:this={stage} bind:clientWidth={width} bind:clientHeight={height}
   {@attach onwheel} onpointerdown={press} onpointermove={moved} onpointerup={ended} onpointercancel={ended}>
   <div class={['image', { pixels: scale * devicePixelRatio >= 3 }]} style:left="{box.x}px" style:top="{box.y}px" style:width="{box.w}px" style:height="{box.h}px">
     {#if item.video}<div class="moving" style:background={doc.resize.fill ?? '#000'}><VideoPicture {item} {clip} before={!before ? 0 : held ? 100 : split} m={toImage.map((v) => v * scale) as Matrix} onpaint={() => { if (!finish) sketch = null; }} /></div>
@@ -302,6 +373,14 @@
     {/if}
     {#if centered}
       <i class="center" style:left="{((sizes.inset.x + sizes.space.x + doc.smear.x * sizes.inner.w) / size.w) * 100}%" style:top="{((sizes.inset.y + sizes.space.y + doc.smear.y * sizes.inner.h) / size.h) * 100}%"></i>
+    {/if}
+    {#if cornering}
+      <PerspectiveHandles corners={quad} m={toImage} {size} {scale} onpress={dragCorner} onnudge={(i, dx, dy) => { const a = apply(toImage, ...quad[i]), p = apply(invert(toImage), a.x + dx * scale, a.y + dy * scale); putCorner(`corner-key-${i}`, i, p.x, p.y); }} />
+    {/if}
+    {#if editor.tool === 'retouch'}
+      <BrushLayer m={toImage} {size} {scale} original={{ w: item.w, h: item.h }} radius={brushRadius(editor.brush.size, Math.min(item.w, item.h))}
+        {painting} source={copies && source ? (source.offset && painting ? [painting.at(-1)![0] + source.offset[0], painting.at(-1)![1] + source.offset[1]] : source.from) : null}
+        onpaint={(at) => { if (copies && (editor.choosingSource || (editor.brush.kind === 'clone' && !source))) chooseSource(at); else void paint([at]); }} onsource={chooseSource} />
     {/if}
     {#if editor.tool === 'hide'}
       <svg viewBox="0 0 {size.w} {size.h}">

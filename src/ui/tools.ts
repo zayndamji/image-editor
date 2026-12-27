@@ -1,6 +1,6 @@
 import { defaultDoc, type Doc, type Effects } from '../lib/doc';
 
-export type ToolId = 'area' | 'motion' | 'bokeh' | 'denoise' | 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'green' | 'steady' | 'slideshow' | 'fade' | 'record' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips' | 'recolor' | 'code' | 'collage' | 'zip' | 'meta';
+export type ToolId = 'area' | 'retouch' | 'perspective' | 'distort' | 'motion' | 'bokeh' | 'denoise' | 'compress' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'green' | 'steady' | 'slideshow' | 'fade' | 'record' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips' | 'recolor' | 'code' | 'collage' | 'zip' | 'meta';
 export interface Tool { id: ToolId; name: string; group: string; words: string[]; for?: 'video' | 'both' }
 
 /** `words` are the things people look for. Search shows the matching one next to the tool. */
@@ -21,6 +21,8 @@ export const tools: Tool[] = [
   { id: 'snapshot', name: 'Save frames', for: 'video', group: 'Video', words: ['screenshot', 'still', 'thumbnail', 'video to JPG', 'video to PNG', 'extract frames', 'save a frame', 'contact sheet', 'storyboard', 'image sequence', 'thumbnails'] },
   { id: 'crop', name: 'Crop', for: 'both', group: 'Shape', words: ['cut', 'trim', 'aspect ratio', 'square', 'Instagram', 'story', 'circle', 'round', 'avatar', 'trim empty edges', 'remove borders', 'auto crop'] },
   { id: 'rotate', name: 'Rotate and flip', for: 'both', group: 'Shape', words: ['turn', 'mirror', 'straighten', 'tilt', 'horizontal', 'vertical', 'orientation'] },
+  { id: 'perspective', name: 'Straighten perspective', group: 'Shape', words: ['perspective correction', 'keystone', 'four corners', 'scan a document', 'deskew', 'fix a slanted photo', 'building lines'] },
+  { id: 'distort', name: 'Skew, swirl and wave', group: 'Shape', words: ['distort', 'warp', 'shear', 'twirl', 'ripple', 'fisheye', 'lens distortion', 'barrel distortion', 'wide angle', 'bulge', 'pinch'] },
   { id: 'resize', name: 'Resize', for: 'both', group: 'Shape', words: ['scale', 'downscale', 'enlarge', 'width', 'height', 'percent', 'thumbnail', 'exact size', 'stretch', 'canvas size', 'fit', 'fill', 'blurred background', 'vertical video', 'letterbox', 'black bars', 'Instagram', 'TikTok', 'story', 'megapixels', 'pixel art', 'nearest neighbor'] },
   { id: 'upscale', name: 'AI upscaler', group: 'Shape', words: ['upscale', 'enlarge', 'enhance', 'super resolution', 'increase resolution', 'make bigger', 'unblur', '2x', '4x'] },
   { id: 'frame', name: 'Border and corners', for: 'both', group: 'Shape', words: ['round corners', 'padding', 'margin', 'stroke', 'space around', 'frame', 'polaroid', 'drop shadow', 'one side', 'film'] },
@@ -35,6 +37,7 @@ export const tools: Tool[] = [
   { id: 'motion', name: 'Motion and zoom blur', group: 'Color and detail', words: ['motion blur', 'speed blur', 'directional blur', 'radial blur', 'spin blur', 'zoom blur', 'panning'] },
   { id: 'bokeh', name: 'Background blur', group: 'Color and detail', words: ['blur background', 'bokeh', 'portrait mode', 'depth of field', 'blur around', 'keep sharp', 'focus'] },
   { id: 'denoise', name: 'Reduce noise', group: 'Color and detail', words: ['noise reduction', 'denoise', 'remove grain', 'grainy photo', 'despeckle', 'clean up', 'smooth', 'high ISO'] },
+  { id: 'retouch', name: 'Clone, heal and erase', group: 'Color and detail', words: ['retouch', 'clone stamp', 'healing brush', 'remove a spot', 'blemish', 'remove an object', 'dodge', 'burn', 'lighten a part', 'darken a part', 'eraser', 'rubber', 'brush'] },
   { id: 'recolor', name: 'Replace a color', group: 'Color and detail', words: ['change color', 'swap color', 'recolor', 'color replacement'] },
   { id: 'green', name: 'Green screen', for: 'video', group: 'Color and detail', words: ['chroma key', 'blue screen', 'remove background', 'replace background', 'remove a color', 'virtual background', 'keying'] },
   { id: 'transparency', name: 'Transparency', group: 'Color and detail', words: ['remove background', 'remove white background', 'green screen', 'chroma key', 'remove color', 'add background', 'opacity', 'semitransparent', 'gradient background', 'picture background', 'soft edges', 'feather'] },
@@ -62,6 +65,9 @@ export const parts: Partial<Record<ToolId, (d: Doc) => Partial<Doc>>> = {
   upscale: (d) => ({ upscale: d.upscale }),
   frame: (d) => ({ frame: d.frame }),
   area: (d) => ({ area: d.area }),
+  retouch: (d) => ({ retouch: d.retouch }),
+  perspective: (d) => ({ perspective: d.perspective }),
+  distort: (d) => ({ distort: d.distort }),
   motion: (d) => ({ smear: d.smear }),
   bokeh: (d) => ({ bokeh: d.bokeh }),
   denoise: (d) => ({ denoise: d.denoise }),
@@ -94,6 +100,7 @@ export function inUse(id: ToolId, d: Doc) {
 export function resetTool(id: ToolId, d: Doc): Doc {
   switch (id) {
     case 'crop': return { ...d, shape: { ...d.shape, crop: null, circle: false } };
+    case 'perspective': return { ...d, perspective: null, shape: d.perspective?.only ? { ...d.shape, crop: null } : d.shape };
     case 'rotate': return { ...d, shape: defaultDoc.shape };
     case 'looks': return { ...d, effects: { ...d.effects, ...looks(defaultDoc.effects) } };
     case 'effects': return { ...d, effects: { ...defaultDoc.effects, ...looks(d.effects) } };

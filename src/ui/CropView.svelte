@@ -1,5 +1,8 @@
 <script lang="ts">
   import { effectiveCrop, limitCrop, matrix, orientedSize, roundCrop, type Matrix, type Rect } from '../lib/geometry';
+  import { preview } from '../engine/pool';
+  import { editsSource } from '../engine/source-edits';
+  import { defaultDoc, type Doc } from '../lib/doc';
   import { editor, type Item } from './store.svelte';
   import { cropAll } from './crop';
   import VideoPicture from './VideoPicture.svelte';
@@ -20,20 +23,25 @@
     return [m[0] * scale, m[1] * scale, m[2] * scale, m[3] * scale, m[4] * scale + left, m[5] * scale + top];
   });
 
+  /** What has been worked into the source itself, which the picture to crop has to show too. */
+  const worked = $derived.by(() => { const { perspective, distort, retouch } = editor.view(item); return JSON.stringify({ perspective, distort, retouch }); });
   $effect(() => {
     if (item.video) return;
     let live = true;
-    const { source } = item;
-    createImageBitmap(source).then((b) => { if (live) bitmap = b; else b.close(); });
-    return () => { live = false; bitmap?.close(); bitmap = null; };
+    const show = (b: ImageBitmap) => { if (live) { bitmap?.close(); bitmap = b; } else b.close(); };
+    const doc: Doc = { ...defaultDoc, ...(JSON.parse(worked) as Partial<Doc>) };
+    if (editsSource(doc)) preview({ from: item, doc, maxSide: 1600, show, fail: () => {} });
+    else createImageBitmap(item.source).then(show);
+    return () => { live = false; };
   });
+  $effect(() => () => { bitmap?.close(); });
   $effect(() => {
     if (!bitmap || !canvas || !width || !height) return;
     const d = devicePixelRatio, ctx = canvas.getContext('2d')!;
     canvas.width = width * d; canvas.height = height * d;
     ctx.imageSmoothingQuality = 'high';
     ctx.setTransform(...(toScreen.map((v) => v * d) as Matrix));
-    ctx.drawImage(bitmap, 0, 0);
+    ctx.drawImage(bitmap, 0, 0, item.w, item.h);
   });
 
   let start: { x: number; y: number; crop: Rect; handle: string } | null = null;
