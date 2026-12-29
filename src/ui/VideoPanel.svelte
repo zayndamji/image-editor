@@ -1,29 +1,15 @@
 <script lang="ts">
-  import { cannotMake } from '../engine/can-make';
   import { keptParts, keptSeconds } from '../lib/parts';
-  import { outputTime, resultSeconds } from '../lib/playlist';
-  import { repaints, sameAsked } from '../lib/doc';
-  import { fileSize } from '../lib/files';
-  import { aimBelow, defaultVideoSettings, formatShare, readTime, timeText, soundRateFor, videoBitrate, videoSetups, type Clip } from '../lib/video';
-  import { layout } from '../lib/layout';
+  import { resultSeconds } from '../lib/playlist';
+  import { readTime, timeText, type Clip } from '../lib/video';
   import { player } from './player.svelte';
   import Slider from './Slider.svelte';
   import { sounds } from './sounds.svelte';
   import { tabs } from './tabs.svelte';
-  import { editor, videoEngine, type Item } from './store.svelte';
+  import { editor, type Item } from './store.svelte';
 
   let { item }: { item: Item } = $props();
-  const s = $derived(editor.settings.video), info = $derived(item.video!.info), clip = $derived(editor.view(item).clip), range = $derived(player.range(item));
-  /** GIF and WebP are a row of pictures without sound. */
-  const moving = $derived(s.format === 'gif' || s.format === 'webp');
-  const setup = $derived(videoSetups.find((p) => p.quality === s.quality && s.mode === 'quality' && !moving));
-  const done = $derived(!!item.output && !!item.current && sameAsked(item.output, editor.settings, true));
-  /** Nothing that would need the picture to be made again. */
-  const plain = $derived.by(() => { const { doc } = item, c = doc.clip; return !repaints(doc) && !doc.music.length && c.speed === 100 && c.direction === 'forwards' && c.times === 1 && !c.holds.length && !c.fadeIn && !c.fadeOut && keptParts(c, info.duration).length === 1 && (c.fast || (c.start === 0 && c.end === null)); });
-  const verb = $derived(s.format === 'gif' ? 'Make a GIF' : s.format === 'webp' ? 'Make a WebP' : s.mode === 'copy' ? 'Convert' : 'Compress'), out = $derived(layout(item.doc, item.w, item.h).out);
-  const rate = $derived(videoBitrate(s.quality, out.w, out.h, info.fps) * (s.format === 'gif' || s.format === 'webp' ? 1 : formatShare[s.format])), aim = $derived(s.format === 'gif' || s.format === 'webp' ? rate : aimBelow(info.bitrate, info.codec, s.format, s.quality)), limited = $derived(editor.settings.neverLarger && rate > aim);
-  /** Bits a second the sound will take. */
-  const heard = $derived((clip.mute || !info.sound) && !editor.view(item).music.length ? 0 : s.soundRate ?? soundRateFor(s.quality, null));
+  const info = $derived(item.video!.info), clip = $derived(editor.view(item).clip), range = $derived(player.range(item));
   const setClip = (change: Partial<Clip>) => editor.edit(`clip-${Object.keys(change)}`, (d, i) => (i === item ? { ...d, clip: { ...d.clip, ...change } } : d));
   let wrong = $state('');
   function edge(name: 'start' | 'end', time: number | null) {

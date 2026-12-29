@@ -4,7 +4,7 @@ import { openVideo, watch } from './video-helpers';
 test('names common size limits, and the expected size of a quality', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
   await smaller(page);
-  await expect(page.getByText(/^Usually about [\d.]+ (KB|MB), .* The original is 359 KB\.$/)).toBeVisible();
+  await expect(page.getByText(/^At most about [\d.]+ (KB|MB), .* The original is 359 KB\.$/)).toBeVisible();
   await page.getByLabel('Under a file size').check();
   await page.getByRole('button', { name: 'WhatsApp, 16 MB' }).click();
   await expect(page.getByLabel('Largest size in MB')).toHaveValue('16');

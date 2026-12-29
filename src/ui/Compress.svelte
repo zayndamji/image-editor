@@ -4,7 +4,7 @@
   import { fileSize, formatName, type Output } from '../lib/files';
   import { layout } from '../lib/layout';
   import { outputTime, resultSeconds } from '../lib/playlist';
-  import { aimBelow, defaultVideoSettings, formatShare, soundRateFor, videoBitrate, videoSetups } from '../lib/video';
+  import { aimBelow, defaultVideoSettings, formatShare, shareOfOriginal, soundRateFor, videoBitrate, videoSetups } from '../lib/video';
   import MakeRow from './MakeRow.svelte';
   import { player } from './player.svelte';
   import Slider from './Slider.svelte';
@@ -22,17 +22,19 @@
     else editor.choose({ smaller: true, ...(video ? { video: { ...v, mode: next } } : { mode: next }) });
   }
   /** A kind of file that is usually much smaller, offered when the present one is not it. */
-  const better = $derived(item.blank || moving || s.convert ? null : video ? (to === 'webm' ? null : ['WebM', 'about 40% smaller than MP4', { video: { ...v, format: 'webm' } }] as const) : to === 'avif' || to === 'gif' ? null : ['AVIF', 'the smallest for photos', { format: 'avif' }] as const);
+  const better = $derived(item.blank || moving || s.convert ? null : video ? (to === 'webm' ? null : ['WebM', 'usually smaller than MP4 at the same quality', { video: { ...v, format: 'webm' } }] as const) : to === 'avif' || to === 'gif' ? null : ['AVIF', 'the smallest for photos', { format: 'avif' }] as const);
 
   // Videos only
   const setup = $derived(videoSetups.find((p) => p.quality === v.quality)), out = $derived(layout(item.doc, item.w, item.h).out), clip = $derived(editor.view(item).clip);
   const length = $derived(video ? resultSeconds(clip, video.info.duration) : 0);
-  /** Bits a second the picture and the sound will usually take. */
+  /** Bits a second it will take. */
   const rate = $derived.by(() => {
     if (!video || moving) return 0;
     const { format } = resolve(s, item, item.doc).video, share = formatShare[format as keyof typeof formatShare], usual = videoBitrate(v.quality, out.w, out.h, video.info.fps) * share;
+    // The most it may take. How much of that a video needs depends on how detailed it is.
+    const most = to === 'webm' ? video.info.bitrate * shareOfOriginal(v.quality) : aimBelow(video.info.bitrate, video.info.codec, format as keyof typeof formatShare, v.quality);
     const heard = (clip.mute || !video.info.sound) && !editor.view(item).music.length ? 0 : v.soundRate ?? soundRateFor(v.quality, null);
-    return (s.neverLarger ? Math.min(usual, aimBelow(video.info.bitrate, video.info.codec, format as keyof typeof formatShare, v.quality)) : usual) + heard;
+    return s.neverLarger ? most : usual + heard;
   });
   let trying = $state(false), tryNote = $state(''), stopTry: AbortController | null = null;
   /** Compresses three seconds from where the video is, to see the quality and tell the size of the whole. */
@@ -70,7 +72,7 @@
     <div class="setups" role="group" aria-label="Ready-made qualities">{#each videoSetups as p}<button aria-pressed={setup === p} onclick={() => editor.setVideo({ quality: p.quality })}>{p.name}</button>{/each}</div>
     {#if setup}<p class="soft">{setup.note}</p>{/if}
     <Slider label="Quality" normal={defaultVideoSettings.quality} value={v.quality} min={1} max={100} onchange={(quality) => editor.setVideo({ quality })} />
-    {#if !item.blank}<p class="soft">{`Usually about ${fileSize((rate * length) / 8)}, and less for a calm video. The original is ${fileSize(item.size)}.`}</p>{/if}
+    {#if !item.blank}<p class="soft">{`${s.neverLarger ? 'At most' : 'Usually'} about ${fileSize((rate * length) / 8)}, and less for a calm video. The original is ${fileSize(item.size)}.`}</p>{/if}
     {#if length > 6 && !item.working}
       {#if trying}<button onclick={() => stopTry?.abort()}>Stop trying, {Math.round(item.progress * 100)}%</button>
       {:else}<button onclick={tryPart} disabled={item.blank}>Try 3 seconds from here</button>{/if}
