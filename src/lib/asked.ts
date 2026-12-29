@@ -32,7 +32,7 @@ export function resolve(s: Settings, source: Source, doc: Doc): Settings {
     const { info } = source.video, format = converts(s, true) ? s.video.format : info.kind;
     if (smaller) return { ...s, video: { ...s.video, format, mode: s.video.mode === 'size' ? 'size' : 'quality' } };
     const copy = format === to && to !== 'gif' && to !== 'webp' && canCopy(info, to as VideoFormat) && !doc.music.length && keepsKind(doc, info.duration);
-    return { ...s, neverLarger: true, video: { ...s.video, format, mode: copy ? 'copy' : 'quality', quality: high.video, rate: null, soundRate: null } };
+    return { ...s, smaller: false, neverLarger: false, video: { ...s.video, format, mode: copy ? 'copy' : 'quality', quality: high.video, rate: null, soundRate: null } };
   }
   const format = to as Output;
   if (smaller) return { ...s, format };

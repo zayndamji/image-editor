@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { detectFormat, outputName } from '../../src/lib/files';
 import { hdrCorrection } from '../../src/lib/hdr';
-import { aimBelow, av1Crf, av1Preset, clipRange, timeLeftText, containSize, evenSize, nextBitrate, nextQuantizer, noClip, quantizerFor, soundRateFor, readTime, timeText, videoBitrate } from '../../src/lib/video';
+import { aimBelow, av1Crf, av1Preset, clipRange, timeLeftText, containSize, evenSize, nextBitrate, nextQuantizer, noClip, quantizerFor, roomToConvert, soundRateFor, readTime, timeText, videoBitrate } from '../../src/lib/video';
 
 const bytes = (...parts: (string | number[])[]) =>
   new Uint8Array(parts.flatMap((p) => (typeof p === 'string' ? [...p].map((c) => c.charCodeAt(0)) : p)));
@@ -131,4 +131,9 @@ describe('the slow encoder', () => {
     expect(timeLeftText(200)).toBe('about 3 min left');
     expect(timeLeftText(7300)).toBe('about 2 hours left');
   });
+});
+
+it('converting alone has room to keep the look of the original', () => {
+  expect(roomToConvert(4e6, 'avc', 'webm')).toBe(6e6);
+  expect(roomToConvert(6e6, 'vp9', 'mp4')).toBeCloseTo(15e6, -3); // H.264 needs more for the same look
 });

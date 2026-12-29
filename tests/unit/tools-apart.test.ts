@@ -22,6 +22,7 @@ test('a video is copied into another kind of file where it fits, and else made a
   const to = (format: Settings['video']['format']): Settings => ({ ...none, convert: true, video: { ...none.video, format } });
   expect(resolve(to('mp4'), mov, defaultDoc).video.mode).toBe('copy');
   expect(resolve(to('webm'), mov, defaultDoc).video).toMatchObject({ mode: 'quality', quality: 85 });
+  expect(resolve(to('webm'), mov, defaultDoc)).toMatchObject({ smaller: false, neverLarger: false });
   expect(resolve(to('mp4'), mov, { ...defaultDoc, clip: { ...defaultDoc.clip, speed: 200 } }).video.mode).toBe('quality');
   expect(canCopy({ ...info, sound: 'pcm-s16' }, 'mp4')).toBe(false);
   expect(resolve({ ...none, smaller: true }, mov, defaultDoc).video.format).toBe('mov');

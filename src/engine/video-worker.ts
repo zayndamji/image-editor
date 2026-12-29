@@ -15,11 +15,12 @@ import { gain, Resampler, Stretcher, type Channels } from '../lib/sound';
 import { SceneFinder, sceneSize } from '../lib/scenes';
 import { measure, pyramid, type Grey } from '../lib/steady';
 import { slideshowSeconds } from '../lib/slides';
-import { aimBelow, av1Crf, containSize, evenSize, formatShare, nextBitrate, nextQuantizer, poorest, quantizerFor, shareOfOriginal, soundRateFor, videoBitrate, type VideoInfo } from '../lib/video';
+import { aimBelow, av1Crf, containSize, evenSize, formatShare, nextBitrate, nextQuantizer, poorest, quantizerFor, roomToConvert, shareOfOriginal, soundRateFor, videoBitrate, type VideoInfo } from '../lib/video';
 import rampHlg from './ramp-hlg.mp4?inline';
 import rampHlgAvc from './ramp-hlg-h264.mp4?inline';
 import rampPq from './ramp-pq.mp4?inline';
 import rampPqAvc from './ramp-pq-h264.mp4?inline';
+import { neededRate } from './detail';
 import { obeysQuantizer } from './quantizer';
 import { writeSlides } from './slides';
 import { quietSpans, samplesOf, SoundReader, soundSeconds } from './sound-reader';
@@ -102,6 +103,19 @@ async function open(job: Of<'open'>, size: number): Promise<VideoOpened> {
   const picture = framePainter(defaultDoc, w, h, small, info)(first, 0);
   first.close();
   return { w, h, info, poster: picture.transferToImageBitmap() };
+}
+/** Three stretches of about half a second of the finished picture, spread over the video, to see how detailed it is. */
+function samplesOfPicture(track: InputVideoTrack, paint: ReturnType<typeof framePainter>, steps: Step[], seconds: number, speed: number) {
+  return [1 / 6, 1 / 2, 5 / 6].map(async function* (part) {
+    const { time } = placeAt(steps, speed, seconds * part);
+    let n = 0;
+    for await (const sample of new VideoSampleSink(track).samples(Math.max(await track.getFirstTimestamp(), time))) {
+      const frame = new VideoFrame(paint(sample, time), { timestamp: 0 });
+      sample.close();
+      yield frame;
+      if (++n === 16) return;
+    }
+  });
 }
 async function firstFrame(track: InputVideoTrack) {
   const sample = await new VideoSampleSink(track).getSample(await track.getFirstTimestamp());
@@ -563,6 +577,7 @@ async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade>
   const slow = format === 'smallest';
   const steady = slow || (codec !== 'avc' && (await obeysQuantizer(codec)));
   const own = info.sound && !laid.length ? await input.getPrimaryAudioTrack() : null, had = own ? (await own.computePacketStats(200)).averageBitrate : null;
+  const onlyConverts = settings?.smaller === false;
   let soundRate = silent ? 0 : s?.soundRate ?? soundRateFor(quality, had), rate: number, lowered = false;
   if (s?.mode === 'size') {
     const total = (limit * 8 * 0.98) / seconds;
@@ -571,9 +586,12 @@ async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade>
     const k = Math.sqrt(rate / (size.w * size.h * fps * poorest * formatShare[format]));
     if (s.shrink && k < 1) { size = evenSize({ w: Math.max(160, size.w) * k, h: Math.max(160, size.h) * k }); lowered = true; }
   } else {
-    rate = bits(quality);
+    // H.264 encoders ignore a quantizer, so how much data the look needs is found out with VP9, on a few short stretches.
+    const needed = codec === 'avc' && (await obeysQuantizer('vp9')) ? await neededRate(samplesOfPicture(track, framePainter(doc, w, h, size, info), steps, seconds, doc.clip.speed), { ...size, fps, quantizer: quantizerFor(quality), keyEvery: keyFrameInterval }) : null;
+    rate = needed === null ? bits(quality) : Math.max(needed / formatShare.webm, bits(quality) / 4);
     // The original may be in a format that needs fewer bits, so following a very low rate would ruin the picture.
-    if (settings?.neverLarger ?? true) rate = Math.min(rate, Math.max(s ? aimBelow(sourceRate, info.codec, format, quality) : sourceRate, bits(15)));
+    if (onlyConverts) rate = Math.min(rate, roomToConvert(sourceRate, info.codec, format));
+    else if (settings?.neverLarger ?? true) rate = Math.min(rate, Math.max(s ? aimBelow(sourceRate, info.codec, format, quality) : sourceRate, bits(15)));
   }
   rate = Math.round(rate); // encoders refuse fractions
   // The first guess for a file size is the quality that usually needs this many bits.
@@ -589,7 +607,7 @@ async function convert(job: Of<'convert'>, fileSize: number): Promise<VideoMade>
   const begin = trim ? trim.start : Math.max(0, await input.getFirstTimestamp()); // a conversion counts from here
   const draw = paint && ((sample: VideoSample) => paint(sample, begin + sample.timestamp));
   // Steady quality can come out larger than the original, which most people don't want, so that is a limit too.
-  const ceiling = limit === Infinity && steady && (settings?.neverLarger ?? true) ? (sourceRate * shareOfOriginal(quality) * seconds) / 8 : limit;
+  const ceiling = limit < Infinity || !steady ? limit : onlyConverts ? (roomToConvert(sourceRate, info.codec, format) * seconds) / 8 : settings?.neverLarger ?? true ? (sourceRate * shareOfOriginal(quality) * seconds) / 8 : limit;
   const tries: (VideoMade & { size: number; q: number })[] = [], most = limit < Infinity ? 5 : ceiling < Infinity ? 3 : 1;
   const anySize = () => tries.filter((t) => t.size <= limit).sort((a, b) => (limit === Infinity ? a.size - b.size : b.size - a.size))[0];
   for (let attempt = 0; attempt < most; attempt++) {

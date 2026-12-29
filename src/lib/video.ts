@@ -101,6 +101,15 @@ export function aimBelow(original: number, codec: string, format: keyof typeof f
   return Math.min(original, ((original * formatShare[format]) / had) * shareOfOriginal(quality));
 }
 
+/**
+ * The most bits per second for a video that is only converted: half as many again as the original's, in what the new
+ * format needs for the same look. More would only store the flaws of the original.
+ */
+export function roomToConvert(original: number, codec: string, format: keyof typeof formatShare) {
+  const had = ({ vp9: 0.6, hevc: 0.6, av1: 0.5 } as Record<string, number>)[codec] ?? 1;
+  return original * 1.5 * Math.max(1, formatShare[format] / had);
+}
+
 /** Bits per second for H.264. Larger pictures and higher frame rates need fewer bits for each pixel. */
 export function videoBitrate(quality: number, w: number, h: number, fps: number) {
   const pixels = w * h, perPixel = 0.012 * Math.exp((quality / 100) * 3.2) * (2_073_600 / pixels) ** 0.15;
