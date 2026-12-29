@@ -9,8 +9,8 @@
 
   /** One field at the top for everything the app can do: tools, edits, settings, actions and open files. */
   let { mac, choose }: { mac: boolean; choose: () => void } = $props();
-  let query = $state(''), at = $state(0), left = $state(0), wide = $state(620), asking = $state.raw<Command | null>(null), done = $state.raw<Command | null>(null);
-  let box = $state<HTMLDialogElement>(), bar = $state<HTMLButtonElement>(), field = $state<HTMLInputElement>(), clear: ReturnType<typeof setTimeout> | undefined;
+  let query = $state(''), at = $state(0), asking = $state.raw<Command | null>(null), done = $state.raw<Command | null>(null);
+  let box = $state<HTMLDialogElement>(), field = $state<HTMLInputElement>(), clear: ReturnType<typeof setTimeout> | undefined;
   const typed = $derived(query.trim());
   /** The groups to list. While a value is asked for, only what that value would do. */
   const groups = $derived.by(() => {
@@ -24,10 +24,6 @@
   $effect(() => { if (tabs.commands) document.getElementById(`command-${at}`)?.scrollIntoView({ block: 'nearest' }); });
   $effect(() => {
     if (!tabs.commands || !box || box.open) return;
-    // Right over the field it grows out of, as far as the window allows.
-    const r = bar?.getBoundingClientRect(), room = innerWidth;
-    wide = Math.min(620, room - 16);
-    left = Math.max(8, Math.min(room - wide - 8, r && r.width > 60 ? r.left + r.width / 2 - wide / 2 : (room - wide) / 2));
     query = '';
     asking = null;
     box.showModal();
@@ -54,25 +50,26 @@
 </script>
 
 <div class="holder">
-  <button class="bar" bind:this={bar} aria-haspopup="dialog" aria-expanded={tabs.commands} aria-label="Search or type a command" title="Search or type a command ({key})" onclick={() => (tabs.commands = true)}>
+  <button class="bar" aria-haspopup="dialog" aria-expanded={tabs.commands} aria-label="Search or type a command" title="Search or type a command ({key})" onclick={() => (tabs.commands = true)}>
     <Search size={16} strokeWidth={1.75} /><span>Search or type a command</span><kbd>{key}</kbd>
   </button>
   <!-- What was just done takes the field's place for a moment. -->
   <div class={['done', { on: done }]} role="status">{#if done}<Check size={16} /><span>{done.name}</span>{#if done.undo}<button aria-label="Undo that" onclick={() => { undoLast(); done = null; }}>Undo</button>{/if}{/if}</div>
 </div>
 
-<dialog bind:this={box} aria-label="Commands" style:left="{left}px" style:width="{wide}px" onclose={() => (tabs.commands = false)} onclick={(e) => { if (e.target === box) box!.close(); }}>
+<dialog bind:this={box} aria-label="Commands" onclose={() => (tabs.commands = false)} onclick={(e) => { if (e.target === box) box!.close(); }}>
   {#if tabs.commands}
   <div class="inside">
     <div class="field">
-      {#if asking}{const Icon = $derived(asking.icon)}<Icon size={18} strokeWidth={1.75} /><b>{asking.name}</b>{:else}<Search size={18} strokeWidth={1.75} />{/if}
+      {#if asking}{const Icon = $derived(asking.icon)}<Icon size={18} strokeWidth={1.75} /><b>{asking.name}</b>{:else}<Search size={22} strokeWidth={1.75} />{/if}
       <input bind:this={field} bind:value={query} type="text" role="combobox" aria-label={asking ? `${asking.name}, ${asking.ask!.hint}` : 'Search or type a command'} aria-expanded={list.length > 0} aria-controls="commands" aria-autocomplete="list" aria-activedescendant={list.length ? `command-${at}` : undefined}
         placeholder={asking ? asking.ask!.hint : 'Try “webp”, “under 500 kb” or “dark”'} autocomplete="off" autocapitalize="off" spellcheck="false" onkeydown={keys}>
       <button class="icon" aria-label="Close" onclick={() => box!.close()}><X size={18} /></button>
     </div>
-    <div class="list" id="commands" role="listbox" aria-label="Commands">
+    <div class={['list', { columns: groups.length > 1 }]} id="commands" role="listbox" aria-label="Commands">
       {#each groups as g, n (g.name)}
         {const before = $derived(groups.slice(0, n).reduce((sum, x) => sum + x.list.length, 0))}
+        <div class="part" role="group" aria-label={g.name || undefined}>
         {#if g.name}<h2>{g.name}</h2>{/if}
         {#each g.list as c, i (c.id + c.name)}
           {const Icon = $derived(c.icon)}
@@ -84,6 +81,7 @@
             {#if c.now}<span class="now">{c.now}</span>{/if}{#if c.keys}<kbd>{c.keys}</kbd>{/if}
           </div>
         {/each}
+        </div>
       {/each}
     </div>
     {#if asking && typed && !list.length}<p class="none">That doesn’t fit here. Type {asking.ask!.hint}.</p>
@@ -94,27 +92,29 @@
 </dialog>
 
 <style>
-  .holder { position: relative; flex: 0 1 380px; min-width: 40px; margin: 0 auto; }
-  .bar { display: flex; align-items: center; gap: 8px; width: 100%; height: 30px; padding: 0 8px 0 10px; color: var(--soft); text-align: left; } .bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bar :global(svg) { flex: none; }
+  .holder { position: relative; min-width: 0; }
+  .bar { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 10px 0 12px; border-radius: 6px; color: var(--soft); text-align: left; } .bar span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bar :global(svg) { flex: none; }
   kbd { font: inherit; font-size: 12px; color: var(--soft); white-space: nowrap; }
-  .done { position: absolute; inset: 0; display: none; align-items: center; gap: 8px; padding: 0 4px 0 10px; border: 1px solid var(--edge); border-radius: 4px; background: var(--panel); } .done.on { display: flex; }
+  .done { position: absolute; inset: 0; display: none; align-items: center; gap: 8px; padding: 0 4px 0 12px; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); } .done.on { display: flex; }
   .done span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .done :global(svg) { flex: none; color: var(--accent); } .done button { border: 0; background: none; color: var(--accent); padding: 2px 8px; }
 
-  dialog { position: fixed; top: 6px; margin: 0; padding: 0; max-width: none; max-height: calc(100dvh - 12px); border: 1px solid var(--edge); border-radius: 8px; background: var(--panel); color: inherit; box-shadow: 0 12px 32px #0004; overflow: hidden; }
-  dialog::backdrop { background: #0003; }
-  .inside { display: flex; flex-direction: column; max-height: min(560px, calc(100dvh - 14px)); }
-  .field { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 16px; border-bottom: 1px solid var(--line); } .field :global(svg) { flex: none; color: var(--soft); } .field b { font-weight: 600; white-space: nowrap; }
-  .field input { flex: 1; min-width: 0; border: 0; background: none; padding: 8px 0; font-size: 16px; } .field input:focus { outline: none; }
-  .list { overflow: auto; padding: 6px 0; min-height: 0; } .list:empty { display: none; }
-  h2 { font-size: 12px; font-weight: 400; color: var(--soft); margin: 8px 16px 4px; }
-  .row { display: flex; align-items: center; gap: 12px; padding: 8px 16px; min-height: 38px; cursor: pointer; } .row > :global(svg) { flex: none; color: var(--soft); }
-  .row[aria-selected='true'] { background: var(--hover); box-shadow: inset 3px 0 0 var(--accent); } .row[aria-selected='true'] > :global(svg) { color: var(--accent); }
+  /* Open, it is a sheet over the full width of the window. Everything in it lines up with one centred column. */
+  dialog { --side: max(24px, calc(50% - 440px)); position: fixed; inset: 0 0 auto; width: 100%; max-width: none; max-height: 100dvh; margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--edge); background: var(--panel); color: inherit; box-shadow: 0 16px 40px #0003; overflow: hidden; }
+  dialog::backdrop { background: #0005; }
+  .inside { display: flex; flex-direction: column; max-height: min(680px, 100dvh); }
+  .field { display: flex; align-items: center; gap: 14px; padding: 12px var(--side); border-bottom: 1px solid var(--line); } .field > :global(svg) { flex: none; color: var(--soft); } .field b { font-size: 20px; font-weight: 600; white-space: nowrap; }
+  .field input { flex: 1; min-width: 0; border: 0; background: none; padding: 8px 0; font-size: 22px; } .field input:focus { outline: none; }
+  .list { overflow: auto; padding: 14px calc(var(--side) - 12px); min-height: 0; } .list:empty { display: none; }
+  .columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0 20px; align-items: start; }
+  h2 { font-size: 13px; font-weight: 600; margin: 0 12px 6px; }
+  .row { display: flex; align-items: center; gap: 14px; padding: 9px 12px; min-height: 42px; border-radius: 4px; cursor: pointer; scroll-margin: 14px; } .row > :global(svg) { flex: none; color: var(--soft); }
+  .row[aria-selected='true'] { background: var(--hover); } .row[aria-selected='true'] > :global(svg) { color: var(--accent); }
   .name { flex: 1; min-width: 0; overflow-wrap: anywhere; } small { display: block; color: var(--soft); } .now { color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .off { cursor: default; color: var(--soft); }
-  .none { margin: 0; padding: 14px 16px; color: var(--soft); }
-  .help { display: flex; gap: 18px; margin: 0; padding: 8px 16px; border-top: 1px solid var(--line); color: var(--soft); font-size: 12px; } .help kbd { margin-right: 4px; }
+  .none { margin: 0; padding: 18px var(--side); color: var(--soft); }
+  .help { display: flex; gap: 22px; margin: 0; padding: 10px var(--side); border-top: 1px solid var(--line); color: var(--soft); font-size: 12px; } .help kbd { margin-right: 4px; }
   @media (pointer: coarse) { .help { display: none; } }
-  @media (max-width: 1100px) { .bar kbd { display: none; } }
-  /* Too little room for the words, so only the icon stays. */
-  @media (max-width: 960px) { .holder { flex: none; margin: 0; } .bar { width: 38px; height: 34px; padding: 0; justify-content: center; border-color: transparent; background: none; } .bar span { display: none; } .done.on { position: fixed; inset: 0 0 auto; height: 41px; border-width: 0 0 1px; border-radius: 0; padding: 0 8px 0 16px; z-index: 3; } }
+  /* Too little room for the words beside the kinds of file, so only the icon stays. */
+  @media (max-width: 1099.98px) { .bar { width: 38px; padding: 0; justify-content: center; border-color: transparent; background: none; } .bar span, .bar kbd { display: none; } .done.on { position: fixed; inset: 0 0 auto; height: 45px; border-width: 0 0 1px; border-radius: 0; padding: 0 8px 0 16px; z-index: 3; } }
+  @media (max-width: 800px) { dialog { --side: 16px; } .inside { max-height: 100dvh; } .field { gap: 10px; padding-block: 6px; } .field input { font-size: 17px; } .field b { font-size: 16px; } .columns { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); row-gap: 14px; } .list { padding-inline: 4px; } }
 </style>

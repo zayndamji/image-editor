@@ -301,5 +301,6 @@ export function start(mac: boolean, choose: () => void): { name: string; list: C
   const every = [...values(), ...quick(), ...actions(mac, choose), ...toolCommands()], byId = new Map(every.map((c) => [c.id, c]));
   const recent = recentIds().map((id) => byId.get(id)).filter((c) => !!c && !c.off).slice(0, 3) as Command[];
   const open = store().items.length > 0, ideas = (open ? usual[tabs.now] : ['open', ...usual[tabs.now], 'theme dark']).map((id) => byId.get(id)).filter((c) => !!c && !c.off && !recent.includes(c)).slice(0, 6) as Command[];
-  return [{ name: 'Recent', list: recent }, { name: 'Suggestions', list: ideas }].filter((g) => g.list.length);
+  const places = every.filter((c) => c.id.startsWith('tab ') && !recent.includes(c));
+  return [{ name: 'Recent', list: recent }, { name: 'Suggestions', list: ideas }, { name: 'Go to', list: places.map((c) => ({ ...c, name: c.name.replace(/^Go to /, '') })) }].filter((g) => g.list.length);
 }

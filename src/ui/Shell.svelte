@@ -4,7 +4,9 @@
   import Plus from '@lucide/svelte/icons/plus';
   import X from '@lucide/svelte/icons/x';
   import { about } from './about';
+  import { flip } from 'svelte/animate';
   import { groups, usual } from './groups';
+  import { arrive, calm, glide } from './motion';
   import { toolIcons } from './icons';
   import { tabs } from './tabs.svelte';
 
@@ -33,6 +35,9 @@
   /** The usual tools, and the open one if it is another. */
   const near = $derived(usual[tabs.now].includes(tool) ? usual[tabs.now] : [...usual[tabs.now], tool]);
   const hidden = $derived(tools.some((t) => !near.includes(t.id) && used?.(t.id)));
+  const slide = glide('[data-tool][aria-current=true]');
+  let panel = $state<HTMLElement>(), before: string | undefined;
+  $effect(() => { const now = home ? undefined : tool; if (now && before && now !== before) arrive(panel); before = now; });
   const byId = $derived(new Map<string, T>(tools.map((t) => [t.id, t])));
   function pick(id: T['id']) { tool = id; tabs.picked[tabs.now] = true; close(); }
   function close() { tabs.list = false; }
@@ -66,7 +71,7 @@
   <nav aria-label="Tools">
     {#if !home}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="rail" onkeydown={(e) => walk(e)}>
+    <div class="rail" onkeydown={(e) => walk(e)} {@attach (node) => { void tool; void near; slide(node); }}>
       {#each near as id (id)}
         {const t = $derived(byId.get(id)!)}
         {const Icon = $derived(icons[id])}
@@ -92,7 +97,7 @@
   {#if !home}
   <aside aria-label="Options" id="options" tabindex="-1">
     <header><h2>{current.name}</h2>{@render action?.()}</header>
-    <div class={['options', { waiting }]}>
+    <div class={['options', { waiting }]} bind:this={panel}>
       {@render options()}
       {#if waiting}<div class="open"><button class="main" onclick={onmore}>{waiting}</button><p class="soft">What you set here is used on it.</p></div>{/if}
     </div>
@@ -107,7 +112,7 @@
     {#if files.length || tabs.opening}
       <div class="files" aria-label="Open files" role="group">
         {#each files as f (f.id)}
-          <div class={['file', { selected: f.id === chosen }]} {@attach (node) => { if (f.id === chosen) node.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }}>
+          <div class={['file', { selected: f.id === chosen }]} animate:flip={{ duration: calm() ? 0 : 140 }} {@attach (node) => { if (f.id === chosen) node.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }}>
             <button class="show" aria-pressed={f.id === chosen} onclick={() => onselect(f.id)}>
               {#if f.thumb !== undefined}<img src={f.thumb} alt="">{/if}<span><b>{f.name}</b><small>{f.note}</small></span>
             </button>
@@ -128,7 +133,8 @@
   .rail { grid-area: rail; overflow: auto; scrollbar-width: none; border-right: 1px solid var(--line); padding: 6px 0; }
   .rail button { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; width: 100%; border: 0; border-radius: 0; background: none; text-align: center; font-size: 12px; line-height: 1.2; padding: 9px 2px 8px; color: var(--soft); }
   .rail button:hover { background: var(--hover); color: var(--text); } .rail button:focus-visible { outline-offset: -2px; }
-  .rail button[aria-current='true'] { color: var(--accent); background: var(--hover); box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
+  .rail button[aria-current='true'] { color: var(--accent); background: var(--hover); font-weight: 600; }
+  .rail button[aria-current='true']::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--accent); }
   .rail .every { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 12px; } .rail .every[aria-expanded='true'] { color: var(--text); background: var(--hover); }
   .used { position: absolute; top: 6px; left: calc(50% + 12px); width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
   .list { grid-area: options; z-index: 1; display: flex; flex-direction: column; }
@@ -168,7 +174,7 @@
   /* On phones the picture is on top and the groups are at the bottom, under the thumb. */
   @media (max-width: 800px) {
     .shell { grid-template: 'work' minmax(180px, 1fr) 'options' minmax(0, 36dvh) 'rail' auto / minmax(0, 1fr); }
-    .rail { display: flex; padding: 0; border-right: 0; border-top: 1px solid var(--line); } .rail button { flex: 1 0 58px; min-height: 54px; padding: 7px 2px; font-size: 11px; } .rail button[aria-current='true'] { box-shadow: inset 0 2px 0 var(--accent); }
+    .rail { display: flex; padding: 0; border-right: 0; border-top: 1px solid var(--line); } .rail button { flex: 1 0 58px; min-height: 54px; padding: 7px 2px; font-size: 11px; } .rail button[aria-current='true']::before { inset: 0 0 auto; width: auto; height: 2px; }
     .rail .every { position: sticky; right: 0; background: var(--panel); border-top: 0; border-left: 1px solid var(--line); margin: 0; padding-top: 7px; }
     .list, aside { border-right: 0; }
     .shell.all, .shell.home.all { grid-template: 'options' minmax(0, 1fr) 'rail' auto / minmax(0, 1fr); } .all aside, .all .work { display: none; } .row { padding-block: 9px; }

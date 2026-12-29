@@ -46,3 +46,17 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; } legend { padding: 0
 /* Read out by screen readers, but not shown. */
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (pointer: coarse) { button, select, input[type='number'], input[type='search'], input[type='text'], input[type='url'], input[type='password'], input[type='email'], input[type='tel'], input[type='datetime-local'] { min-height: 40px; } input, select, textarea { font-size: 16px; } .check, fieldset label { min-height: 40px; align-items: center; } .icon { width: 40px; height: 40px; } }
+
+/* Movement is short and only where something changed. It is off for people who asked their device for less. */
+:root { --quick: 110ms; --ease: cubic-bezier(0.2, 0, 0, 1); }
+@media (prefers-reduced-motion: no-preference) {
+  button, .file, select, input { transition: background-color var(--quick), border-color var(--quick), color var(--quick), box-shadow var(--quick); }
+  button:active:not(:disabled), .file:active { transition-duration: 0ms; background-color: var(--hover); } button.main:active:not(:disabled) { background-color: color-mix(in srgb, var(--accent) 82%, var(--text)); }
+  dialog[open], .list > .tools, .work > .message { transition: opacity 140ms var(--ease), translate 140ms var(--ease); }
+  dialog[open]::backdrop { transition: opacity 140ms; }
+  @starting-style {
+    dialog[open] { opacity: 0; translate: 0 -8px; } dialog[open]::backdrop { opacity: 0; }
+    .list > .tools { opacity: 0; translate: -8px 0; } .work > .message { opacity: 0; translate: 0 6px; }
+  }
+  details::details-content { transition: opacity 140ms; } details:not([open])::details-content { opacity: 0; }
+}

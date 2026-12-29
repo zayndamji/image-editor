@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MediaQuery } from 'svelte/reactivity';
   import { releaseEffects } from '../engine/effects-gl';
   import { releasePreview } from '../engine/pool';
   import { detectFormat, fileSize, imageFromText } from '../lib/files';
@@ -9,6 +10,7 @@
   import { pdfs } from './pdfs.svelte';
   import PdfTab from './PdfTab.svelte';
   import PictureTab from './PictureTab.svelte';
+  import { arrive, glide } from './motion';
   import { player } from './player.svelte';
   import Settings from './Settings.svelte';
   import CommandBar from './CommandBar.svelte';
@@ -37,11 +39,15 @@
     text: 'text/*,.txt,.md,.csv,.json,.srt,.vtt,.log,.xml,.yml,.yaml,.ini',
     pdf: 'application/pdf,.pdf,image/*,.heic,.heif,.avif,.jxl,.tif,.tiff',
   };
-  const choose = () => picker.click();
+  const choose = () => picker.click(), mark = glide('[aria-selected=true]');
+  let main = $state<HTMLElement>(), shown = tabs.now;
+  $effect(() => { if (tabs.now !== shown) { shown = tabs.now; arrive(main, 0, 0); } });
+  /** Room for the kinds of file in a column at the side. Otherwise they are a strip on top, which scrolls. */
+  const wide = new MediaQuery('min-width: 1100px');
   draft.start();
 
   function tabKeys(e: KeyboardEvent) {
-    const at = names.indexOf(tabs.now), next = ({ ArrowRight: at + 1, ArrowLeft: at - 1 + names.length, Home: 0, End: names.length - 1 } as Record<string, number>)[e.key];
+    const at = names.indexOf(tabs.now), next = ({ ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1 + names.length, ArrowUp: at - 1 + names.length, Home: 0, End: names.length - 1 } as Record<string, number>)[e.key];
     if (next === undefined) return;
     e.preventDefault();
     go(names[next % names.length]);
@@ -117,37 +123,51 @@
 
 <div class={['app', { over }]}>
   <p class="unseen" role="status">{said}</p>
+  <div class="kinds" role="tablist" aria-label="Kind of file" aria-orientation={wide.current ? 'vertical' : 'horizontal'} tabindex="-1" onkeydown={tabKeys} {@attach (node) => { void tabs.now; mark(node); }}>
+    {#each names as tab}
+      {const Icon = $derived(tabIcons[tab])}
+      <button role="tab" id="tab-{tab}" aria-controls="editor" aria-selected={tabs.now === tab} tabindex={tabs.now === tab ? 0 : -1} onclick={() => go(tab)}
+        {@attach (node) => { if (tabs.now === tab) node.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }}><Icon size={20} strokeWidth={1.75} /><span>{tabNames[tab]}{#if count(tab)}<small>{` ${count(tab)}`}</small>{/if}</span></button>
+    {/each}
+  </div>
   <header>
     <h1>Media editor</h1>
-    <div class="tabs" role="tablist" aria-label="Kind of media" tabindex="-1" onkeydown={tabKeys}>
-      {#each names as tab}
-        {const Icon = $derived(tabIcons[tab])}
-        <button role="tab" id="tab-{tab}" aria-controls="editor" aria-selected={tabs.now === tab} tabindex={tabs.now === tab ? 0 : -1} onclick={() => go(tab)}><Icon size={17} strokeWidth={1.75} /><span>{tabNames[tab]}{#if count(tab)}<small>{` ${count(tab)}`}</small>{/if}</span></button>
-      {/each}
-    </div>
     <CommandBar {mac} {choose} />
+    <div class="actions">
     <button class="files" aria-label="Open files" title="Open files ({mac ? '⌘O' : 'Ctrl+O'})" onclick={choose}><FolderOpen size={17} strokeWidth={1.75} />Open</button>
     <button class="icon" aria-label="Settings" title="Settings and keyboard shortcuts" onclick={() => (tabs.panel = 'settings')}><SettingsIcon size={19} strokeWidth={1.75} /></button>
+    </div>
   </header>
   <Settings bind:open={tabs.panel} {mac} />
   <ZipWindow />
   <Converting />
-  <main>{#if tabs.now === 'audio'}<AudioTab {choose} />{:else if tabs.now === 'text'}<TextTab {choose} />{:else if tabs.now === 'pdf'}<PdfTab {choose} />{:else}{#key tabs.now}<PictureTab {choose} />{/key}{/if}</main>
+  <main bind:this={main}>{#if tabs.now === 'audio'}<AudioTab {choose} />{:else if tabs.now === 'text'}<TextTab {choose} />{:else if tabs.now === 'pdf'}<PdfTab {choose} />{:else}{#key tabs.now}<PictureTab {choose} />{/key}{/if}</main>
 </div>
 
 <style>
-  .app { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; }
-  main { display: contents; }
-  .over::after { content: 'Drop to open'; position: fixed; inset: 0; display: grid; place-items: center; font-size: 24px; background: var(--panel); opacity: 0.92; border: 3px solid var(--accent); }
-  header { display: flex; align-items: center; gap: 8px; background: var(--panel); border-bottom: 1px solid var(--line); padding-right: 12px; min-width: 0; }
-  h1 { font-size: 15px; margin: 0; padding: 0 16px; white-space: nowrap; }
-  .tabs { display: flex; align-self: stretch; min-width: 0; }
-  .tabs button { display: flex; align-items: center; gap: 7px; border: 0; border-radius: 0; background: none; padding: 10px 16px 8px; border-bottom: 3px solid transparent; color: var(--soft); white-space: nowrap; }
-  .tabs button:hover { background: var(--hover); color: var(--text); }
-  .tabs button[aria-selected='true'] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
-  .tabs button:focus-visible { outline-offset: -2px; }
+  .app { display: grid; grid-template: 'top top' auto 'kinds main' minmax(0, 1fr) / 84px minmax(0, 1fr); height: 100dvh; }
+  main { grid-area: main; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-width: 0; min-height: 0; }
+  .over::after { content: 'Drop to open'; position: fixed; inset: 0; z-index: 3; display: grid; place-items: center; font-size: 24px; background: var(--panel); opacity: 0.92; border: 3px solid var(--accent); }
+  header { grid-area: top; display: grid; grid-template-columns: 1fr minmax(0, 520px) 1fr; align-items: center; gap: 8px; background: var(--panel); border-bottom: 1px solid var(--line); padding: 7px 12px; min-width: 0; }
+  .actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+  h1 { font-size: 15px; margin: 0; padding: 0 4px; white-space: nowrap; }
+  /* The kinds of file lie on the ground colour, so they don't read as more tools of the rail beside them. */
+  .kinds { grid-area: kinds; display: flex; flex-direction: column; overflow: auto; scrollbar-width: none; background: var(--stage); border-right: 1px solid var(--line); }
+  .kinds button { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 60px; padding: 6px 2px; border: 0; border-radius: 0; background: none; color: var(--soft); font-size: 13px; line-height: 1.2; white-space: nowrap; }
+  .kinds button:hover { background: var(--hover); color: var(--text); }
+  .kinds button[aria-selected='true'] { background: var(--panel); color: var(--text); font-weight: 600; }
+  .kinds button[aria-selected='true']::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--text); }
+  .kinds button:focus-visible { outline-offset: -2px; }
   .files { display: flex; align-items: center; gap: 7px; }
   small { color: var(--soft); font-weight: 400; font-variant-numeric: tabular-nums; }
+  @media (max-width: 1099.98px) {
+    .app { grid-template: 'kinds top' auto 'main main' minmax(0, 1fr) / minmax(0, 1fr) auto; }
+    h1 { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+    .kinds { flex-direction: row; background: var(--panel); border-right: 0; border-bottom: 1px solid var(--line); }
+    .kinds button { flex-direction: row; gap: 7px; min-height: 44px; padding: 8px 14px 6px; font-size: 14px; }
+    .kinds button[aria-selected='true']::before { inset: auto 0 0; width: auto; height: 3px; background: var(--accent); }
+    header { display: flex; padding-left: 8px; }
+  }
   /* On phones the open files have the button to add more. */
-  @media (max-width: 800px) { header { padding-right: 4px; gap: 0; } h1 { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); } .files, .tabs :global(svg) { display: none; } .tabs { flex: 1; } .tabs button { flex: 1; justify-content: center; padding-inline: 4px; } }
+  @media (max-width: 800px) { header { padding: 0 4px; } header, .actions { gap: 0; } .files, .kinds :global(svg) { display: none; } .kinds button { flex: 1 0 auto; padding-inline: 9px; } }
 </style>
