@@ -1,11 +1,9 @@
 import type { PdfTool } from './pdfs.svelte';
 import type { SoundTool } from './sounds.svelte';
-import type { Tab } from './tabs.svelte';
 import type { TextTool } from './texts.svelte';
-import { search, toolsFor } from './tools';
 
 // The tools of the tabs for sound, text and PDF. Those for photos and videos are in tools.ts, with the edits they own.
-/** `words` are the things people look for. Search shows the matching one next to the tool. */
+/** `words` are the things people look for. The command bar finds the tool by them. */
 interface Entry<T extends string> { id: T; name: string; short?: string; words: string[] }
 
 export const soundTools: Entry<SoundTool>[] = [
@@ -58,10 +56,3 @@ export const pdfTools: Entry<PdfTool>[] = [
   { id: 'compare', name: 'Compare two PDFs', short: 'Compare', words: ['difference', 'diff', 'changes', 'versions', 'contract', 'redline'] },
   { id: 'password', name: 'Password', words: ['unlock PDF', 'remove password', 'protect PDF', 'encrypt', 'lock'] },
 ];
-
-/** Tools in the other tabs that fit what someone looks for, the best first and at most six. */
-export function elsewhere(query: string, now: Tab) {
-  if (!query.trim()) return [];
-  const lists: [Tab, Entry<string>[]][] = [['photo', toolsFor('photo')], ['video', toolsFor('video')], ['audio', soundTools], ['text', textTools], ['pdf', pdfTools]];
-  return lists.filter(([tab]) => tab !== now).flatMap(([tab, tools]) => search(query, tools).slice(0, 3).map((found) => ({ tab, ...found }))).sort((a, b) => Number(!!a.word) - Number(!!b.word)).slice(0, 6);
-}

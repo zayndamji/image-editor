@@ -194,7 +194,7 @@ test('plays on a click, and steps, splits and leaves parts out with the keys of 
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
   const strip = (await page.locator('.strip').boundingBox())!;
   await page.mouse.click(strip.x + strip.width * 0.8, strip.y + strip.height / 2);
-  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.press('s');
   await expect(page.getByRole('checkbox', { name: /^Keep part/ })).toHaveCount(3);
   await page.mouse.click(strip.x + strip.width * 0.9, strip.y + strip.height / 2);
   await page.keyboard.press('Delete');

@@ -88,7 +88,7 @@ test('reads a code from a photo and only shows it as text', async ({ editor: pag
 test('says when a photo has no code, and finds the tool by common words', async ({ editor: page }) => {
   await open(page, { name: 'a.jpg', buffer: await picture(page, 600, 400) });
   await page.keyboard.press('/');
-  await page.getByRole('searchbox', { name: 'Find a tool' }).fill('scan a code');
+  await page.getByRole('combobox', { name: 'Search or type a command' }).fill('scan a code');
   await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Read a code' }).click();
   await page.getByRole('button', { name: 'Read codes in this image' }).click();

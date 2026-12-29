@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { defaultDoc, type Doc } from '../../src/lib/doc';
 import { layout } from '../../src/lib/layout';
 import { covers, fillHidden, tooLarge, wanted } from '../../src/lib/upscale';
-import { inUse, search } from '../../src/ui/tools';
+import { match } from '../../src/lib/requests';
+import { inUse, tools } from '../../src/ui/tools';
 
 const with_ = (scale: 1 | 2 | 4, more: Partial<Doc> = {}): Doc => ({ ...defaultDoc, upscale: { scale }, ...more });
 const crop = (x: number, y: number, w: number, h: number) => ({ ...defaultDoc.shape, crop: { x, y, w, h } });
 
 describe('AI upscaler', () => {
   it('is a tool of its own', () => {
-    expect(search('AI upscaler')[0].tool.id).toBe('upscale');
-    expect(search('upscale')[0].tool.id).toBe('upscale');
+    for (const typed of ['AI upscaler', 'upscale']) expect([...tools].sort((a, b) => match(typed, b) - match(typed, a))[0].id).toBe('upscale');
     expect(inUse('upscale', with_(2))).toBe(true);
     expect(inUse('resize', with_(2))).toBe(false);
   });

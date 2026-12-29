@@ -4,7 +4,7 @@ import { withoutPerspective } from '../lib/warp';
 export type ToolId = 'area' | 'retouch' | 'perspective' | 'distort' | 'motion' | 'bokeh' | 'denoise' | 'compress' | 'convert' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'green' | 'steady' | 'slideshow' | 'fade' | 'record' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips' | 'recolor' | 'code' | 'collage' | 'zip' | 'meta' | 'pages' | 'svg' | 'recipes';
 export interface Tool { id: ToolId; name: string; /** Fits under the icon. */ short?: string; words: string[]; for?: 'video' | 'both' }
 
-/** `words` are the things people look for. Search shows the matching one next to the tool. */
+/** `words` are the things people look for. The command bar finds the tool by them. */
 export const tools: Tool[] = [
   { id: 'compress', name: 'Compress', for: 'both', words: ['target size in MB', 'optimize', 'reduce file size', 'quality', 'target size in KB', 'number of colors', 'smaller', 'shrink a file', 'bitrate', 'Discord', 'WhatsApp', 'email'] },
   { id: 'convert', name: 'Convert', for: 'both', words: ['change format', 'file type', 'MP4', 'video to GIF', 'video to animated WebP', 'MOV to MP4', 'MP4 to WebM', 'WebM to MP4', 'AVI to MP4', 'WMV to MP4', 'FLV to MP4', 'MPG MPEG VOB to MP4', '3GP DivX Xvid old video', 'PNG to JPG', 'JPG to PNG', 'WebP to JPG', 'WebP to PNG', 'JPG to WebP', 'PNG to WebP', 'AVIF to JPG', 'AVIF to PNG', 'JPG to AVIF', 'PNG to AVIF', 'SVG to PNG', 'BMP to PNG', 'GIF to PNG', 'PNG to GIF', 'JPG to GIF', 'WebP to GIF', 'HEIC to JPG', 'TIFF to JPG', 'PNG to TIFF', 'JPG to TIFF', 'TIF', 'JPEG XL', 'JXL to JPG', 'JXL to PNG', 'JPG to JXL', 'PNG to JXL', 'PNG to BMP', 'JPG to BMP', 'PNG to ICO', 'favicon', 'icon', 'web manifest', 'apple touch icon', 'remove metadata', 'remove EXIF', 'remove location'] },
@@ -116,17 +116,4 @@ export function resetTool(id: ToolId, d: Doc): Doc {
     case 'fade': return { ...d, clip: { ...d.clip, fadeIn: 0, fadeOut: 0 } };
     default: return { ...d, ...(parts[id]?.(defaultDoc) ?? {}) };
   }
-}
-
-/** Finds tools by name first, then by what people call the job. */
-export function search(query: string): { tool: Tool; word: string }[];
-export function search<T extends { name: string; words: string[] }>(query: string, among: T[]): { tool: T; word: string }[];
-export function search(query: string, among: { name: string; words: string[] }[] = tools) {
-  const q = query.trim().toLowerCase();
-  if (!q) return among.map((tool) => ({ tool, word: '' }));
-  return among.flatMap((tool) => {
-    if (tool.name.toLowerCase().includes(q)) return [{ tool, word: '', rank: 0 }];
-    const word = tool.words.find((w) => w.toLowerCase().startsWith(q)) ?? tool.words.find((w) => w.toLowerCase().includes(q));
-    return word ? [{ tool, word, rank: 1 }] : [];
-  }).sort((a, b) => a.rank - b.rank);
 }

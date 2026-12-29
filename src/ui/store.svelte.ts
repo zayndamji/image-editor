@@ -269,6 +269,8 @@ class Editor {
   set message(text: string) { tabs.message = text; }
   /** How many files a tab has open. */
   count(kind: 'photo' | 'video') { return this.rooms[kind].items.length; }
+  /** The files a tab has open. */
+  files(kind: 'photo' | 'video') { return this.rooms[kind].items; }
   /** Whether this is the file on screen, or the one that returns with its tab. */
   isChosen(item: Item) { return this.rooms[item.video ? 'video' : 'photo'].chosen === item; }
 

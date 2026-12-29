@@ -19,15 +19,15 @@ test('shows a turned image without crop handles', async ({ editor: page }) => {
   await expect(page.getByRole('application')).toHaveCount(0);
 });
 
-test('finds a tool for another kind of file only by searching, and says what it is for', async ({ editor: page }) => {
+test('leaves a tool for another kind of file out of the list, but still finds it', async ({ editor: page }) => {
   await open(page, await small(page));
   await page.getByRole('button', { name: 'All tools' }).click();
   const list = page.locator('.tools');
   await expect(list.getByRole('button', { name: /^Edit SVG/ })).toHaveCount(0);
-  await page.getByLabel('Find a tool').fill('svg');
-  await expect(list.getByRole('button', { name: /^Edit SVG/ })).toContainText('for SVG files');
-  await page.getByLabel('Find a tool').fill('layers');
-  await expect(list.getByRole('button', { name: /^Pages and layers/ })).toContainText('for TIFF, HEIC and PSD files');
+  await page.keyboard.press('/');
+  await page.getByRole('combobox', { name: 'Search or type a command' }).fill('svg');
+  await page.getByRole('option', { name: /^Edit SVG/ }).click();
+  await expect(page.getByText('This tool is for SVG files.')).toBeVisible();
 });
 
 test('refuses a trim end before the start, and leaves the start alone', async ({ editor: page }) => {

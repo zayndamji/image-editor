@@ -42,6 +42,7 @@ An editor for photos, videos, sound, text and PDF on one page, with a tab for ea
 - Copy a picture or share it, choose light or dark, and use the keyboard for everything (press ? for the keys). Installed, it opens files from the system's Open with menu and takes what phones share.
 - Save a set of edits as a recipe and use it on many files. Name files by a pattern, or type a name before saving.
 - See an edit at once and undo it at any time. Each file keeps its own edits, format and quality, and one button does the same to all open files. Originals are never changed.
+- Type what you want in the bar at the top (⌘K or Ctrl K), such as "webp", "under 500 kb", "trim 0:05 to 0:20" or "dark". It runs edits, tools, settings and actions, and finds open files.
 - Start from a common job, keep the usual tools beside the file, and find every other one in a list that says what each does. The format Save will use is always shown next to it.
 
 ## How it works

@@ -280,7 +280,7 @@ test('edits many images and saves them in one zip', async ({ editor: page }) => 
 
 test('finds tools by what they do, and explains files it cannot open', async ({ editor: page }) => {
   await page.keyboard.press('/');
-  await page.getByLabel('Find a tool').fill('watermark');
+  await page.getByRole('combobox', { name: 'Search or type a command' }).fill('watermark');
   await page.keyboard.press('Enter');
   await expect(page.locator('.rail').getByRole('button', { name: 'Text', exact: true })).toHaveAttribute('aria-current', 'true');
   // PDFs and ZIP files open now, so this needs a kind of file that still can't be opened.

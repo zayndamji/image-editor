@@ -11,6 +11,7 @@
   import PictureTab from './PictureTab.svelte';
   import { player } from './player.svelte';
   import Settings from './Settings.svelte';
+  import CommandBar from './CommandBar.svelte';
   import Converting from './Converting.svelte';
   import { converting } from './converting-state.svelte';
   import { screenRecorder } from './screen-recorder.svelte';
@@ -74,10 +75,12 @@
       if (tabs.now === 'audio' && sounds.chosen) { e.preventDefault(); soundPlayer.toggle(sounds.chosen); }
       return;
     }
+    if (e.key === '/' && !typing && !target.matches('textarea') && !document.querySelector('dialog[open]')) { e.preventDefault(); tabs.commands = true; return; }
     if (e.key === '?' && !typing && !target.matches('textarea')) { e.preventDefault(); tabs.panel = 'keys'; return; }
     if (!(mac ? e.metaKey : e.ctrlKey)) return;
     const key = e.key.toLowerCase();
-    if (key === 'z' && !typing) { e.preventDefault(); if (e.shiftKey) now.redo(); else now.undo(); }
+    if (key === 'k') { e.preventDefault(); if (!document.querySelector('dialog[open]')) tabs.commands = true; }
+    else if (key === 'z' && !typing) { e.preventDefault(); if (e.shiftKey) now.redo(); else now.undo(); }
     else if (key === 'y' && !typing) { e.preventDefault(); now.redo(); }
     else if (key === 's') { e.preventDefault(); void now.save(); }
     else if (key === 'c' && !typing && !target.matches('textarea') && tabs.now === 'photo' && editor.selected && !String(getSelection())) { e.preventDefault(); void editor.copy(); }
@@ -122,6 +125,7 @@
         <button role="tab" id="tab-{tab}" aria-controls="editor" aria-selected={tabs.now === tab} tabindex={tabs.now === tab ? 0 : -1} onclick={() => go(tab)}><Icon size={17} strokeWidth={1.75} /><span>{tabNames[tab]}{#if count(tab)}<small>{` ${count(tab)}`}</small>{/if}</span></button>
       {/each}
     </div>
+    <CommandBar {mac} {choose} />
     <button class="files" aria-label="Open files" title="Open files ({mac ? '⌘O' : 'Ctrl+O'})" onclick={choose}><FolderOpen size={17} strokeWidth={1.75} />Open</button>
     <button class="icon" aria-label="Settings" title="Settings and keyboard shortcuts" onclick={() => (tabs.panel = 'settings')}><SettingsIcon size={19} strokeWidth={1.75} /></button>
   </header>
@@ -137,7 +141,7 @@
   .over::after { content: 'Drop to open'; position: fixed; inset: 0; display: grid; place-items: center; font-size: 24px; background: var(--panel); opacity: 0.92; border: 3px solid var(--accent); }
   header { display: flex; align-items: center; gap: 8px; background: var(--panel); border-bottom: 1px solid var(--line); padding-right: 12px; min-width: 0; }
   h1 { font-size: 15px; margin: 0; padding: 0 16px; white-space: nowrap; }
-  .tabs { display: flex; align-self: stretch; margin-right: auto; min-width: 0; }
+  .tabs { display: flex; align-self: stretch; min-width: 0; }
   .tabs button { display: flex; align-items: center; gap: 7px; border: 0; border-radius: 0; background: none; padding: 10px 16px 8px; border-bottom: 3px solid transparent; color: var(--soft); white-space: nowrap; }
   .tabs button:hover { background: var(--hover); color: var(--text); }
   .tabs button[aria-selected='true'] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }

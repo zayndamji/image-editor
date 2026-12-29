@@ -101,10 +101,10 @@ test('takes grain out and keeps the edge', async ({ editor: page }) => {
 });
 
 test('offers these blurs for photos, and finds them by common words', async ({ editor: page }) => {
-  const find = page.getByRole('searchbox', { name: 'Find a tool' });
+  const find = page.getByRole('combobox', { name: 'Search or type a command' });
   await page.keyboard.press('/');
   for (const [word, name] of [['bokeh', 'Blur the background'], ['denoise', 'Reduce noise'], ['radial blur', 'Motion and zoom blur']]) {
     await find.fill(word);
-    await expect(page.getByRole('navigation').locator('.tools button').first()).toContainText(name);
+    await expect(page.getByRole('option').first()).toContainText(name);
   }
 });

@@ -32,8 +32,8 @@ test('fixes a dull picture automatically', async ({ editor: page }) => {
 test('automatic is found by search', async ({ editor: page }) => {
   await open(page, { name: 'photo.png', buffer: await picture(page, 100, 100, 'image/png') });
   await page.keyboard.press('/');
-  await page.getByRole('searchbox').fill('histogram');
-  await expect(page.getByRole('navigation').locator('.tools').getByRole('button', { name: /^Adjust color/ }).first()).toBeVisible();
+  await page.getByRole('combobox', { name: 'Search or type a command' }).fill('histogram');
+  await expect(page.getByRole('option', { name: /^Adjust color/ })).toBeVisible();
 });
 
 test('applies a filter preset with a strength, and a duotone', async ({ editor: page }) => {

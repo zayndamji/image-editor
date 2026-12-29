@@ -69,7 +69,7 @@
   function keys(e: KeyboardEvent) {
     if (e.defaultPrevented || e.altKey || elsewhere(e)) return;
     const mod = e.metaKey || e.ctrlKey, key = e.key.toLowerCase(), way = arrows[e.key]?.[0];
-    if (splitting && key === (mod ? 'k' : 's') && !e.shiftKey) setParts(`split-${item.time}`, splitAt(clip.parts, info.duration, item.time));
+    if (splitting && !mod && key === 's' && !e.shiftKey) setParts(`split-${item.time}`, splitAt(clip.parts, info.duration, item.time));
     else if (mod) return;
     else if (part && (e.key === 'Delete' || e.key === 'Backspace')) setParts('leave', setKept(clip.parts, clip.parts.indexOf(part), false));
     else if (part && e.key === 'Escape') picked = null;

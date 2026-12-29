@@ -18,6 +18,7 @@ const media = /\.(jpe?g|png|webp|avif|gif|bmp|ico|heic|heif|tiff?|jxl|psd|mp4|mo
  */
 export async function openFiles(files: Iterable<File>, show = false, made = false) {
   tabs.opening++;
+  tabs.list = false; // the file is what to look at now
   try { await sort([...files], show, made); } finally { tabs.opening--; }
 }
 async function sort(given: File[], show: boolean, made: boolean) {

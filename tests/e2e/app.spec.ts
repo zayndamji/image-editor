@@ -32,7 +32,7 @@ test('forgets settings when asked to, and keeps nothing from then on', async ({ 
 test('lists its keys on a question mark, and Escape closes the list', async ({ editor: page }) => {
   await page.keyboard.press('?');
   await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible();
-  await expect(page.getByText('Find a tool', { exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog').getByText('Search or type a command')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
