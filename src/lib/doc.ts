@@ -138,6 +138,10 @@ export interface Doc {
 }
 export interface Settings {
   format: 'same' | Output;
+  /** Whether Convert was used, so that `format` counts, or `video.format` for a video. */
+  convert?: boolean;
+  /** Whether Compress was used, so that quality and size count. */
+  smaller?: boolean;
   mode: 'quality' | 'size';
   quality: number;
   lossless: boolean;
@@ -192,9 +196,12 @@ export const setups = [
 ] as const;
 /** Whether a file made with `made` is still what the options ask for. Photos and videos each have their own options. */
 export const sameAsked = (made: Settings, now: Settings, video: boolean) => {
-  const asked = (s: Settings) => JSON.stringify(video ? [s.video, s.neverLarger] : { ...s, video: null });
+  const asked = (s: Settings) => JSON.stringify(video ? [s.video, s.neverLarger, s.convert, s.smaller] : { ...s, video: null });
   return asked(made) === asked(now);
 };
+/** Options saved before Compress and Convert were two tools hold both. */
+export const converts = (s: Settings, video = false) => s.convert ?? (video || s.format !== 'same');
+export const shrinks = (s: Settings) => s.smaller ?? true;
 export const goodQuality = (format: Settings['format']) => setups.find((s) => s.format === format)?.quality ?? 80;
 
 export const defaultSettings: Settings = {

@@ -39,7 +39,7 @@ export type SoundOp =
 export type Clips = (id: string) => { channels: Channels; rate: number } | undefined;
 
 export type SoundFormat = 'opus' | 'mp3' | 'm4a' | 'wav' | 'flac';
-export interface SoundSettings { format: SoundFormat; kbps: number; mono: boolean; tags: boolean }
+export interface SoundSettings { format: SoundFormat; kbps: number; mono: boolean; tags: boolean; /** Whether Convert was used, so that `format` counts. */ convert?: boolean; /** Whether Compress was used, so that `kbps` and `mono` count. */ smaller?: boolean }
 export const soundSetups = [
   { format: 'opus', name: 'Opus', kbps: 96, note: 'Smallest files. Plays in browsers, on Android and in most players, but not in some older apps.' },
   { format: 'mp3', name: 'MP3', kbps: 160, note: 'Plays everywhere.' },
@@ -51,6 +51,18 @@ export const soundRates = [32, 48, 64, 96, 128, 160, 192, 256, 320];
 export const defaultSoundSettings: SoundSettings = { format: 'opus', kbps: 96, mono: false, tags: true };
 /** `kbps`, or the rate nearest the source's when that is lower: a higher one only makes the file larger. */
 export const nearRate = (kbps: number, bitrate: number) => Math.min(kbps, soundRates.reduce((a, b) => (Math.abs(b * 1000 - bitrate) < Math.abs(a * 1000 - bitrate) ? b : a)));
+/** Kinds of file whose size follows from the sound alone. */
+export const fixedSize = (f: SoundFormat) => f === 'wav' || f === 'flac';
+/** The usual rate of a format, or the next one clearly below the source's, so that compressing makes it smaller. */
+export const smallerRate = (format: SoundFormat, bitrate: number) => {
+  const usual = soundSetups.find((p) => p.format === format)!.kbps || 96;
+  return bitrate ? Math.min(usual, soundRates.findLast((k) => k * 1000 < bitrate * 0.9) ?? soundRates[0]) : usual;
+};
+/** The full options for the encoder. `own` is the sound's kind of file, in high quality. Options without the two marks hold both. */
+export function resolveSound(s: SoundSettings, own: SoundSettings): SoundSettings {
+  const format = s.convert ?? true ? s.format : own.format, small = s.smaller ?? true;
+  return { format, kbps: small ? s.kbps : own.kbps, mono: small && s.mono, tags: s.tags };
+}
 /** About how large the file would be. FLAC depends on the sound, and is usually near 6 parts in 10 of WAV. */
 export const outputBytes = (s: SoundSettings, seconds: number, rate: number, channels: number) =>
   Math.round(seconds * (s.format === 'wav' || s.format === 'flac' ? rate * (s.mono ? 1 : Math.min(2, channels)) * 2 * (s.format === 'flac' ? 0.6 : 1) : s.kbps * 125));

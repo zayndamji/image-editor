@@ -1,5 +1,5 @@
 // A recipe is the edits that make sense on any image, and how to save it, under a name.
-import { defaultDoc, defaultSettings, type Doc, type Settings, type TextItem } from './doc';
+import { converts, defaultDoc, defaultSettings, shrinks, type Doc, type Settings, type TextItem } from './doc';
 import { noChoice } from './exif';
 import { formatName, type Output } from './files';
 import { orientedSize, type Rect } from './geometry';
@@ -65,7 +65,7 @@ export function recipeWords({ edits: e, settings: s }: Recipe): string {
     changed('resize') && 'resize', changed('upscale') && 'upscale', (changed('adjust') || changed('curves')) && 'color', changed('effects') && 'looks and blur',
     changed('recolor') && 'replaced color', changed('transparency') && 'transparency', changed('frame') && 'border', e.text.length && 'text', changed('meta') && 'metadata',
   ].filter(Boolean).join(', ');
-  const format = s.format === 'same' ? 'Same format' : formatName[s.format as Output];
-  const how = s.mode === 'size' ? `, under ${s.targetKB} KB` : s.lossless && ['png', 'webp', 'jxl'].includes(s.format) ? ', every pixel exact' : ['jpeg', 'webp', 'avif', 'jxl'].includes(s.format) ? `, quality ${s.quality}` : '';
+  const format = s.format === 'same' || !converts(s as Settings) ? 'Same format' : formatName[s.format as Output];
+  const how = !shrinks(s as Settings) ? '' : s.mode === 'size' ? `, under ${s.targetKB} KB` : s.lossless && ['png', 'webp', 'jxl'].includes(s.format) ? ', every pixel exact' : ['jpeg', 'webp', 'avif', 'jxl'].includes(s.format) ? `, quality ${s.quality}` : '';
   return `${list ? `${list[0].toUpperCase()}${list.slice(1)}. ` : ''}${format}${how}.`;
 }
