@@ -62,7 +62,7 @@ test('says what an edited video will be saved as', async ({ editor: page }) => {
 
 test('a sound is saved in the chosen format at once', async ({ editor: page }) => {
   await page.getByRole('tab', { name: 'Audio' }).click();
-  await page.getByRole('button', { name: 'Morning steps' }).click();
+  await page.getByRole('button', { name: 'One small step' }).click();
   await expect(page.locator('.document')).toBeVisible();
   await tool(page, 'Convert');
   await expect(page.getByRole('button', { name: 'Saves as MP3' })).toBeVisible();
