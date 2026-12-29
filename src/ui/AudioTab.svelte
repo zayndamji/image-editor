@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { closeSound } from './closing';
   import { fileSize, formatName, savedText } from '../lib/files';
   import { fixedSize, mostSamples, outputBytes, soundRates, soundSetups, type SoundOp, type SoundSettings } from '../lib/sound';
   import { readTime, rateText, timeText } from '../lib/video';
@@ -70,13 +71,12 @@
   }
   const cut = (type: 'keep' | 'remove' | 'silence') => { if (part) sound.apply({ type, ...part }); };
   const whole = $derived(!!part && part.from <= 0 && part.to >= sound.seconds);
-  const close = (i: Sound) => { if (!i.unsaved || confirm(`Close ${i.name} without saving?`)) sounds.remove(i); };
 </script>
 
 <svelte:window onkeydown={keys} onpaste={paste} />
 <Shell waiting={sounds.chosen || sounds.long.length || sounds.tool === 'record' ? undefined : 'Open a sound'} label="Sound" tools={soundTools} bind:tool={sounds.tool} used={(id) => (id === 'shrink' ? !!s.smaller : id === 'convert' ? !!s.convert : (trying && usedBy[draft!.type] === id) || !!sounds.chosen?.state.ops.some((o) => usedBy[o.type] === id))}
   files={sounds.items.map((i) => ({ id: i.id, name: i.name, note: note(i) }))} chosen={sounds.chosen?.id ?? null}
-  onselect={(id) => (sounds.chosen = find(id))} onclose={(id) => close(find(id))}
+  onselect={(id) => (sounds.chosen = find(id))} onclose={(id) => closeSound(find(id))}
   more="Add sounds" onmore={choose} bar={sounds.chosen && !sounds.long.length ? bar : undefined}>
   {#snippet work()}
     {#if sounds.long.length}{#key sounds.long[0]}<SoundLong long={sounds.long[0]} />{/key}

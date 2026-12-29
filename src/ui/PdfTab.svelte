@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { closePdf } from './closing';
   import { fileSize } from '../lib/files';
   import { stepTarget } from '../lib/pdf-pages';
   import { margins, type PageSize } from '../lib/pdf-layout';
@@ -41,7 +42,6 @@
       },
     };
   }));
-  function close(f: PdfFile) { if (!(f.saved === null || (f.changed && f.canUndo)) || confirm(`Close ${f.name} without saving?`)) pdfs.remove(f); }
   async function make() {
     try { await pdfs.makeFromImages(); } catch (e) { tabs.message = `The PDF could not be made. ${e instanceof Error ? e.message : ''}`; }
   }
@@ -53,7 +53,7 @@
 </script>
 
 <Shell waiting={file || pdfs.locked.length || pdfs.tool === 'images' ? undefined : 'Open a PDF'} label="PDF" tools={pdfTools} bind:tool={pdfs.tool} files={pdfs.items.map((i) => ({ id: i.id, name: i.name, note: `${fileSize(i.size)}, ${i.state.pages.length} ${i.state.pages.length === 1 ? 'page' : 'pages'}` }))} chosen={file?.id ?? null}
-  onselect={(id) => (pdfs.chosen = pdfs.items.find((i) => i.id === id)!)} onclose={(id) => close(pdfs.items.find((i) => i.id === id)!)} more="Add files" onmore={choose} bar={file && !pdfs.locked.length && pdfs.tool !== 'images' ? bar : undefined}>
+  onselect={(id) => (pdfs.chosen = pdfs.items.find((i) => i.id === id)!)} onclose={(id) => closePdf(pdfs.items.find((i) => i.id === id)!)} more="Add files" onmore={choose} bar={file && !pdfs.locked.length && pdfs.tool !== 'images' ? bar : undefined}>
   {#snippet work()}
     {#if pdfs.locked.length}
       {#key pdfs.locked[0].id}<PdfUnlock waiting={pdfs.locked[0]} />{/key}

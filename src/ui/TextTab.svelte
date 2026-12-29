@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+  import { closeText } from './closing';
   import { fileSize } from '../lib/files';
   import { addAffixes, changeCase, changeLines, countText, countWords, joinLines, numberLines, removeAccents, type CaseChange, type Eol, type LineChange } from '../lib/text';
   import { placeholder } from '../lib/encode';
@@ -48,13 +49,12 @@
     on.change(change, whole);
     said = on.text === before ? { of: before, tool: texts.tool } : null;
   }
-  function close(f: TextFile) { if (!f.changed || !f.text || confirm(`Close ${f.name || 'untitled.txt'} without saving?`)) texts.remove(f); }
 </script>
 
 <svelte:window oninput={(e) => { if (!file && (e.target as Element).closest('#options')) started = true; }} />
 
 <Shell waiting={file || texts.tool === 'draft' ? undefined : 'Open a text'} label="Text" tools={textTools} bind:tool={texts.tool} files={texts.items.map((i) => ({ id: i.id, name: i.name || 'untitled.txt', note: `${fileSize(i.size)}${i.changed ? ', edited' : ''}` }))} chosen={file?.id ?? null}
-  onselect={(id) => (texts.chosen = find(id))} onclose={(id) => close(find(id))} more="Add texts" onmore={choose} bar={file ? bar : undefined}>
+  onselect={(id) => (texts.chosen = find(id))} onclose={(id) => closeText(find(id))} more="Add texts" onmore={choose} bar={file ? bar : undefined}>
   {#snippet action()}{#if file}<button onclick={() => texts.create()}>New text</button>{/if}{/snippet}
   {#snippet work()}
     {#if file}

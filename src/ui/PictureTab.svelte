@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { closePicture } from './closing';
   import { fileSize, savedText } from '../lib/files';
   import Create from './Create.svelte';
   import Clips from './Clips.svelte';
@@ -47,7 +48,6 @@
     editor.discard();
     editor.change(() => { subject.doc = resetTool(tool, subject.doc); });
   }
-  function close(i: Item) { if (!(i.unsaved || (editor.trying && i === item)) || confirm(`Close ${i.name} without saving?`)) editor.remove(i); }
   const find = (id: string) => editor.items.find((i) => i.id === id)!;
   const note = (i: Item) => (i.error ? 'Failed' : i.upscaling ? `Upscaling… ${Math.round(i.progress * 100)}%` : i.working ? (i.video ? `Working… ${Math.round(i.progress * 100)}%` : 'Working…')
     : i.current ? `${fileSize(i.current.data.blob.size)}${i.current.data.width * i.current.data.height > i.w * i.h ? '' : `, ${savedText(i.size, i.current.data.blob.size)}`}` : `${fileSize(i.size)}${i.edited || (i === item && editor.trying) ? ', edited' : ''}`);
@@ -55,7 +55,7 @@
 
 <Shell waiting={item || alone.includes(editor.tool) ? undefined : video ? 'Open a video' : 'Open an image'} label={video ? 'Video' : 'Image'} tools={toolsFor(editor.kind)} bind:tool={editor.tool} used={(id) => (id === 'compress' ? !!subject.asks.smaller : id === 'convert' ? !!subject.asks.convert : inUse(id, editor.live(subject)))} {off}
   files={editor.items.map((i) => ({ id: i.id, name: i.name, note: note(i), thumb: i.thumb }))} chosen={item?.id ?? null}
-  onselect={(id) => (editor.selected = find(id))} onclose={(id) => close(find(id))}
+  onselect={(id) => (editor.selected = find(id))} onclose={(id) => closePicture(find(id))}
   more={video ? 'Add videos' : 'Add images'} onmore={choose} bar={item && !own.includes(editor.tool) ? bar : undefined}>
   {#snippet work()}
     {#if editor.tool === 'code' && (codes.mode === 'make' || !item)}<CodeView />
