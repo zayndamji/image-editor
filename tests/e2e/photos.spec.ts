@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { unzipSync } from 'fflate';
 import type { Page } from '@playwright/test';
 import { photos } from '../photos/fetch.mjs';
-import { applyToAll, expect, save, test, tool } from './helpers';
+import { applyToAll, convert, expect, save, smaller, test, tool } from './helpers';
 
 // Real photos, all 20 open at once. Skipped until `npm run photos` has downloaded them.
 const file = (name: string) => new URL(`../photos/${name}`, import.meta.url);
@@ -31,8 +31,10 @@ for (const setup of ['AVIF', 'JPG']) test(`compresses 20 photos to ${setup}: non
   const before = originals();
   expect(before.filter((p) => p.bytes.includes('Exif')).length).toBeGreaterThan(15); // so the check below means something
   await openAll(page);
-  await page.getByRole('button', { name: setup, exact: true }).click();
-  await page.getByRole('button', { name: /all.*20 images/ }).click();
+  await convert(page, setup === 'AVIF' ? 'avif' : 'jpeg');
+  await page.getByRole('button', { name: `Convert all 20 to ${setup}` }).click();
+  await smaller(page);
+  await page.getByRole('button', { name: 'Compress all 20' }).click();
   await finished(page);
   const after = await saveAll(page);
   expect(after).toHaveLength(20);
@@ -44,10 +46,12 @@ for (const setup of ['AVIF', 'JPG']) test(`compresses 20 photos to ${setup}: non
 });
 
 test('brings 20 photos under 100 KB', async ({ editor: page }) => {
-  await page.evaluate(() => localStorage.setItem('compress', JSON.stringify({ format: 'jpeg', mode: 'size', targetKB: 100, shrink: true })));
-  await page.reload();
   await openAll(page);
-  await page.getByRole('button', { name: /all.*20 images/ }).click();
+  await page.getByLabel('Under a file size').check();
+  await page.getByLabel('Largest size in KB').fill('100');
+  await page.getByLabel('Largest size in KB').blur();
+  await page.getByLabel('Make the image smaller if quality would get poor').check();
+  await page.getByRole('button', { name: 'Compress all 20' }).click();
   await finished(page);
   for (const f of await saveAll(page)) {
     expect(f.length).toBeLessThanOrEqual(100_000);
@@ -65,7 +69,7 @@ test('crops, resizes and recolours 20 photos together', async ({ editor: page })
   await page.getByLabel('Pixels').fill('600');
   await page.getByLabel('Pixels').press('Tab');
   await applyToAll(page);
-  await tool(page, 'Looks');
+  await tool(page, 'Filters');
   await page.getByRole('button', { name: 'Sepia' }).click();
   await applyToAll(page);
   expect(await sizes(page, await saveAll(page))).toEqual(photos.map(() => ({ w: 600, h: 600 })));

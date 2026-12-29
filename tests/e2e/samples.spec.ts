@@ -1,6 +1,6 @@
 import { existsSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { expect, save, test, tool } from './helpers';
+import { convertSmaller, expect, save, test, tool } from './helpers';
 
 const sample = (name: string) => fileURLToPath(new URL(`../videos/${name}`, import.meta.url));
 test.skip(!existsSync(sample('sample-5s.mp4')), 'run npm run videos first');
@@ -12,9 +12,9 @@ for (const [name, size] of [['sample-5s.mp4', '1920 × 1080'], ['sample-vertical
     await expect(page.getByRole('slider', { name: 'Position' })).toBeVisible({ timeout: 20_000 });
     const sizes: number[] = [];
     for (const format of ['av1', 'webm', 'mp4']) {
-      await page.getByLabel('Format').selectOption(format);
-      await page.getByRole('button', { name: 'Compress', exact: true }).click();
-      await expect(page.getByText(/^(Compressed|Converted)$/)).toBeVisible({ timeout: 40_000 });
+      await convertSmaller(page, format);
+      await page.getByRole('button', { name: 'See the result', exact: true }).click();
+      await expect(page.getByText(/^Compressed\. /)).toBeVisible({ timeout: 40_000 });
       await expect(page.locator('.document')).toContainText(size);
       sizes.push((await save(page)).bytes.length);
       console.log(name, format, (await page.locator('.document .result').innerText()).replace(/\n/g, ', '));
