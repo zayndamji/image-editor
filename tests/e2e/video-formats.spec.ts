@@ -4,16 +4,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { detectFormat } from '../../src/lib/files';
-import { expect, save, test, tool } from './helpers';
+import { convert, convertSmaller, expect, save, smaller, test, tool } from './helpers';
 import { fixture, openVideo, red, watch } from './video-helpers';
 
 const press = async (page: Page, name: string) => { await page.getByRole('button', { name, exact: true }).click(); await expect(page.locator('.document')).toContainText(/smaller|larger|size|kept/i, { timeout: 25_000 }); };
 
 test('turns a MOV into an MP4 without making the picture again', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
-  await page.getByLabel('Format').selectOption('mp4');
-  await page.getByLabel('No loss, only a new file type').check();
-  await press(page, 'Convert');
+  await convert(page, 'mp4');
+  await expect(page.getByText('the picture is copied as it is')).toBeVisible();
+  await press(page, 'See the result');
   const { name, bytes } = await save(page), { buffer } = await fixture('phone.mov');
   expect(name).toBe('phone.mp4');
   expect(detectFormat(bytes)).toBe('mp4');
@@ -22,23 +22,23 @@ test('turns a MOV into an MP4 without making the picture again', async ({ editor
   expect(await watch(page, bytes)).toMatchObject({ w: 240, h: 320, sound: true });
 });
 
-test('says why it cannot copy when the picture was edited', async ({ editor: page }) => {
+test('says so when the picture has to be made again to convert it', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
-  await tool(page, 'Looks');
+  await tool(page, 'Filters');
   await page.getByRole('button', { name: 'Sepia', exact: true }).click();
-  await tool(page, 'Compress and convert');
-  await page.getByLabel('No loss, only a new file type').check();
-  await expect(page.getByText('so it has to be made again')).toBeVisible();
+  await convert(page, 'mkv');
+  await expect(page.getByText('The picture is made again in high quality')).toBeVisible();
 });
 
 test('makes MOV and MKV files, with fewer frames and less sound', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
+  await smaller(page);
   await page.locator('summary', { hasText: 'More' }).click();
   await page.getByLabel('Frames per second').selectOption('10');
   await page.getByLabel(/^Sound/).selectOption('48000');
   for (const format of ['mov', 'mkv']) {
-    await page.getByLabel('Format').selectOption(format);
-    await press(page, 'Compress');
+    await convertSmaller(page, format);
+    await press(page, 'See the result');
     const out = await save(page);
     expect(detectFormat(out.bytes)).toBe(format);
     // Opened again here, since browsers don't play MKV on their own page.
@@ -49,14 +49,14 @@ test('makes MOV and MKV files, with fewer frames and less sound', async ({ edito
     await expect(page.locator('dt:text("Frames per second") + dd')).toHaveText(/^(9\.\d+|10(\.\d+)?)$/);
     await expect(page.locator('dt:text("Length") + dd')).toHaveText(/0:0(3\.9|4\.0)/);
     await page.getByRole('button', { name: `Close again.${format}` }).click();
-    await tool(page, 'Compress and convert');
+    await tool(page, 'Compress');
   }
 });
 
 test('makes a GIF with fewer colors, no dots, and a number of loops', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
-  await page.getByLabel('Format').selectOption('gif');
-  await press(page, 'Make a GIF');
+  await convertSmaller(page, 'gif');
+  await press(page, 'See the result');
   const large = (await save(page)).bytes;
   expect(large.includes('NETSCAPE2.0')).toBe(true);
   await page.locator('summary', { hasText: 'More' }).click();
@@ -64,7 +64,7 @@ test('makes a GIF with fewer colors, no dots, and a number of loops', async ({ e
   await page.getByLabel('Colors value').blur();
   await page.getByLabel('Mix dots for smoother colors').uncheck();
   await page.getByLabel(/^Plays/).selectOption('3');
-  await press(page, 'Make a GIF');
+  await press(page, 'See the result');
   const small = (await save(page)).bytes, at = small.indexOf('NETSCAPE2.0') + 13;
   expect(small.length).toBeLessThan(large.length * 0.8);
   expect(small.readUInt16LE(at)).toBe(2); // two repeats after the first time
@@ -76,20 +76,24 @@ test('says which formats this browser has no encoder for, before anything is mad
     VideoEncoder.isConfigSupported = async (c) => (c.codec.startsWith('avc') ? { supported: false, config: c } : ask(c));
   });
   await openVideo(page, 'phone.mov');
+  await smaller(page);
+  await tool(page, 'Convert');
   const format = page.getByLabel('Format');
   await expect(format.locator('option[value=mp4]')).toHaveText('MP4 (plays everywhere), not in this browser');
   await expect(format.locator('option[value=mp4]')).toBeDisabled();
   await expect(format.locator('option[value=webm]')).toBeEnabled();
   await expect(format.locator('option[value=gif]')).toBeEnabled();
   // Copying needs no encoder.
-  await page.getByLabel(/No loss/).check();
+  await tool(page, 'Compress');
+  await page.getByLabel('Leave as it is').check();
+  await tool(page, 'Convert');
   await expect(format.locator('option[value=mp4]')).toBeEnabled();
 });
 
 test('makes an animated WebP from a video', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
-  await page.getByLabel('Format').selectOption('webp');
-  await press(page, 'Make a WebP');
+  await convertSmaller(page, 'webp');
+  await press(page, 'See the result');
   const out = await save(page);
   expect(out.name).toBe('phone.webp');
   const path = join(mkdtempSync(join(tmpdir(), 'webp-')), 'v.webp');

@@ -1,8 +1,10 @@
 <script lang="ts">
   import { fileSize, formatName, savedText } from '../lib/files';
-  import { mostSamples, outputBytes, soundRates, soundSetups, type SoundOp } from '../lib/sound';
+  import { fixedSize, mostSamples, outputBytes, soundRates, soundSetups, type SoundOp, type SoundSettings } from '../lib/sound';
   import { readTime, rateText, timeText } from '../lib/video';
   import { soundTools } from './catalog';
+  import { goTo } from './go-to';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Bar from './Bar.svelte';
   import Start from './Start.svelte';
   import Shell from './Shell.svelte';
@@ -18,16 +20,18 @@
   import { sounds, type Sound, type SoundTool } from './sounds.svelte';
   import Wave from './Wave.svelte';
 
-  const jobs = [{ name: 'Turn a sound into MP3', tool: 'convert' }, { name: 'Trim or cut', tool: 'cut' }, { name: 'Join sounds', tool: 'join' }, { name: 'Make it louder or even', tool: 'loudness' }, { name: 'Remove background noise', tool: 'noise' }, { name: 'Make a ringtone', tool: 'ringtone' }];
+  const jobs = [{ name: 'Turn a sound into MP3', tool: 'convert', plan: () => sound.choose({ convert: true, format: 'mp3' }) }, { name: 'Trim or cut', tool: 'cut' }, { name: 'Join sounds', tool: 'join' }, { name: 'Make it louder or even', tool: 'loudness' }, { name: 'Remove background noise', tool: 'noise' }, { name: 'Make a ringtone', tool: 'ringtone' }];
   let { choose }: { choose: () => void } = $props();
   // The options are those of the sound on screen, or of what stands in for one until it is open.
-  const sound = $derived(sounds.subject), empty = $derived(sound.blank), s = $derived(sound.settings), setup = $derived(soundSetups.find((p) => p.format === s.format)!);
+  const sound = $derived(sounds.subject), empty = $derived(sound.blank), s = $derived(sound.asks), setup = $derived(soundSetups.find((p) => p.format === sound.saves)!);
+  // With only the start on screen nothing else reads these, and they would hold on to the closed sound.
+  $effect(() => { void sound; void made; });
   const made = $derived(sound.current), part = $derived(sound.selection);
   const draft = $derived(sound.draft), trying = $derived(!!draft && !sound.nothingToCut);
   const db = $derived(draft?.type === 'volume' ? draft.db : 0), percent = $derived(draft?.type === 'speed' ? draft.percent : 100);
   const fade = $derived(draft?.type === 'fade' ? draft : { in: 0, out: 0 });
-  const done = $derived(!!made && !!sound.state.output && JSON.stringify(sound.state.output) === JSON.stringify(s));
-  const expected = $derived(outputBytes(s, sound.seconds, sound.info.rate, sound.info.channels));
+  const done = $derived(!!made && !!sound.state.output && JSON.stringify(sound.state.output) === JSON.stringify(sound.settings));
+  const expected = $derived(outputBytes({ ...s, format: sound.saves }, sound.seconds, sound.info.rate, sound.info.channels));
   const larger = $derived(!empty && !sound.built && expected > sound.size * 1.02);
   const usedBy: Record<SoundOp['type'], SoundTool> = { keep: 'cut', remove: 'cut', silence: 'cut', paste: 'cut', insert: 'cut', repeat: 'reverse', volume: 'volume', level: 'volume', loudness: 'loudness', fade: 'fade', speed: 'speed', pitch: 'pitch', eq: 'eq', echo: 'echo', compress: 'compress', shorten: 'silence', denoise: 'noise', reverse: 'reverse' };
   const loudest = $derived.by(() => { let most = 0; for (const v of sound.view?.blocks ?? []) most = Math.max(most, Math.abs(v)); return most; });
@@ -36,6 +40,7 @@
   const target = $derived(sounds.loud.target), cap = $derived(sounds.loud.peak);
   const level = (to = target, peak = cap) => { sounds.loud = { target: to, peak }; sound.try({ type: 'loudness', target: to, peak }); };
   const measured = $derived(sound.view?.measured), inDb = (v: number) => (Number.isFinite(v) ? v.toFixed(1) : 'none');
+  const kindName = (f: SoundSettings['format']) => soundSetups.find((p) => p.format === f)!.name;
   /** Longer than this would not fit in memory. */
   const mostSeconds = $derived(mostSamples / (sound.info.rate * sound.info.channels));
   /** On the sound on screen, as in other editors. */
@@ -57,7 +62,7 @@
     sounds.paste();
   }
   const find = (id: string) => sounds.items.find((i) => i.id === id)!;
-  const note = (i: Sound) => (i.error ? 'Failed' : i.working ? `Working… ${Math.round(i.progress * 100)}%` : i.current ? `${fileSize(i.current.blob.size)}${i.built ? '' : `, ${savedText(i.size, i.current.blob.size)}`}` : `${timeText(i.seconds)}${i.changed || (i === sound && trying) ? ', edited' : ''}`);
+  const note = (i: Sound) => (i.error ? 'Failed' : i.working ? `Working… ${Math.round(i.progress * 100)}%` : i.current ? `${fileSize(i.current.blob.size)}${i.built ? '' : `, ${savedText(i.size, i.current.blob.size)}`}` : `${timeText(i.seconds)}${i.edited || (i === sound && trying) ? ', edited' : ''}`);
   function edge(name: 'from' | 'to', time: number | null) {
     if (empty || time === null) return;
     const next = { from: 0, to: sound.seconds, ...part, [name]: Math.min(sound.seconds, Math.max(0, time)) };
@@ -69,7 +74,7 @@
 </script>
 
 <svelte:window onkeydown={keys} onpaste={paste} />
-<Shell waiting={sounds.chosen || sounds.long.length || sounds.tool === 'record' ? undefined : 'Open a sound'} label="Sound" tools={soundTools} bind:tool={sounds.tool} used={(id) => (trying && usedBy[draft!.type] === id) || !!sounds.chosen?.state.ops.some((o) => usedBy[o.type] === id)}
+<Shell waiting={sounds.chosen || sounds.long.length || sounds.tool === 'record' ? undefined : 'Open a sound'} label="Sound" tools={soundTools} bind:tool={sounds.tool} used={(id) => (id === 'shrink' ? !!s.smaller : id === 'convert' ? !!s.convert : (trying && usedBy[draft!.type] === id) || !!sounds.chosen?.state.ops.some((o) => usedBy[o.type] === id))}
   files={sounds.items.map((i) => ({ id: i.id, name: i.name, note: note(i) }))} chosen={sounds.chosen?.id ?? null}
   onselect={(id) => (sounds.chosen = find(id))} onclose={(id) => close(find(id))}
   more="Add sounds" onmore={choose} bar={sounds.chosen && !sounds.long.length ? bar : undefined}>
@@ -79,31 +84,45 @@
     {:else}
       <Start title="Open a sound to start" lead="Drop files anywhere, paste one, or choose them. You can open many at once." kinds="MP3, M4A, WAV, FLAC, Ogg, Opus or AAC." {choose} {jobs}>
         <button class="main" onclick={choose}>Choose files</button>
-        <button onclick={() => (sounds.tool = 'record')}>Record from the microphone</button>
+        <button onclick={() => goTo('audio', 'record')}>Record from the microphone</button>
       </Start>
     {/if}
   {/snippet}
-  {#snippet action()}{#if draft}<button onclick={() => sound.try(null)}>Reset</button>{/if}{/snippet}
+  {#snippet action()}{#if sounds.tool === 'shrink' && s.smaller}<button onclick={() => sound.choose({ smaller: false })}>Reset</button>{:else if sounds.tool === 'convert' && s.convert}<button onclick={() => sound.choose({ convert: false })}>Reset</button>{:else if draft}<button onclick={() => sound.try(null)}>Reset</button>{/if}{/snippet}
   {#snippet options()}
     {#if sounds.long.length}<p class="soft">Save or close the long sound first.</p>
     {:else if sounds.tool === 'record'}<SoundRecord />
+    {:else if sounds.tool === 'shrink'}
+      {#if !empty && fixedSize(sound.saves)}
+        <p>{kindName(sound.saves)} files have no quality to lower. Convert the sound to MP3, M4A or Opus to make it much smaller.</p>
+        <button onclick={() => sound.choose({ smaller: true, convert: true, format: 'opus' })}>Convert to Opus too</button>
+      {:else}
+        <fieldset class="keep"><legend>File size</legend>
+          <label><input type="radio" name="size" checked={!s.smaller} onchange={() => sound.choose({ smaller: false })}> Leave as it is</label>
+          <label><input type="radio" name="size" checked={!!s.smaller} onchange={() => sound.choose({ smaller: true })}> Smaller</label>
+        </fieldset>
+        {#if !s.smaller}<p class="soft">Your edits are saved in high quality.</p>
+        {:else}
+          <label class="field">Data rate<select value={s.kbps} onchange={(e) => sounds.setOutput({ kbps: Number(e.currentTarget.value) })}>
+            {#each soundRates as k}<option value={k}>{k} kbps{k === setup.kbps ? ' (recommended)' : ''}</option>{/each}</select></label>
+          {#if !empty}<p class="soft">About {fileSize(expected)}. The original is {rateText(sound.info.bitrate)}, {fileSize(sound.size)}.</p>{/if}
+          {#if larger}<p role="status">The result will be larger than the original.</p>{/if}
+          <label class="check"><input type="checkbox" checked={s.mono} onchange={(e) => sounds.setOutput({ mono: e.currentTarget.checked })}> Mono (enough for speech)</label>
+          {#if !empty}<p class="soft">The format stays {kindName(sound.saves)}.{sound.saves === 'opus' ? '' : ' Opus sounds better at the same size.'}</p>{/if}
+          {@render row('shrink')}
+        {/if}
+      {/if}
     {:else if sounds.tool === 'convert'}
       <fieldset class="setups"><legend>Format</legend>
-        {#each soundSetups as p}<button aria-pressed={s.format === p.format} onclick={() => sounds.setFormat(p)}>{p.name}</button>{/each}
+        {#each soundSetups as p}<button aria-pressed={!!s.convert && s.format === p.format} onclick={() => sound.choose({ convert: true, format: p.format })}>{p.name}</button>{/each}
       </fieldset>
-      <p class="soft">{setup.note}</p>
-      {#if setup.kbps}
-        <label class="field">Data rate<select value={s.kbps} onchange={(e) => sounds.setOutput({ kbps: Number(e.currentTarget.value) })}>
-          {#each soundRates as k}<option value={k}>{k} kbps{k === setup.kbps ? ' (recommended)' : ''}</option>{/each}</select></label>
-        {#if !empty}<p class="soft">About {fileSize(expected)}. The original is {rateText(sound.info.bitrate)}, {fileSize(sound.size)}.</p>{/if}
+      {#if !s.convert}<p class="soft">{empty ? 'It keeps its format until you choose one.' : `It stays ${kindName(sound.kind)} until you choose another.`}</p>
+      {:else}
+        <p class="soft">{setup.note}</p>
+        <label class="check"><input type="checkbox" checked={s.tags} onchange={(e) => sounds.setOutput({ tags: e.currentTarget.checked })}> Keep title, artist and cover</label>
+        {#if !fixedSize(s.format)}<p class="soft">{s.smaller ? 'Compress is on too, and sets the data rate.' : 'Quality stays high. For a small file, use Compress too.'}</p>{/if}
+        {@render row('convert')}
       {/if}
-      {#if larger}<p role="status">The result will be larger than the original.</p>{/if}
-      <label class="check"><input type="checkbox" checked={s.mono} onchange={(e) => sounds.setOutput({ mono: e.currentTarget.checked })}> Mono (enough for speech)</label>
-      <label class="check"><input type="checkbox" checked={s.tags} onchange={(e) => sounds.setOutput({ tags: e.currentTarget.checked })}> Keep title, artist and cover</label>
-      {#if sound.working && sound.state.output}<button onclick={() => sound.stop()}>Stop</button>
-      {:else}<button class="main" onclick={() => sound.convert(s)} disabled={empty || done}>{done ? 'Done' : `Make ${setup.name}`}</button>{/if}
-      {#if sound.state.output && !sound.working}<button onclick={() => sound.convert(null)}>Undo conversion</button>{/if}
-      {#if sounds.items.length > 1}<button onclick={() => sounds.convertAll()} disabled={!!sounds.batch}>Make all {sounds.items.length} {setup.name}</button>{/if}
     {:else if sounds.tool === 'join'}
       <SoundCombine mode="join" {choose} />
     {:else if sounds.tool === 'mix'}
@@ -165,6 +184,14 @@
     {/if}
   {/snippet}
 </Shell>
+{#snippet row(tool: 'shrink' | 'convert')}
+  <div class="apply">
+    {#if sound.working}<button class="wide" onclick={() => sound.stop()}>Stop</button>
+    {:else if done}<p class="soft wide" role="status">{tool === 'shrink' ? 'Compressed' : 'Converted'}. Save keeps this file.</p>
+    {:else}<button class="wide" onclick={() => sound.convert(sound.settings)} disabled={empty}>See the result</button>{/if}
+    {#if sounds.items.length > 1}<button class="wide" onclick={() => sounds.makeAll(tool)} disabled={!!sounds.batch}>{tool === 'shrink' ? 'Compress' : 'Convert'} all {sounds.items.length}{tool === 'convert' ? ` to ${setup.name}` : ''}</button>{/if}
+  </div>
+{/snippet}
 {#snippet span()}
   <div class="pair">
     {#each [['from', 'Start', part?.from ?? 0], ['to', 'End', part?.to ?? sound.seconds]] as const as [name, label, value]}
@@ -182,6 +209,7 @@
 {/snippet}
 {#snippet actions()}
   {#if sounds.items.length > 1 && changed && !sounds.batch}<button class="all" onclick={() => sounds.saveAll()}>Save all {changed} as zip</button>{/if}
+  <button class="format" aria-label="Saves as {kindName(sound.saves)}" title="What Save makes. Click to change it." onclick={() => goTo('audio', 'convert')}>{kindName(sound.saves)}<ChevronDown size={15} /></button>
   <button class="main" title={sound.changed || trying ? '' : 'Nothing to save yet.'} onclick={() => sound.save()} disabled={!(sound.changed || trying) || sound.working}>Save</button>
 {/snippet}
 {#snippet notes()}

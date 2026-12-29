@@ -5,7 +5,7 @@
 
   let { item }: { item: Item } = $props();
   let found = $state.raw<Details | null>(null), note = $state('');
-  const choice = $derived(editor.view(item).meta), to = $derived(outputOf(item, item.output ?? { ...editor.settings, format: 'same' }));
+  const choice = $derived(editor.view(item).meta), to = $derived(outputOf(item, item.asks));
 
   $effect(() => {
     const { original } = item;
@@ -52,7 +52,7 @@
   <label class="field">Copyright<input type="text" maxlength="200" placeholder={found?.copyright ?? ''} value={choice.newCopyright ?? ''} onchange={(e) => set({ newCopyright: words(e) })}></label>
   <label class="field">DPI, for printing<input type="number" min="1" max="30000" placeholder={String(found?.dpi ?? '')} value={choice.dpi ?? ''} onchange={dpi}></label>
   <p class="soft">The pixels stay the same. DPI only tells a printer how large to print them{choice.dpi && !item.blank ? `: ${(item.w / choice.dpi * 2.54).toFixed(1)} × ${(item.h / choice.dpi * 2.54).toFixed(1)} cm` : ''}.</p>
-  {#if writes(choice) && !takesDetails(to)}<p>{formatName[to]} can't hold these here. Choose JPG, PNG, WebP or TIFF under Compress and convert.</p>{/if}
+  {#if writes(choice) && !takesDetails(to)}<p>{formatName[to]} can't hold these here. Choose JPG, PNG, WebP or TIFF under Convert.</p>{/if}
 {/if}
 {#if note}<p role="alert">{note}</p>{/if}
 

@@ -70,9 +70,9 @@ test('selects by dragging, removes that part, and undoes it', async ({ editor: p
 for (const [button, format, type] of [['Opus', 'ogg', 'ogg'], ['MP3', 'mp3', 'mp3'], ['M4A', 'm4a', 'm4a']]) {
   test(`makes ${button} files that open again`, async ({ editor: page }) => {
     await openSound(page);
-    await tool(page, 'Compress and convert');
+    await tool(page, 'Convert');
     await page.getByRole('button', { name: button, exact: true }).click();
-    await page.getByRole('button', { name: `Make ${button}` }).click();
+    await page.getByRole('button', { name: 'See the result' }).click();
     await expect(page.locator('.document')).toContainText('smaller', { timeout: 15_000 });
     const { name, bytes } = await save(page), heard = await listen(page, bytes, 1, 3);
     expect(name).toBe(`tone.${format}`);
@@ -117,9 +117,9 @@ test('plays, and pauses when the tab is left', async ({ editor: page }) => {
 
 test('opens a video file that has only sound, and explains a damaged sound', async ({ editor: page }) => {
   await openSound(page);
-  await tool(page, 'Compress and convert');
+  await tool(page, 'Convert');
   await page.getByRole('button', { name: 'M4A', exact: true }).click();
-  await page.getByRole('button', { name: 'Make M4A' }).click();
+  await page.getByRole('button', { name: 'See the result' }).click();
   await expect(page.locator('.document')).toContainText('smaller', { timeout: 15_000 });
   const { bytes } = await save(page);
   bytes.write('isom', 8); // now it looks like any MP4
@@ -145,9 +145,9 @@ const openTwo = async (page: Page) => {
 
 test('converts several sounds at once, and saves them as one zip', async ({ editor: page }) => {
   await openTwo(page);
-  await tool(page, 'Compress and convert');
+  await tool(page, 'Convert');
   await page.getByRole('button', { name: 'MP3', exact: true }).click();
-  await page.getByRole('button', { name: 'Make all 2 MP3' }).click();
+  await page.getByRole('button', { name: 'Convert all 2 to MP3' }).click();
   await expect(page.getByRole('button', { name: /^one\.wav.*smaller/ })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('button', { name: /^two\.wav.*smaller/ })).toBeVisible({ timeout: 20_000 });
   const { name, bytes } = await save(page, 'Save all 2 as zip');
@@ -191,7 +191,7 @@ test('shifts pitch, shapes tone, adds echo and compresses, each kept when the ne
   await field(page, 'Pitch value', '12');
   await tool(page, 'Equalizer');
   await field(page, 'Bass (150 Hz) value', '6');
-  await tool(page, 'Compressor');
+  await tool(page, 'Even out volume');
   await page.getByRole('button', { name: 'Medium', exact: true }).click();
   await tool(page, 'Echo');
   await page.getByRole('button', { name: 'Hall', exact: true }).click();
@@ -309,9 +309,9 @@ test('copies, cuts and pastes, also into another sound, with buttons and keys', 
 
 test('makes FLAC files that open again', async ({ editor: page }) => {
   await openSound(page);
-  await tool(page, 'Compress and convert');
+  await tool(page, 'Convert');
   await page.getByRole('button', { name: 'FLAC', exact: true }).click();
-  await page.getByRole('button', { name: 'Make FLAC' }).click();
+  await page.getByRole('button', { name: 'See the result' }).click();
   await expect(page.locator('.document')).toContainText('smaller', { timeout: 15_000 });
   const { name, bytes } = await save(page), heard = await listen(page, bytes, 1, 3);
   expect(name).toBe('tone.flac');
@@ -332,9 +332,9 @@ test('edits title, artist, album and cover, which are saved with the sound', asy
   await expect(page.getByRole('img', { name: 'Cover' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Redo' }).click();
   for (const format of ['MP3', 'M4A']) {
-    await tool(page, 'Compress and convert');
+    await tool(page, 'Convert');
     await page.getByRole('button', { name: format, exact: true }).click();
-    await page.getByRole('button', { name: `Make ${format}` }).click();
+    await page.getByRole('button', { name: 'See the result' }).click();
     await expect(page.locator('.document')).toContainText(/smaller|larger/, { timeout: 15_000 });
     const { name, bytes } = await save(page);
     await open(page, { name: `tagged-${name}`, buffer: bytes });
@@ -378,17 +378,17 @@ test('shows every tool with its controls while nothing is open', async ({ editor
     await expect(page.getByText('Options appear here')).toHaveCount(0);
     await expect(page.locator('.options').locator('button, input, select').first()).toBeVisible();
   }
-  for (const [name, button] of [['Compress and convert', 'Make Opus'], ['Trim, cut and paste', 'Keep only this part'], ['Volume', 'As loud as possible, undistorted'], ['Reverse and repeat', 'Reverse'], ['Ringtone', 'Save ringtone']]) {
+  for (const [name, button] of [['Trim, cut and paste', 'Keep only this part'], ['Volume', 'As loud as possible, undistorted'], ['Reverse and repeat', 'Reverse'], ['Ringtone', 'Save ringtone']]) {
     await tool(page, name);
     await expect(page.getByRole('button', { name: button, exact: true })).toBeDisabled();
   }
-  await tool(page, 'Compress and convert');
+  await tool(page, 'Convert');
   await expect(page.locator('.options')).not.toContainText(/About|The original/);
 });
 
 test('uses what was set with nothing open on the first sound', async ({ editor: page }) => {
   await toAudio(page);
-  await tool(page, 'Compress and convert');
+  await tool(page, 'Convert');
   await page.getByRole('button', { name: 'MP3', exact: true }).click();
   await tool(page, 'Details and tags');
   await field(page, 'Title', 'Early');
@@ -400,7 +400,7 @@ test('uses what was set with nothing open on the first sound', async ({ editor: 
   await chooseSounds(page, { name: 'tone.wav', buffer: wav(4) });
   await expect(page.getByLabel('Change volume value', { exact: true })).toHaveValue('-6');
   await expect(page.getByRole('button', { name: 'Reset', exact: true })).toBeVisible();
-  await tool(page, 'Compress and convert');
+  await tool(page, 'Convert');
   await expect(page.getByRole('button', { name: 'MP3', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await tool(page, 'Details and tags');
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Early');
@@ -408,10 +408,10 @@ test('uses what was set with nothing open on the first sound', async ({ editor: 
 
 test('keeps format and data rate with each sound', async ({ editor: page }) => {
   await openTwo(page);
-  await tool(page, 'Compress and convert');
+  await tool(page, 'Convert');
   await page.getByRole('button', { name: 'MP3', exact: true }).click();
   await page.getByRole('button', { name: /^two\.wav/ }).click();
-  await expect(page.getByRole('button', { name: 'Opus', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('It stays WAV until you choose another.')).toBeVisible();
   await page.getByRole('button', { name: /^one\.wav/ }).click();
   await expect(page.getByRole('button', { name: 'MP3', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
@@ -460,17 +460,19 @@ test('asks before closing a sound with changes that are not saved', async ({ edi
 
 test('starts at a data rate near the source, and says when the result will be larger', async ({ editor: page }) => {
   await openSound(page);
-  await tool(page, 'Compress and convert');
+  await tool(page, 'Convert');
   await page.getByRole('button', { name: 'MP3', exact: true }).click();
+  await tool(page, 'Compress');
+  await page.getByLabel('Smaller', { exact: true }).check();
   await page.getByLabel('Data rate').selectOption('64');
-  await page.getByRole('button', { name: 'Make MP3' }).click();
+  await page.getByRole('button', { name: 'See the result' }).click();
   await expect(page.locator('.document')).toContainText('smaller', { timeout: 15_000 });
   const { bytes } = await save(page);
-  await page.getByRole('button', { name: 'MP3', exact: true }).click();
   await page.getByLabel('Data rate').selectOption('160');
   await open(page, { name: 'small.mp3', buffer: bytes });
   await page.getByRole('button', { name: /^small\.mp3/ }).click();
-  await expect(page.getByLabel('Data rate')).toHaveValue('64');
+  await page.getByLabel('Smaller', { exact: true }).check();
+  await expect(page.getByLabel('Data rate')).toHaveValue('48');
   await expect(page.getByText('larger than the original')).toHaveCount(0);
   await page.getByLabel('Data rate').selectOption('128');
   await expect(page.getByText('larger than the original')).toBeVisible();
@@ -550,7 +552,7 @@ test('undoes and redoes a change while its tool is still open, and Reset takes i
   await page.getByRole('button', { name: 'Redo' }).click();
   await expect(volume).toHaveValue('-6');
   await expect(page.locator('.document')).toContainText('edited');
-  await expect(page.locator('.tools').getByRole('button', { name: 'Volume in use' })).toBeVisible();
+  await expect(page.locator('.rail').getByRole('button', { name: 'Volume in use' })).toBeVisible();
   await page.getByRole('button', { name: 'Reset', exact: true }).first().click();
   await expect(volume).toHaveValue('0');
   await expect(page.getByTitle('Nothing to save yet.')).toBeVisible();

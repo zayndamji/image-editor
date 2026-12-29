@@ -3,12 +3,12 @@ import { drag, expect, look, open, picture, save, test, tool } from './helpers';
 
 async function start(page: Page) {
   await open(page, { name: 'a.png', buffer: await picture(page, 300, 300, 'image/png') });
-  await tool(page, 'Select an area');
+  await tool(page, 'Edit only one area');
   await expect(page.getByLabel(/^Preview of/)).toBeVisible();
 }
 /** Turns the colors over, which is easy to tell in the red left half. */
 async function invertColors(page: Page) {
-  await tool(page, 'Looks');
+  await tool(page, 'Filters');
   await page.getByRole('button', { name: 'Invert', exact: true }).click();
 }
 const red = (p: number[]) => p[0] > 180 && p[1] < 40;
@@ -45,7 +45,7 @@ test('selects a similar color by clicking it, and everything else when inverted'
   let { at } = await look(page, (await save(page)).bytes, [0.25, 0.5], [0.75, 0.5]);
   expect(cyan(at[0])).toBe(true);
   const right = at[1];
-  await tool(page, 'Select an area');
+  await tool(page, 'Edit only one area');
   await page.getByLabel('Select everything else').check();
   ({ at } = await look(page, (await save(page)).bytes, [0.25, 0.5], [0.75, 0.5]));
   expect(red(at[0])).toBe(true);
@@ -71,7 +71,7 @@ test('draws a freehand area with a finger on a phone', async ({ editor: page }) 
   await start(page);
   await page.getByRole('button', { name: 'Freehand' }).click();
   await drag(page, [0.05, 0.05], [0.45, 0.05], [0.45, 0.45], [0.05, 0.45]);
-  await tool(page, 'Looks');
+  await tool(page, 'Filters');
   await page.getByRole('button', { name: 'Invert', exact: true }).click();
   const { at } = await look(page, (await save(page)).bytes, [0.25, 0.25], [0.25, 0.75]);
   expect([cyan(at[0]), red(at[1])]).toEqual([true, true]);

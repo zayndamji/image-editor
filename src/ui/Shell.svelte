@@ -1,12 +1,14 @@
 <script lang="ts" generics="T extends { id: string; name: string; short?: string; words: string[] }">
   import { tick, type Snippet } from 'svelte';
+  import LayoutGrid from '@lucide/svelte/icons/layout-grid';
   import Plus from '@lucide/svelte/icons/plus';
   import Search from '@lucide/svelte/icons/search';
   import X from '@lucide/svelte/icons/x';
+  import { about } from './about';
   import { elsewhere } from './catalog';
   import { goTo } from './go-to';
-  import { groupOf, groups } from './groups';
-  import { groupIcons, toolIcons } from './icons';
+  import { groups, usual } from './groups';
+  import { toolIcons } from './icons';
   import { tabNames, tabs } from './tabs.svelte';
   import { search } from './tools';
 
@@ -14,7 +16,7 @@
   interface Props {
     /** What is being edited, such as "Image". */
     label: string;
-    tools: T[]; tool: T['id']; used?: (id: T['id']) => boolean; /** Why a tool is no use for this file, to grey it. */ off?: (id: T['id']) => string;
+    tools: T[]; tool: T['id']; used?: (id: T['id']) => boolean; /** Why a tool is no use for this file, to leave it out of the list. Search still finds it, and says why. */ off?: (id: T['id']) => string;
     files: FileLine[]; chosen: string | null; onselect: (id: string) => void; onclose: (id: string) => void;
     /** The button after the open files. */
     more: string; onmore: () => void;
@@ -25,27 +27,36 @@
     work: Snippet; options: Snippet; action?: Snippet; notice?: Snippet;
   }
   let { label, tools, tool = $bindable(), used, off, files, chosen, onselect, onclose, more, onmore, waiting, bar, work, options, action, notice }: Props = $props();
-  let query = $state(''), all = $state(false), finder: HTMLInputElement;
+  let query = $state(''), finder = $state<HTMLInputElement>();
+  const all = $derived(tabs.list);
+  /** Nothing is open and no tool was chosen, so there is only the start to show. */
+  const home = $derived(!!waiting && !files.length && !tabs.picked[tabs.now]);
+  // An opened file is what to look at, so the list makes room for it.
+  const opened = $derived(files.length);
+  $effect(() => { if (opened) { tabs.picked[tabs.now] = false; tabs.list = false; } });
   const found = $derived(search(query, tools)), others = $derived(elsewhere(query, tabs.now)), current = $derived(tools.find((t) => t.id === tool)!);
-  const list = $derived(groups[tabs.now]), group = $derived(groupOf(tabs.now, tool)), icons = $derived(toolIcons[tabs.now]);
+  const list = $derived(groups[tabs.now].map((g) => ({ ...g, tools: g.tools.filter((id) => !off?.(id as T['id'])) })).filter((g) => g.tools.length)), icons = $derived(toolIcons[tabs.now]);
+  /** The usual tools, and the open one if it is another. */
+  const near = $derived(usual[tabs.now].includes(tool) ? usual[tabs.now] : [...usual[tabs.now], tool]);
+  const hidden = $derived(tools.some((t) => !near.includes(t.id) && used?.(t.id)));
   const byId = $derived(new Map<string, T>(tools.map((t) => [t.id, t])));
-  /** The tool each group was left at, to return to. */
-  const last: Record<string, T['id']> = {};
-  $effect(() => { last[group.id] = tool; });
-  function pick(id: T['id']) { tool = id; query = ''; all = false; }
-  function openGroup(g: (typeof list)[number]) { if (g === group) { query = ''; all = false; } else pick(last[g.id] ?? g.tools[0]); }
-  /** Each set of buttons is one stop for the Tab key. Arrows move inside it, `across` being how many make a row. */
-  function walk(e: KeyboardEvent, across: number) {
+  function pick(id: T['id']) { tool = id; tabs.picked[tabs.now] = true; close(); }
+  function close() { query = ''; tabs.list = false; }
+  // On a phone the keyboard would cover the list, so there it waits for a tap.
+  $effect(() => { if (all && finder && !matchMedia('(pointer: coarse)').matches) finder.focus(); });
+  /** Each set of buttons is one stop for the Tab key. Arrows move inside it. */
+  function walk(e: KeyboardEvent) {
     const buttons = [...(e.currentTarget as HTMLElement).querySelectorAll('button')], at = buttons.indexOf(e.target as HTMLButtonElement);
-    const to = ({ ArrowDown: at + across, ArrowUp: at - across, ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: buttons.length - 1 } as Record<string, number>)[e.key];
+    const to = ({ ArrowDown: at + 1, ArrowUp: at - 1, ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: buttons.length - 1 } as Record<string, number>)[e.key];
     if (to === undefined || at < 0) return;
     e.preventDefault();
-    if (to < 0 && query) finder.focus(); else buttons[to]?.focus();
+    if (to < 0 && all) finder?.focus(); else buttons[to]?.focus();
   }
   function keys(e: KeyboardEvent) {
     if (e.key !== '/' || (e.target as HTMLElement).matches('textarea, input:not([type=range]):not([type=checkbox]):not([type=radio])')) return;
     e.preventDefault();
-    find();
+    tabs.list = true;
+    finder?.focus();
   }
   /** Keeps the keyboard where it was: on the file that takes the closed one's place. */
   async function closing(button: HTMLElement, id: string) {
@@ -55,55 +66,55 @@
     const left = document.querySelectorAll<HTMLElement>('.files .show');
     (left[Math.min(at, left.length - 1)] ?? document.querySelector<HTMLElement>('.start .main'))?.focus();
   }
-  function find() { all = matchMedia('(max-width: 800px)').matches; requestAnimationFrame(() => finder.focus()); }
 </script>
 
-{#snippet row(t: { id: string; name: string }, word: string, note: string, Icon: (typeof icons)[string], go: () => void, on = false)}
-  <button class="row" aria-current={on} onclick={go}><Icon size={18} strokeWidth={1.75} /><span>{t.name}{#if word}<small>{word}</small>{/if}</span>{#if note}<small>{note}</small>{/if}</button>
+{#snippet row(id: string, name: string, says: string, note: string, Icon: (typeof icons)[string], go: () => void, on = false)}
+  <button class="row" data-tool={id} aria-current={on} onclick={go}><Icon size={18} strokeWidth={1.75} /><span>{name}<small>{says}</small></span>{#if note}<small>{note}</small>{/if}</button>
 {/snippet}
 {#snippet mark(on: boolean)}{#if on}<small class="used"><span class="unseen"> in use</span></small>{/if}{/snippet}
-{#snippet tile(t: T)}
-  {const Icon = $derived(icons[t.id])}
-  {const why = $derived(off?.(t.id) ?? '')}
-  <button class={['tile', { dim: why }]} aria-current={tool === t.id} tabindex={tool === t.id ? 0 : -1} title={why ? `${t.name}, ${why}` : t.name} onclick={() => pick(t.id)}>
-    <Icon size={20} strokeWidth={1.75} />
-    {#if t.short}<span aria-hidden="true">{t.short}</span><span class="unseen">{t.name}</span>{:else}<span>{t.name}</span>{/if}
-    {@render mark(!!used?.(t.id))}
-  </button>
-{/snippet}
 
-<svelte:window onkeydown={(e) => { if (e.key === 'Escape' && all) { all = false; query = ''; } else keys(e); }} />
-<div class={['shell', { all }]} id="editor" role="tabpanel" aria-labelledby="tab-{tabs.now}">
-  <a class="skip" href="#options" onclick={(e) => { e.preventDefault(); document.getElementById('options')!.focus(); }}>Skip to the options</a>
+<svelte:window onkeydown={(e) => { if (e.key === 'Escape' && all) close(); else keys(e); }} />
+<div class={['shell', { all, home }]} id="editor" role="tabpanel" aria-labelledby="tab-{tabs.now}">
+  {#if !home}<a class="skip" href="#options" onclick={(e) => { e.preventDefault(); document.getElementById('options')!.focus(); }}>Skip to the options</a>{/if}
+  {#if !home || all}
   <nav aria-label="Tools">
+    {#if !home}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div class="rail" onkeydown={(e) => walk(e, 1)}>
-      {#each list as g (g.id)}
-        {const Icon = $derived(groupIcons[g.id])}
-        <button aria-pressed={g === group} tabindex={g === group ? 0 : -1} onclick={() => openGroup(g)}>
-          <Icon size={22} strokeWidth={1.75} /><span>{g.name}</span>
-          {@render mark(g.tools.some((id) => used?.(id)))}
+    <div class="rail" onkeydown={(e) => walk(e)}>
+      {#each near as id (id)}
+        {const t = $derived(byId.get(id)!)}
+        {const Icon = $derived(icons[id])}
+        <button data-tool={id} aria-current={tool === id} tabindex={tool === id ? 0 : -1} title={about[tabs.now][id]} onclick={() => pick(t.id)}>
+          <Icon size={22} strokeWidth={1.75} />{#if t.short}<span aria-hidden="true">{t.short}</span><span class="unseen">{t.name}</span>{:else}<span>{t.name}</span>{/if}
+          {@render mark(!!used?.(t.id))}
         </button>
       {/each}
-      <button class="search" tabindex="-1" aria-expanded={all} onclick={() => { if (all) { all = false; query = ''; } else { all = true; } }}>{#if all}<X size={22} strokeWidth={1.75} /><span>Close</span>{:else}<Search size={22} strokeWidth={1.75} /><span>All tools</span>{/if}</button>
+      <button class="every" aria-expanded={all} title="Every tool, with what it does (press /)" onclick={() => { if (all) close(); else tabs.list = true; }}>{#if all}<X size={22} strokeWidth={1.75} />{:else}<LayoutGrid size={22} strokeWidth={1.75} />{/if}<span>All tools</span>{@render mark(hidden)}</button>
     </div>
-    <label class="finder"><Search size={16} /><input bind:this={finder} type="search" placeholder="Find a tool" aria-label="Find a tool" bind:value={query}
-      onkeydown={(e) => { if (e.key === 'Enter' && found[0]) pick(found[0].tool.id); else if (e.key === 'Enter' && others[0]) goTo(others[0].tab, others[0].tool.id); if (e.key === 'Escape') { query = ''; all = false; } if (e.key === 'ArrowDown') { e.preventDefault(); document.querySelector<HTMLElement>('.tools button')?.focus(); } }}></label>
-    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div class={['tools', { tiles: !query && !all }]} aria-label={group.name} role="group" onkeydown={(e) => walk(e, query || all ? 1 : 4)}>
-      {#if query}
-        {#each found as { tool: t, word } (t.id)}{@render row(t, word, used?.(t.id) ? 'in use' : '', icons[t.id], () => pick(t.id), tool === t.id)}
-        {:else}{#if !others.length}<p class="soft">No tool matches “{query}”.</p>{/if}{/each}
-        {#if others.length}
-          <h2>In other tabs</h2>
-          {#each others as { tab, tool: t, word } (tab + t.id)}{@render row(t, word, tabNames[tab], toolIcons[tab][t.id], () => goTo(tab, t.id))}{/each}
+    {/if}
+    {#if all}
+    <div class="list">
+      <label class="finder"><Search size={16} /><input bind:this={finder} type="search" placeholder="Find a tool" aria-label="Find a tool" bind:value={query}
+        onkeydown={(e) => { if (e.key === 'Enter' && found[0]) pick(found[0].tool.id); else if (e.key === 'Enter' && others[0]) goTo(others[0].tab, others[0].tool.id); if (e.key === 'ArrowDown') { e.preventDefault(); document.querySelector<HTMLElement>('.tools button')?.focus(); } }}></label>
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <div class="tools" aria-label="All tools" role="group" onkeydown={(e) => walk(e)}>
+        {#if query}
+          {#each found as { tool: t } (t.id)}{@render row(t.id, t.name, about[tabs.now][t.id], used?.(t.id) ? 'in use' : off?.(t.id) ?? '', icons[t.id], () => pick(t.id), tool === t.id)}
+          {:else}{#if !others.length}<p class="soft">No tool matches “{query}”.</p>{/if}{/each}
+          {#if others.length}
+            <h2>In other tabs</h2>
+            {#each others as { tab, tool: t } (tab + t.id)}{@render row(t.id, t.name, about[tab][t.id], tabNames[tab], toolIcons[tab][t.id], () => goTo(tab, t.id))}{/each}
+          {/if}
+        {:else}
+          {#each list as g (g.id)}<h2>{g.name}</h2>{#each g.tools as id (id)}{@render row(id, byId.get(id)!.name, about[tabs.now][id], used?.(id as T['id']) ? 'in use' : '', icons[id], () => pick(id as T['id']), !home && tool === id)}{/each}{/each}
         {/if}
-      {:else if all}
-        {#each list as g (g.id)}<h2>{g.name}</h2>{#each g.tools as id (id)}{@render row(byId.get(id)!, '', used?.(id) ? 'in use' : '', icons[id], () => pick(id), tool === id)}{/each}{/each}
-      {:else}{#each group.tools as id (id)}{@render tile(byId.get(id)!)}{/each}{/if}
+      </div>
     </div>
+    {/if}
   </nav>
+  {/if}
 
+  {#if !home}
   <aside aria-label="Options" id="options" tabindex="-1">
     <header><h2>{current.name}</h2>{@render action?.()}</header>
     <div class={['options', { waiting }]}>
@@ -111,6 +122,7 @@
       {#if waiting}<div class="open"><button class="main" onclick={onmore}>{waiting}</button><p class="soft">What you set here is used on it.</p></div>{/if}
     </div>
   </aside>
+  {/if}
 
   <section class="work" aria-label={label}>
     {#if bar}<header class="document">{@render bar()}</header>{/if}
@@ -134,23 +146,22 @@
 </div>
 
 <style>
-  .shell { position: relative; display: grid; grid-template: 'rail finder work' auto 'rail tools work' auto 'rail options work' minmax(0, 1fr) / 76px 320px minmax(0, 1fr); min-height: 0; }
+  .shell { position: relative; display: grid; grid-template: 'rail options work' minmax(0, 1fr) / 76px 320px minmax(0, 1fr); min-height: 0; }
+  .shell.home { grid-template: 'work' minmax(0, 1fr) / minmax(0, 1fr); } .shell.home.all { grid-template: 'options work' minmax(0, 1fr) / 396px minmax(0, 1fr); }
   .skip { position: absolute; left: 8px; top: 6px; z-index: 2; clip-path: inset(50%); background: var(--panel); border: 1px solid var(--line); padding: 8px 14px; } .skip:focus { clip-path: none; } aside:focus { outline: none; }
-  nav { display: contents; } .rail, .finder, .tools, aside { background: var(--panel); min-height: 0; } .finder, .tools, aside { border-right: 1px solid var(--line); }
+  nav { display: contents; } .rail, .list, aside { background: var(--panel); min-height: 0; } .list, aside { border-right: 1px solid var(--line); }
   .rail { grid-area: rail; overflow: auto; scrollbar-width: none; border-right: 1px solid var(--line); padding: 6px 0; }
-  .rail button, .tile { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; border: 0; background: none; text-align: center; font-size: 12px; line-height: 1.2; }
-  .rail button { width: 100%; border-radius: 0; padding: 9px 2px 8px; color: var(--soft); } .rail .search { display: none; }
-  .rail button:hover, .tile:hover { background: var(--hover); color: var(--text); }
-  .rail button[aria-pressed='true'] { color: var(--accent); background: var(--hover); box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
-  .rail button:focus-visible { outline-offset: -2px; }
-  .finder { grid-area: finder; position: relative; display: block; padding: 12px 12px 8px; } .finder input { width: 100%; padding-left: 32px; } .finder :global(svg) { position: absolute; left: 22px; top: 21px; color: var(--soft); pointer-events: none; }
-  .tools { grid-area: tools; overflow: auto; padding: 0 8px 8px; } .tools:not(.tiles) { grid-row: 2 / 4; z-index: 1; padding: 0 0 12px; }
-  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-content: start; border-bottom: 1px solid var(--line); }
-  .tile { padding: 9px 0 8px; border-radius: 6px; white-space: nowrap; min-width: 0; } .tile[aria-current='true'] { background: var(--hover); color: var(--accent); font-weight: 600; } .tile.dim:not([aria-current='true']) { color: var(--soft); opacity: 0.55; }
+  .rail button { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; width: 100%; border: 0; border-radius: 0; background: none; text-align: center; font-size: 12px; line-height: 1.2; padding: 9px 2px 8px; color: var(--soft); }
+  .rail button:hover { background: var(--hover); color: var(--text); } .rail button:focus-visible { outline-offset: -2px; }
+  .rail button[aria-current='true'] { color: var(--accent); background: var(--hover); box-shadow: inset 3px 0 0 var(--accent); font-weight: 600; }
+  .rail .every { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 12px; } .rail .every[aria-expanded='true'] { color: var(--text); background: var(--hover); }
   .used { position: absolute; top: 6px; left: calc(50% + 12px); width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
-  .tools h2 { font-size: 12px; font-weight: 400; color: var(--soft); margin: 14px 16px 4px; } .tools p { margin: 8px 16px; }
-  .row { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: 7px 16px; } .row:hover { background: var(--hover); } .row span { flex: 1; } .row :global(svg) { flex: none; color: var(--soft); }
-  .row[aria-current='true'] { background: var(--hover); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); } .row small { color: var(--soft); font-weight: 400; } .row span small { display: block; } .row:focus-visible { outline-offset: -2px; }
+  .list { grid-area: options; z-index: 1; display: flex; flex-direction: column; }
+  .finder { position: relative; display: block; padding: 12px 12px 8px; } .finder input { width: 100%; padding-left: 32px; } .finder :global(svg) { position: absolute; left: 22px; top: 21px; color: var(--soft); pointer-events: none; }
+  .tools { overflow: auto; flex: 1; min-height: 0; padding-bottom: 12px; }
+  .tools h2 { font-size: 13px; font-weight: 600; margin: 16px 16px 4px; } .tools h2:first-child { margin-top: 6px; } .tools p { margin: 8px 16px; }
+  .row { display: flex; gap: 12px; align-items: flex-start; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: 7px 16px; line-height: 1.35; } .row:hover { background: var(--hover); } .row span { flex: 1; min-width: 0; } .row :global(svg) { flex: none; color: var(--soft); margin-top: 1px; }
+  .row[aria-current='true'] { background: var(--hover); box-shadow: inset 3px 0 0 var(--accent); } .row small { color: var(--soft); font-weight: 400; } .row span small { display: block; } .row:focus-visible { outline-offset: -2px; }
 
   aside { grid-area: options; display: flex; flex-direction: column; }
   aside header { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px 0; min-height: 44px; } aside h2 { font-size: 15px; margin: 0; }
@@ -170,6 +181,8 @@
   .document :global(.notes) { padding: 6px 16px 8px; border-top: 1px solid var(--line); display: grid; gap: 4px; }
   .document :global(.busy) { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; white-space: nowrap; } .document :global(progress) { flex: 1; min-width: 40px; height: 6px; accent-color: var(--accent); }
   .document :global(.line > button:not(.icon)) { white-space: nowrap; } .document :global(.main) { min-width: 84px; }
+  .document :global(.line > .format) { display: flex; align-items: center; gap: 4px; padding-right: 8px; }
+  .options :global(.keep) { display: grid; gap: 6px; } .options :global(.keep legend) { margin-bottom: 6px; }
   .files { display: flex; overflow-x: auto; scrollbar-width: thin; background: var(--panel); border-top: 1px solid var(--line); flex: none; }
   .file { scroll-margin-right: 120px; display: flex; border-right: 1px solid var(--line); border-top: 3px solid transparent; flex: none; } .file.selected { border-top-color: var(--accent); }
   .show { display: flex; gap: 10px; align-items: center; border: 0; background: none; text-align: left; padding: 6px 4px 8px 10px; }
@@ -180,11 +193,11 @@
 
   /* On phones the picture is on top and the groups are at the bottom, under the thumb. */
   @media (max-width: 800px) {
-    .shell { grid-template: 'work' minmax(180px, 1fr) 'tools' auto 'options' minmax(0, 30dvh) 'rail' auto / minmax(0, 1fr); }
-    .rail { display: flex; padding: 0; border-right: 0; border-top: 1px solid var(--line); } .rail button { flex: 1 0 58px; min-height: 54px; padding: 7px 2px; font-size: 11px; } .rail button[aria-pressed='true'] { box-shadow: inset 0 2px 0 var(--accent); } .rail .search { display: grid; }
-    .finder { display: none; } .finder, .tools, aside { border-right: 0; }
-    .tiles { display: flex; overflow-x: auto; scrollbar-width: none; padding: 0 4px; border: 0; border-top: 1px solid var(--line); } .tile { flex: 1 0 76px; padding: 7px 0 6px; }
-    .shell.all { grid-template: 'finder' auto 'tools' minmax(0, 1fr) 'rail' auto / minmax(0, 1fr); } .all .finder { display: block; } .all .tools { grid-area: tools; } .all aside, .all .work { display: none; } .row { padding-block: 11px; }
+    .shell { grid-template: 'work' minmax(180px, 1fr) 'options' minmax(0, 36dvh) 'rail' auto / minmax(0, 1fr); }
+    .rail { display: flex; padding: 0; border-right: 0; border-top: 1px solid var(--line); } .rail button { flex: 1 0 58px; min-height: 54px; padding: 7px 2px; font-size: 11px; } .rail button[aria-current='true'] { box-shadow: inset 0 2px 0 var(--accent); }
+    .rail .every { position: sticky; right: 0; background: var(--panel); border-top: 0; border-left: 1px solid var(--line); margin: 0; padding-top: 7px; }
+    .list, aside { border-right: 0; }
+    .shell.all, .shell.home.all { grid-template: 'options' minmax(0, 1fr) 'rail' auto / minmax(0, 1fr); } .all aside, .all .work { display: none; } .row { padding-block: 9px; }
     aside { border-top: 1px solid var(--line); } aside header { min-height: 36px; padding-top: 6px; } .options { padding: 6px 16px 12px; } .options :global(.apply), .open { padding: 8px 0 12px; margin-bottom: -12px; bottom: -12px; } .options:not(.waiting) :global(.apply) { display: flex; } .open p { display: none; } .options :global(.apply button) { flex: 1; }
     .document :global(.line) { padding: 4px 8px; gap: 4px; min-height: 46px; } .document :global(.main) { min-width: 64px; }
     .files:not(:has(.file + .file)) .show { padding-block: 0; } .files:not(:has(.file + .file)) .show small { display: none; } /* the bar above says it */ .files:not(:has(.file + .file)) .show img { display: none; } .files:not(:has(.file + .file)) .show span { width: 190px; }

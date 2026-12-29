@@ -12,6 +12,9 @@ export function goTo(tab: Tab, tool?: string) {
   if (tab !== 'audio') recorder.stop();
   soundPlayer.pause();
   player.pause();
+  // Choosing the tab that is already open goes back to its start.
+  if (tool) tabs.picked[tab] = true; else if (tabs.now === tab) tabs.picked[tab] = false;
+  tabs.list = false;
   tabs.now = tab;
   if (!tool) return;
   if (tab === 'audio') sounds.tool = tool as SoundTool;

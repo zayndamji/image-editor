@@ -5,8 +5,9 @@ import { releaseFonts } from '../engine/fontfile';
 import type { EncodeResult } from '../engine/protocol';
 import { upscaleImage, type Upscaled } from '../engine/upscale';
 import { drawn, pictureFile } from '../engine/picture-file';
+import { fitQuality, kindOf, resolve, share } from '../lib/asked';
 import { carry } from '../lib/carry';
-import { defaultDoc, defaultSettings, isUntouched, sameAsked, type Doc, type HideBox, type Mark, type Settings } from '../lib/doc';
+import { converts, defaultDoc, defaultSettings, isUntouched, sameAsked, shrinks, type Doc, type HideBox, type Mark, type Settings } from '../lib/doc';
 import { fileName, fillName } from '../lib/names';
 import { applyRecipe, readRecipes, type Recipe } from '../lib/recipes';
 import { layout } from '../lib/layout';
@@ -14,6 +15,7 @@ import { detectFormat, formatName, isVideo, outputName, sameFormat, uniqueNames,
 import type { Area } from '../lib/area';
 import type { Pieces } from '../lib/cuts';
 import type { Stroke } from '../lib/retouch';
+import { keepsKind } from '../lib/keeps-kind';
 import { movePlaces } from '../lib/places';
 import type { Histogram } from '../lib/histogram';
 import { covers, noUpscale, tooLarge, wanted, type Wanted } from '../lib/upscale';
@@ -40,6 +42,8 @@ export class Item {
   output = $state.raw<Settings | null>(null);
   /** The format and quality on screen for this file. Each file has its own, and starts with those last used. */
   settings = $state.raw<Settings>(lastUsed);
+  /** The options as far as they were chosen for this file. Until then it keeps its kind and quality. */
+  get asks(): Settings { return this.output ? this.settings : { ...this.settings, convert: false, smaller: false }; }
   result = $state.raw<Result | null>(null);
   working = $state(false);
   error = $state('');
@@ -87,13 +91,13 @@ export class Item {
     this.working = true;
     this.error = '';
     if (this.video) return this.makeVideo(doc, output, this.video.info);
-    const settings = output ?? plain(this), to = outputOf(this, settings) as Output;
+    const settings = output ? resolve(output, this, doc) : plain(this), to = outputOf(this, settings) as Output;
     return this.track(doc, output, () => cancel(this.id), encode(this.id, { from: this, to, doc, settings, plain: !output, limit: settings.neverLarger && output && to !== this.format && isUntouched(doc) ? this.size : null }, urgent).then((data) => ({ data, to })));
   }
   private makeVideo(doc: Doc, output: Settings | null, info: VideoInfo) {
     const stop = new AbortController();
     this.progress = 0;
-    const made = videoEngine().then((v) => v.convertVideo(this.original, doc, info, output, (p) => { this.progress = p; }, stop.signal));
+    const made = videoEngine().then((v) => v.convertVideo(this.original, doc, info, output && resolve(output, this, doc), (p) => { this.progress = p; }, stop.signal));
     return this.track(doc, output, () => stop.abort(), made.then((r) => ({ to: r.to, data: { ...r, clean: true } })));
   }
   private track(doc: Doc, output: Settings | null, stop: () => void, work: Promise<Pick<Result, 'data' | 'to'>>): Promise<Result | null> {
@@ -168,9 +172,12 @@ export interface Result { data: EncodeResult & { soundLost?: boolean }; url: str
 interface State { doc: Doc; output: Settings | null }
 type Snapshot = Map<string, State>;
 
-export const outputOf = (item: Item, s: Settings): Output | VideoFormat => (item.video ? (s.video.format === 'av1' || s.video.format === 'smallest' ? 'webm' : s.video.format) : s.format === 'same' ? sameFormat(item.format) : s.format);
+/** The kind of file these options make of it. */
+export const outputOf = (item: Item, s: Settings): Output | VideoFormat => kindOf(s, item);
+/** What Save makes of a file with these edits: the chosen format, or else the one it has, as far as that can be written. */
+export const savesAs = (item: Item, doc: Doc, chosen = !!item.output): Output | VideoFormat => (chosen ? outputOf(item, item.settings) : !item.video ? sameFormat(item.format) : keepsKind(doc, item.video.info.duration) ? item.video.info.kind : 'mp4');
 /** For saving without compressing: the same format, close to the original. */
-const plain = (item: Item): Settings => ({ ...defaultSettings, format: 'same', quality: 92, lossless: sameFormat(item.format) === 'png' });
+const plain = (item: Item): Settings => ({ ...defaultSettings, convert: false, format: 'same', quality: 92, lossless: sameFormat(item.format) === 'png' });
 
 function savedSettings(): Settings {
   const saved = remember.read<Settings>('compress');
@@ -315,7 +322,7 @@ class Editor {
     }
     this.message = failed.join(' ');
     // Looked at only now, since options can also be set while the files open.
-    if (rooms === this.rooms) for (const kind of planned) if (rooms[kind].blank.edited) this.usePlan(rooms[kind]);
+    if (rooms === this.rooms) for (const kind of planned) if (rooms[kind].blank.changed) this.usePlan(rooms[kind]);
     return opened;
   }
   /** Gives the file on screen what was set before any was open, as one step that can be undone. Others opened with it stay as they are. */
@@ -324,7 +331,9 @@ class Editor {
     if (!item) return;
     room.past = [...room.past, new Map(room.items.map((i) => [i.id, { doc: i.doc, output: i.output }]))];
     item.doc = carry(room.blank.doc, room.blank, item);
+    if (room.blank.output) { const s = room.blank.settings; item.output = item.settings = s.smaller ? fitQuality(s, item, kindOf(s, room.blank)) : s; }
     room.blank.doc = defaultDoc;
+    room.blank.output = null;
     item.prepare();
   }
 
@@ -414,7 +423,7 @@ class Editor {
     this[from] = this[from].slice(0, -1);
     for (const item of this.items) {
       const s = snap.get(item.id);
-      if (s) { item.doc = s.doc; item.output = s.output; }
+      if (s) { item.doc = s.doc; item.output = s.output; if (s.output) item.settings = s.output; }
       item.settle();
     }
     this.chosen?.prepare();
@@ -458,7 +467,8 @@ class Editor {
     const settings: Settings = { ...this.settings, ...recipe.settings };
     this.discard();
     this.set(recipe.settings);
-    this.change(() => { for (const i of items) { i.doc = applyRecipe(i.doc, recipe, i.w, i.h); i.output = i.settings = settings; } });
+    const chosen = converts(settings) || shrinks(settings);
+    this.change(() => { for (const i of items) { i.doc = applyRecipe(i.doc, recipe, i.w, i.h); i.settings = settings; i.output = chosen ? settings : null; } });
   }
 
   /**
@@ -486,11 +496,37 @@ class Editor {
     this.set(defaultSettings);
     for (const { items, blank } of Object.values(this.rooms)) for (const i of [...items, blank]) i.settings = defaultSettings;
   }
-  /** Compresses with the settings on screen. Runs only when asked. */
-  compress(all: boolean) {
-    const { settings } = this, items = all ? this.items : this.chosen ? [this.chosen] : [];
-    this.change(() => { for (const i of items) { i.output = i.settings = settings; i.setTrial(null); } });
-    for (const i of items) void i.make(i === this.chosen);
+  /**
+   * Turns Compress or Convert on or off for this file, with the options that go with it, as one step that can be undone.
+   * Nothing is made yet. A new kind of file starts at a good quality for it.
+   */
+  choose(change: Partial<Settings>) {
+    const item = this.subject, was = item.asks, next = { ...was, ...change };
+    const fitted = next.smaller ? fitQuality(next, item, was.smaller ? kindOf(was, item) : 'other' as Output) : next;
+    this.change(() => { item.settings = fitted; item.output = fitted.convert || fitted.smaller ? fitted : null; });
+    lastUsed = fitted;
+    remember.write('compress', lastUsed);
+  }
+  /** Makes the file on screen as chosen, to see it before saving. */
+  make() {
+    const item = this.chosen;
+    if (!item?.output) return;
+    this.change(() => { item.output = item.settings; item.setTrial(null); });
+    void item.make(true);
+  }
+  /** Uses what one tool is set to on every open file, and makes them. What the other tool did to each stays. */
+  makeAll(tool: 'compress' | 'convert') {
+    const from = this.chosen;
+    if (!from) return;
+    const { asks } = from, to = kindOf(asks, from);
+    this.change(() => {
+      for (const i of this.items) {
+        const was = i.asks, next = i === from ? asks : share(asks, was, tool, i);
+        i.settings = i.output = next.smaller && i !== from ? fitQuality(next, i, tool === 'compress' ? to : kindOf(was, i)) : next;
+        i.setTrial(null);
+      }
+    });
+    for (const i of this.items) void i.make(i === from);
   }
   setVideo(change: Partial<Settings['video']>) { this.set({ video: { ...this.settings.video, ...change } }); }
 
@@ -561,12 +597,9 @@ class Editor {
   }
   /** Stops the upscaler and takes it off this image. */
   stopUpscale(item: Item) { this.change(() => { item.doc = { ...item.doc, upscale: noUpscale }; }); }
-  /** Stops making a video. If it was being compressed, that request goes too. */
-  /** Stops making files. What was asked for but not finished is taken back, and finished ones stay. */
+  /** Stops making files. The chosen format and quality stay, and so do finished files. */
   stop(...items: Item[]) {
     for (const i of items) i.stop();
-    const undone = items.filter((i) => i.output && !i.current);
-    if (undone.length) this.change(() => { for (const i of undone) i.output = null; });
   }
   saveZip(files: { name: string; data: Uint8Array }[], name: string) {
     zip(Object.fromEntries(files.map((f) => [f.name, [f.data, { level: 0 }] as const])), (error, data) => {

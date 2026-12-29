@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
-import { compress, done, expect, open, save, test, tool } from './helpers';
+import { compress, convertSmaller, done, expect, open, save, test, tool } from './helpers';
 
 const python = `
 import sys, json
@@ -60,7 +60,7 @@ test('adds, times, moves and removes frames, and undoes it', async ({ editor: pa
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByText('doesn’t move')).toHaveCount(0);
   await page.getByRole('button', { name: 'Redo' }).click();
-  await tool(page, 'Compress and convert');
+  await tool(page, 'Compress');
   await compress(page, 'gif');
   const out = read((await save(page)).bytes, 'a.gif');
   expect(order(out.frames)).toEqual([2, 1, 1]);
@@ -72,8 +72,8 @@ for (const [format, name, kind] of [['webp', 'a.webp', 'WEBP'], ['png', 'a-edite
     await build(page);
     await page.getByLabel('Plays').selectOption('3');
     await page.getByLabel('Drop repeated frames').check();
-    await tool(page, 'Compress and convert');
-    await page.getByLabel('Format').selectOption(format);
+    await tool(page, 'Compress');
+    await convertSmaller(page, format);
     if (format === 'webp') await page.getByLabel('Keep every pixel exact').check();
     else await page.getByLabel('Keep every pixel exact').check();
     await compress(page);
@@ -91,7 +91,7 @@ for (const [format, name, kind] of [['webp', 'a.webp', 'WEBP'], ['png', 'a-edite
     await tool(page, 'Animation');
     await expect(page.getByRole('list', { name: 'Frames' }).getByRole('button')).toHaveCount(3);
     await expect(page.getByLabel('Plays')).toContainText('As the file does (3)');
-    await tool(page, 'Compress and convert');
+    await tool(page, 'Compress');
     await compress(page, 'gif');
     const gif = read((await save(page)).bytes, 'again.gif');
     expect(order(gif.frames)).toEqual([0, 1, 2]);
@@ -106,7 +106,7 @@ test('keeps transparency and changed parts right in every format', async ({ edit
   await open(page, { name: 'a.png', buffer: await flat(page, red) });
   await tool(page, 'Animation');
   await page.getByLabel('Add images as frames').setInputFiles({ name: 'p.svg', mimeType: 'image/svg+xml', buffer: part });
-  await tool(page, 'Compress and convert');
+  await tool(page, 'Compress');
   for (const format of ['png', 'webp', 'gif']) {
     await compress(page, format);
     const out = read((await save(page)).bytes, `t.${format}`);
@@ -115,6 +115,7 @@ test('keeps transparency and changed parts right in every format', async ({ edit
     expect(out.frames[1].right[3], format).toBe(0);
     expect(near(out.frames[0].right, red), format).toBe(true);
   }
+  await tool(page, 'Convert');
   await page.getByLabel('Save only the chosen frame').check();
   await compress(page, 'webp');
   expect(read((await save(page)).bytes, 's.webp').frames).toHaveLength(1);
@@ -122,7 +123,7 @@ test('keeps transparency and changed parts right in every format', async ({ edit
 
 test('a cut-off animation gives a plain error', async ({ editor: page }) => {
   await build(page);
-  await tool(page, 'Compress and convert');
+  await tool(page, 'Compress');
   await compress(page, 'webp');
   const bytes = (await save(page)).bytes;
   await page.locator('input[type=file]').first().setInputFiles({ name: 'cut.webp', mimeType: 'image/webp', buffer: bytes.subarray(0, Math.floor(bytes.length * 0.6)) });

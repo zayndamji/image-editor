@@ -106,7 +106,7 @@
     </select>
   </label>
   <button onclick={every} disabled={done >= 0}>{done >= 0 ? `Frame ${done + 1} of ${list.length}…` : `Save all ${list.length} frames as a zip`}</button>
-  <p class="soft">GIF, WebP and PNG (as APNG) keep the animation. Choose the format under Compress and convert.</p>
+  <p class="soft">GIF, WebP and PNG (as APNG) keep the animation. Choose the format under Convert.</p>
   <ol aria-label="Frames">
     {#each list as f, i}
       <li><button aria-pressed={i === chosen} aria-label="Frame {i + 1}, {time(f)} ms" onclick={() => set({ frame: i })}><canvas {@attach picture(f)}></canvas><span>{i + 1}</span><small>{time(f)} ms</small></button></li>

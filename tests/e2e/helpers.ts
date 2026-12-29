@@ -1,6 +1,5 @@
 import { readFile } from 'node:fs/promises';
 import { pdfTools, soundTools, textTools } from '../../src/ui/catalog';
-import { groupOf } from '../../src/ui/groups';
 import type { Tab } from '../../src/ui/tabs.svelte';
 import { toolsFor } from '../../src/ui/tools';
 import { test as base, expect, type Page } from '@playwright/test';
@@ -47,18 +46,33 @@ export async function done(page: Page) {
 }
 /** Does what the open tool changed to all open files. For the one on screen, a change needs nothing more. */
 export async function applyToAll(page: Page) { await page.getByRole('button', { name: /^Apply to all/ }).click(); }
+/** Opens Compress and chooses to make the file smaller. */
+export async function smaller(page: Page) { await tool(page, 'Compress'); await page.getByLabel('Smaller, by quality').check(); }
+/** Opens Convert and chooses a kind of file. */
+export async function convert(page: Page, format: string) { await tool(page, 'Convert'); await page.getByLabel('Format').selectOption(format); }
+/** Chooses a kind of file, and to make it small, which leaves Compress open. Some kinds have nothing to compress. */
+export async function convertSmaller(page: Page, format: string) {
+  await convert(page, format);
+  const video = await page.getByRole('tab', { name: /^Video/, selected: true }).count();
+  if (!(video ? ['gif', 'webp'] : ['bmp', 'tiff', 'ico']).includes(format)) await smaller(page);
+}
+/** Makes the file with the options on screen, to see its size before saving. */
+export const result = (page: Page) => page.getByRole('button', { name: 'See the result', exact: true }).click();
 export async function compress(page: Page, format?: string) {
-  if (format) await page.getByLabel('Format').selectOption(format);
-  await page.locator('.apply').getByRole('button', { name: /^(Compress|Convert to [\w ]+)$/ }).click(); // only the file on screen
+  if (format) await convertSmaller(page, format);
+  else if (!(await page.getByRole('button', { name: 'See the result', exact: true }).count())) await smaller(page);
+  await result(page); // only the file on screen
   await done(page);
 }
-/** Goes to a tool the way a person does: its group first, then the tool. */
+/** Goes to a tool the way a person does: beside the file if it is a usual one, or else in the list of all tools. */
 export async function tool(page: Page, name: string) {
   const tab = (await page.getByRole('tab', { selected: true }).getAttribute('id'))!.slice(4) as Tab;
   const tools = { photo: toolsFor('photo'), video: toolsFor('video'), audio: soundTools, text: textTools, pdf: pdfTools }[tab];
   const { id } = tools.find((t) => t.name === name) ?? tools.find((t) => t.name.includes(name))!, nav = page.getByRole('navigation', { name: 'Tools' });
-  await nav.locator('.rail').getByRole('button', { name: groupOf(tab, id).name }).click();
-  await nav.locator('.tools').getByRole('button', { name }).first().click();
+  const near = nav.locator(`.rail [data-tool="${id}"]`);
+  if (await near.count() && !(await nav.locator('.tools').count())) return near.click();
+  if (!(await nav.locator('.tools').count())) await page.getByRole('button', { name: /^(All tools|See all \d+ tools)/ }).click();
+  await nav.locator(`.tools [data-tool="${id}"]`).click();
 }
 
 export async function save(page: Page, button = 'Save') {

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, look, save, test, tool } from './helpers';
+import { convertSmaller, expect, look, save, test, tool } from './helpers';
 import { hear, openVideo, red, watch } from './video-helpers';
 
 // phone.mov is 4 seconds long and red on the left. Blue covers the red during its first second.
@@ -65,9 +65,9 @@ test('fades picture and sound in and out, also in a GIF', async ({ editor: page 
   expect(await light(0.05)).toBeLessThan(50);
   expect(await light(2)).toBeGreaterThan(180);
   expect(await light(3.93)).toBeLessThan(50);
-  await tool(page, 'Compress and convert');
-  await page.getByLabel('Format').selectOption('gif');
-  await page.getByRole('button', { name: 'Make a GIF', exact: true }).click();
+  await tool(page, 'Compress');
+  await convertSmaller(page, 'gif');
+  await page.getByRole('button', { name: 'See the result', exact: true }).click();
   await expect(page.locator('.document')).toContainText('GIF', { timeout: 20_000 });
   expect((await look(page, (await save(page)).bytes, [0.2, 0.5])).at[0][0]).toBeLessThan(50); // its first frame
 });

@@ -1,5 +1,5 @@
 import { unzipSync } from 'fflate';
-import { compress, expect, look, open, picture, save, test, tool } from './helpers';
+import { compress, convertSmaller, expect, look, open, picture, save, test, tool } from './helpers';
 
 test('resizes by megapixels, and keeps pixel art hard-edged', async ({ editor: page }) => {
   const bytes = await page.evaluate(async () => {
@@ -21,7 +21,7 @@ test('resizes by megapixels, and keeps pixel art hard-edged', async ({ editor: p
 
 test('chooses the icon sizes, and saves a full favicon set', async ({ editor: page }) => {
   await open(page, { name: 'a.png', buffer: await picture(page, 600, 600, 'image/png', true) });
-  await page.getByLabel('Format').selectOption('ico');
+  await convertSmaller(page, 'ico');
   await page.getByLabel('256', { exact: true }).uncheck();
   await page.getByLabel('64', { exact: true }).check();
   await compress(page);
@@ -41,7 +41,7 @@ test('chooses the icon sizes, and saves a full favicon set', async ({ editor: pa
 
 test('splits by piece size and at chosen places', async ({ editor: page }) => {
   await open(page, { name: 'a.png', buffer: await picture(page, 250, 100, 'image/png') });
-  await page.getByLabel('Format').selectOption('png');
+  await convertSmaller(page, 'png');
   await tool(page, 'Split into pieces');
   await page.getByLabel('Cut into').selectOption('size');
   await page.getByLabel('Piece width').fill('100');

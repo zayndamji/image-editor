@@ -1,24 +1,23 @@
-// The icons of the tools, their groups and the tabs. Imported one by one, so that only these ship.
+// The icons of the tools and the tabs. Imported one by one, so that only these ship.
 import Aperture from '@lucide/svelte/icons/aperture';
+import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
 import AudioLines from '@lucide/svelte/icons/audio-lines';
 import AudioWaveform from '@lucide/svelte/icons/audio-waveform';
 import Bell from '@lucide/svelte/icons/bell';
 import Binary from '@lucide/svelte/icons/binary';
 import Blend from '@lucide/svelte/icons/blend';
-import BookOpen from '@lucide/svelte/icons/book-open';
 import Braces from '@lucide/svelte/icons/braces';
 import Brush from '@lucide/svelte/icons/brush';
 import Camera from '@lucide/svelte/icons/camera';
 import Captions from '@lucide/svelte/icons/captions';
 import CaseSensitive from '@lucide/svelte/icons/case-sensitive';
+import ChartNoAxesColumn from '@lucide/svelte/icons/chart-no-axes-column';
 import ChartSpline from '@lucide/svelte/icons/chart-spline';
-import CheckCheck from '@lucide/svelte/icons/check-check';
 import CircleGauge from '@lucide/svelte/icons/circle-gauge';
 import ClipboardCopy from '@lucide/svelte/icons/clipboard-copy';
 import Columns2 from '@lucide/svelte/icons/columns-2';
 import Crop from '@lucide/svelte/icons/crop';
-import Download from '@lucide/svelte/icons/download';
 import Droplet from '@lucide/svelte/icons/droplet';
 import Eraser from '@lucide/svelte/icons/eraser';
 import Eye from '@lucide/svelte/icons/eye';
@@ -27,13 +26,11 @@ import FileArchive from '@lucide/svelte/icons/file-archive';
 import FileDiff from '@lucide/svelte/icons/file-diff';
 import FileImage from '@lucide/svelte/icons/file-image';
 import FileMusic from '@lucide/svelte/icons/file-music';
-import FileOutput from '@lucide/svelte/icons/file-output';
 import FilePen from '@lucide/svelte/icons/file-pen';
 import FileText from '@lucide/svelte/icons/file-text';
 import FileType from '@lucide/svelte/icons/file-type';
 import Files from '@lucide/svelte/icons/files';
 import Film from '@lucide/svelte/icons/film';
-import Folder from '@lucide/svelte/icons/folder';
 import Frame from '@lucide/svelte/icons/frame';
 import Gauge from '@lucide/svelte/icons/gauge';
 import Grid3x3 from '@lucide/svelte/icons/grid-3x3';
@@ -53,7 +50,6 @@ import Merge from '@lucide/svelte/icons/merge';
 import Mic from '@lucide/svelte/icons/mic';
 import Move3d from '@lucide/svelte/icons/move-3d';
 import PaintBucket from '@lucide/svelte/icons/paint-bucket';
-import Palette from '@lucide/svelte/icons/palette';
 import PenTool from '@lucide/svelte/icons/pen-tool';
 import Pencil from '@lucide/svelte/icons/pencil';
 import Pilcrow from '@lucide/svelte/icons/pilcrow';
@@ -68,8 +64,6 @@ import Scaling from '@lucide/svelte/icons/scaling';
 import Scissors from '@lucide/svelte/icons/scissors';
 import ScissorsLineDashed from '@lucide/svelte/icons/scissors-line-dashed';
 import Search from '@lucide/svelte/icons/search';
-import Shapes from '@lucide/svelte/icons/shapes';
-import Shield from '@lucide/svelte/icons/shield';
 import Shrink from '@lucide/svelte/icons/shrink';
 import Signature from '@lucide/svelte/icons/signature';
 import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
@@ -86,20 +80,18 @@ import Vibrate from '@lucide/svelte/icons/vibrate';
 import Video from '@lucide/svelte/icons/video';
 import Volume2 from '@lucide/svelte/icons/volume-2';
 import VolumeOff from '@lucide/svelte/icons/volume-off';
-import WandSparkles from '@lucide/svelte/icons/wand-sparkles';
 import WavesHorizontal from '@lucide/svelte/icons/waves-horizontal';
 import Wind from '@lucide/svelte/icons/wind';
 import type { Component } from 'svelte';
 import type { Tab } from './tabs.svelte';
 
 type Icons = Record<string, Component<{ size?: number; strokeWidth?: number }>>;
-const photo: Icons = { compress: FileOutput, meta: Tag, details: Info, recipes: ListChecks, crop: Crop, resize: Scaling, rotate: RotateCw, frame: Frame, upscale: ImageUpscale, perspective: Move3d, distort: WavesHorizontal, split: Grid3x3, adjust: SlidersHorizontal, looks: Sparkles, curves: ChartSpline, recolor: Replace, transparency: Blend, area: LassoSelect, retouch: Brush, effects: Droplet, denoise: Eraser, bokeh: Aperture, motion: Wind, text: Type, draw: Pencil, picture: ImagePlus, hide: EyeOff, collage: LayoutDashboard, join: Columns2, slideshow: Presentation, frames: Film, code: QrCode, create: SquarePlus, pages: Layers, svg: PenTool, zip: FileArchive };
+const photo: Icons = { compress: Shrink, convert: ArrowLeftRight, meta: Tag, details: Info, recipes: ListChecks, crop: Crop, resize: Scaling, rotate: RotateCw, frame: Frame, upscale: ImageUpscale, perspective: Move3d, distort: WavesHorizontal, split: Grid3x3, adjust: SlidersHorizontal, looks: Sparkles, curves: ChartSpline, recolor: Replace, transparency: Blend, area: LassoSelect, retouch: Brush, effects: Droplet, denoise: Eraser, bokeh: Aperture, motion: Wind, text: Type, draw: Pencil, picture: ImagePlus, hide: EyeOff, collage: LayoutDashboard, join: Columns2, slideshow: Presentation, frames: Film, code: QrCode, create: SquarePlus, pages: Layers, svg: PenTool, zip: FileArchive };
 export const toolIcons: Record<Tab, Icons> = {
   photo,
   video: { ...photo, snapshot: Camera, trim: Scissors, parts: ScissorsLineDashed, clips: Merge, speed: Gauge, fade: SunDim, steady: Vibrate, green: PaintBucket, subtitles: Captions, sound: Volume2, music: FileMusic, record: Video },
-  audio: { convert: FileOutput, details: Tag, ringtone: Bell, cut: Scissors, split: Split, silence: VolumeOff, reverse: Repeat, volume: Volume2, loudness: CircleGauge, fade: AudioLines, compress: Shrink, eq: SlidersVertical, noise: AudioWaveform, speed: Gauge, pitch: ArrowUpDown, echo: Radio, join: Merge, mix: Layers, record: Mic },
+  audio: { shrink: Shrink, convert: ArrowLeftRight, details: Tag, ringtone: Bell, cut: Scissors, split: Split, silence: VolumeOff, reverse: Repeat, volume: Volume2, loudness: CircleGauge, fade: AudioLines, compress: ChartNoAxesColumn, eq: SlidersVertical, noise: AudioWaveform, speed: Gauge, pitch: ArrowUpDown, echo: Radio, join: Merge, mix: Layers, record: Mic },
   text: { find: Search, lines: ListOrdered, case: CaseSensitive, encode: Binary, filler: Pilcrow, format: Braces, compare: FileDiff, details: Info, markdown: Eye, view: Hash, file: FilePen, draft: Save },
   pdf: { pages: Files, images: FileImage, export: Images, compress: Shrink, annotate: Signature, forms: TextCursorInput, numbers: Hash, watermark: Stamp, hide: EyeOff, password: Lock, copy: ClipboardCopy, compare: FileDiff },
 };
-export const groupIcons: Icons = { export: Download, size: Crop, color: Palette, retouch: WandSparkles, add: Type, create: Shapes, files: Folder, cut: Scissors, audio: Volume2, level: CircleGauge, effects: SlidersVertical, combine: Merge, edit: Pencil, check: CheckCheck, view: Eye, file: FilePen, pages: Files, protect: Shield, read: BookOpen };
 export const tabIcons: Icons = { photo: Image, video: Film, audio: AudioLines, text: FileText, pdf: FileType };

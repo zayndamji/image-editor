@@ -9,7 +9,8 @@ import { search, toolsFor } from './tools';
 interface Entry<T extends string> { id: T; name: string; short?: string; words: string[] }
 
 export const soundTools: Entry<SoundTool>[] = [
-  { id: 'convert', name: 'Compress and convert', short: 'Convert', words: ['MP3', 'WAV to MP3', 'M4A to MP3', 'FLAC to MP3', 'Opus', 'Ogg', 'reduce file size', 'bitrate', 'mono', 'quality'] },
+  { id: 'shrink', name: 'Compress', words: ['reduce file size', 'smaller', 'bitrate', 'data rate', 'mono', 'quality'] },
+  { id: 'convert', name: 'Convert', words: ['change format', 'MP3', 'WAV to MP3', 'M4A to MP3', 'FLAC to MP3', 'Opus', 'Ogg'] },
   { id: 'details', name: 'Details and tags', short: 'Tags', words: ['length', 'sample rate', 'channels', 'title', 'artist', 'album', 'cover art', 'ID3', 'metadata', 'info'] },
   { id: 'ringtone', name: 'Ringtone', words: ['m4r', 'iPhone', 'phone ringtone', '30 seconds'] },
   { id: 'record', name: 'Record', words: ['microphone', 'voice recorder', 'voice memo', 'dictaphone', 'mic'] },
@@ -20,7 +21,7 @@ export const soundTools: Entry<SoundTool>[] = [
   { id: 'speed', name: 'Speed', words: ['slow down', 'speed up', 'faster', 'slower', 'tempo'] },
   { id: 'pitch', name: 'Pitch', words: ['higher', 'lower', 'semitones', 'key', 'transpose', 'chipmunk', 'deeper voice'] },
   { id: 'eq', name: 'Equalizer', words: ['EQ', 'bass', 'treble', 'mids', 'tone', 'bass boost', 'muffled', 'bright'] },
-  { id: 'compress', name: 'Compressor', words: ['dynamic range', 'even out volume', 'punch', 'podcast voice'] },
+  { id: 'compress', name: 'Even out volume', short: 'Even out', words: ['compressor', 'dynamic range', 'even out volume', 'punch', 'podcast voice'] },
   { id: 'echo', name: 'Echo', words: ['reverb', 'delay', 'hall', 'room'] },
   { id: 'join', name: 'Join', words: ['merge', 'concatenate', 'put together', 'combine', 'append', 'crossfade'] },
   { id: 'mix', name: 'Mix', words: ['overlay', 'music under voice', 'background music', 'layer', 'voiceover', 'two sounds at once'] },

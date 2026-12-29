@@ -38,11 +38,11 @@
   /** Keeps a video's cut-off edges out of the space around it. */
   const clip = $derived(`inset(${sizes.space.y * scale}px ${(size.w - sizes.space.x - sizes.inner.w) * scale}px ${(size.h - sizes.space.y - sizes.inner.h) * scale}px ${sizes.space.x * scale}px)`);
   const box = $derived({ w: size.w * scale, h: size.h * scale, x: (width - size.w * scale) / 2 + pan.x, y: (height - size.h * scale) / 2 + pan.y });
-  const comparing = $derived(editor.tool === 'compress'), tried = $derived(item.output ? null : item.tried);
+  const comparing = $derived(editor.tool === 'compress' || editor.tool === 'convert'), tried = $derived(item.current ? null : item.tried);
   const toImage = $derived(fullMatrix(doc, item.w, item.h));
   // Before and after: the original in place of the edits while something is held, or left of a line.
   let held = $state(false), splitView = $state(false);
-  const changed = $derived((item.video ? paints(doc) : !samePixels(doc)) && editor.tool !== 'compress' && !cornering);
+  const changed = $derived((item.video ? paints(doc) : !samePixels(doc)) && !comparing && !cornering);
   const before = $derived(changed && (held || splitView));
   $effect(() => { void item.id; void editor.tool; untrack(() => { held = false; splitView = false; }); });
 

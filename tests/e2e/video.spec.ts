@@ -1,17 +1,20 @@
 import type { Page } from '@playwright/test';
 import { detectFormat } from '../../src/lib/files';
-import { expect, look, open, picture, save, test, tool } from './helpers';
+import { convertSmaller, expect, look, open, picture, save, smaller, test, tool } from './helpers';
 import { fixture, hear, openVideo, red, watch } from './video-helpers';
 
-const compress = async (page: Page, button: RegExp | string = 'Compress') => {
-  await page.getByRole('button', { name: button, exact: typeof button === 'string' }).click();
+const compress = async (page: Page) => {
+  const see = page.getByRole('button', { name: 'See the result', exact: true });
+  if (!(await see.count())) await smaller(page);
+  await see.click();
   await expect(page.getByText('Working…')).toHaveCount(0, { timeout: 25_000 });
 };
-const chooseMp4 = (page: Page) => page.getByLabel('Format').selectOption('mp4');
+const chooseMp4 = (page: Page) => convertSmaller(page, 'mp4');
 
 test('compresses a phone video, keeps it upright with sound, and removes the location', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
   await expect(page.locator('.document')).toContainText('240 × 320');
+  await smaller(page);
   await chooseMp4(page);
   await compress(page);
   const out = await save(page), seen = await watch(page, out.bytes, 0.5, [0.2, 0.5]);
@@ -25,6 +28,7 @@ test('compresses a phone video, keeps it upright with sound, and removes the loc
 
 test('makes an MP4 even when the original WebM was already smaller', async ({ editor: page }) => {
   await openVideo(page, 'clip.webm');
+  await smaller(page);
   await chooseMp4(page);
   await compress(page);
   const out = await save(page);
@@ -32,9 +36,19 @@ test('makes an MP4 even when the original WebM was already smaller', async ({ ed
   expect(detectFormat(out.bytes)).toBe('mp4');
 });
 
-test('makes a WebM unless asked for something else, upright and with sound', async ({ editor: page }) => {
+test('compresses without changing the kind of file', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
-  await expect(page.getByLabel('Format')).toHaveValue('webm');
+  await smaller(page);
+  await compress(page);
+  const out = await save(page), { buffer } = await fixture('phone.mov');
+  expect(out.name).toMatch(/\.mov$/);
+  expect(detectFormat(out.bytes)).toBe('mov');
+  expect(out.bytes.length).toBeLessThan(buffer.length);
+});
+
+test('makes a WebM, upright and with sound', async ({ editor: page }) => {
+  await openVideo(page, 'phone.mov');
+  await convertSmaller(page, 'webm');
   await compress(page);
   const out = await save(page), seen = await watch(page, out.bytes, 0.5, [0.2, 0.5]);
   expect(out.name).toBe('phone.webm');
@@ -48,10 +62,10 @@ test('makes a WebM unless asked for something else, upright and with sound', asy
 
 test('makes an AV1 video, smaller than the WebM', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
-  await page.getByLabel('Format').selectOption('webm');
+  await convertSmaller(page, 'webm');
   await compress(page);
   const webm = (await save(page)).bytes;
-  await page.getByLabel('Format').selectOption('av1');
+  await convertSmaller(page, 'av1');
   await compress(page);
   const out = await save(page);
   expect(out.name).toBe('phone.webm');
@@ -62,8 +76,8 @@ test('makes an AV1 video, smaller than the WebM', async ({ editor: page }) => {
 
 for (const format of ['webm', 'av1', 'mp4']) test(`makes a ${format} of a chosen file size`, async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
-  await page.getByLabel('Format').selectOption(format);
-  await page.getByLabel('A file size').check();
+  await convertSmaller(page, format);
+  await page.getByLabel('Under a file size').check();
   await page.getByLabel('Largest size in MB').fill('0.15');
   await page.getByLabel('Largest size in MB').blur();
   await compress(page);
@@ -126,7 +140,8 @@ test('plays faster and slower, with sound that keeps up', async ({ editor: page 
   expect(Math.abs((await hear(page, fast.bytes)).seconds - 2)).toBeLessThan(0.1);
   await page.getByLabel('Speed value').fill('50');
   await page.getByLabel('Speed value').blur();
-  await tool(page, 'Compress and convert');
+  await tool(page, 'Compress');
+  await smaller(page);
   await compress(page);
   expect(Math.abs((await watch(page, (await save(page)).bytes)).duration - 8)).toBeLessThan(0.15);
 });
@@ -193,8 +208,8 @@ test("opens a video's sound in the Audio tab, with the same trim", async ({ edit
 
 test('turns a video into a GIF', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
-  await page.getByLabel('Format').selectOption('gif');
-  await compress(page, 'Make a GIF');
+  await convertSmaller(page, 'gif');
+  await compress(page);
   const out = await save(page);
   expect(out.name).toBe('phone.gif');
   expect(detectFormat(out.bytes)).toBe('gif');
@@ -217,6 +232,7 @@ test('saves a frame, or opens it as an image', async ({ editor: page }) => {
 // Browsers without HEVC can still open the second one.
 for (const [codec, file] of [['HEVC', 'hdr-hlg.mov'], ['H.264', 'hdr-hlg-h264.mp4']]) test(`turns ${codec} HDR colours into the right standard ones`, async ({ editor: page }) => {
   await openVideo(page, file);
+  await convertSmaller(page, 'webm');
   await page.getByText('More', { exact: true }).click();
   await page.getByLabel('Always smaller than the original').uncheck(); // the test file is far smaller than any real video
   await compress(page);
@@ -241,13 +257,15 @@ test('keeps videos and images in their own tabs, each with its own tools', async
   await open(page, await fixture('clip.webm'), { name: 'photo.jpg', buffer: await picture(page, 300, 200) });
   const nav = page.getByRole('navigation'), tab = (name: RegExp) => page.getByRole('tab', { name });
   await expect(tab(/Photos/)).toHaveAttribute('aria-selected', 'true');
-  await expect(nav.getByRole('button', { name: 'Cut & time' })).toHaveCount(0);
-  await compress(page, 'Convert to AVIF');
+  await expect(nav.getByRole('button', { name: 'Trim' })).toHaveCount(0);
+  await convertSmaller(page, 'avif');
+  await compress(page);
   await expect(page.locator('.document')).toContainText('AVIF');
   await tab(/Video 1/).click();
-  await expect(nav.getByRole('button', { name: 'Cut & time' })).toBeVisible();
-  await expect(nav.getByRole('button', { name: 'Retouch' })).toHaveCount(0);
+  await expect(nav.getByRole('button', { name: 'Trim' })).toBeVisible();
+  await expect(nav.getByRole('button', { name: 'Adjust' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeDisabled(); // undo belongs to the photo
+  await convertSmaller(page, 'webm');
   await compress(page);
   await expect(page.locator('.document')).toContainText('WebM');
   await tab(/Photos/).click();
@@ -256,7 +274,9 @@ test('keeps videos and images in their own tabs, each with its own tools', async
 
 test('can stop a video while it is being made', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
-  await page.getByRole('button', { name: 'Compress', exact: true }).click();
+  const see = page.getByRole('button', { name: 'See the result', exact: true });
+  if (!(await see.count())) await smaller(page);
+  await see.click();
   await page.getByRole('button', { name: 'Stop' }).click();
   await expect(page.getByText('Working…')).toHaveCount(0);
   await expect(page.locator('.document')).toContainText('original');

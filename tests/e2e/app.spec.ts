@@ -1,8 +1,8 @@
-import { expect, open, picture, test, tool } from './helpers';
+import { convertSmaller, expect, open, picture, test, tool } from './helpers';
 import { fixture } from './video-helpers';
 
 test('chooses light or dark, and remembers it', async ({ editor: page }) => {
-  const back = () => page.evaluate(() => getComputedStyle(document.querySelector('.rail')!).backgroundColor);
+  const back = () => page.evaluate(() => getComputedStyle(document.querySelector('header')!).backgroundColor);
   await page.emulateMedia({ colorScheme: 'light' });
   const light = await back();
   await page.getByRole('button', { name: 'Settings' }).click();
@@ -17,14 +17,15 @@ test('chooses light or dark, and remembers it', async ({ editor: page }) => {
 
 test('forgets settings when asked to, and keeps nothing from then on', async ({ editor: page }) => {
   await open(page, { name: 'a.jpg', buffer: await picture(page, 300, 200) });
-  await page.getByLabel('Format').selectOption('webp');
+  await convertSmaller(page, 'webp');
   expect(await page.evaluate(() => localStorage.getItem('compress'))).toContain('webp');
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByLabel('Remember my formats, qualities and colors').uncheck();
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['forget']);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByLabel('Format').selectOption('png');
+  await tool(page, 'Convert');
+  await page.getByRole('combobox', { name: 'Format' }).selectOption('png');
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['forget']);
 });
 

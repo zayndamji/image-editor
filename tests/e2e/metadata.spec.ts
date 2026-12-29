@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { compress, expect, open, save, test, tool } from './helpers';
+import { compress, convert, expect, open, save, test, tool } from './helpers';
 
 const folder = () => mkdtempSync(join(tmpdir(), 'meta-'));
 /** A sideways JPEG with camera, date, author, place, comment and 72 DPI, made by Pillow. */
@@ -43,7 +43,7 @@ test('shows what a photo holds, and removes it all unless asked', async ({ edito
   const panel = page.locator('#options');
   for (const words of ['Acme Snap 3', '2024-05-31 14:03:09', 'Ada 2024', 'SecretSoft', '37.42500, -122.08333', '72 DPI', 'a comment']) await expect(panel).toContainText(words);
   await expect(page.getByLabel('Location')).not.toBeChecked();
-  await tool(page, 'Compress and convert');
+  await tool(page, 'Compress');
   await compress(page, 'jpeg');
   const out = read((await save(page)).bytes, 'o.jpg');
   expect([out.make, out.artist, out.date, out.place]).toEqual([null, null, null, null]);
@@ -73,7 +73,7 @@ test('writes the kept details into other formats, turned the right way, and says
   await tool(page, 'Metadata');
   await page.getByLabel('Author and copyright').check();
   await page.getByLabel('Location').check();
-  await tool(page, 'Compress and convert');
+  await tool(page, 'Compress');
   for (const format of ['png', 'webp', 'jpeg']) {
     await compress(page, format);
     const out = read((await save(page)).bytes, `o.${format}`);
@@ -82,7 +82,7 @@ test('writes the kept details into other formats, turned the right way, and says
     // Re-made pixels are already upright; the kept original still says it is sideways.
     expect(out.size[0] === 48 || out.turn === 6, `${format} ${out.size} ${out.turn}`).toBe(true);
   }
-  await page.getByLabel('Format').selectOption('avif');
+  await convert(page, 'avif');
   await expect(page.getByText('AVIF can\'t hold metadata here')).toBeVisible();
 });
 

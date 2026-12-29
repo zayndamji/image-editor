@@ -19,7 +19,7 @@
 </fieldset>
 <Slider label="Rounded corners" normal={0} value={f.radius} min={0} max={50} unit="%" onchange={(radius) => set({ radius, corners: null }, 'radius')} />
 {#if clear && video}<p class="soft">A video has no clear parts, so what lies outside the corners gets the space color.</p>
-{:else if clear && jpeg}<p class="soft">JPG has no transparency, so clear areas will be white. Choose PNG or WebP under Compress and convert.</p>{/if}
+{:else if clear && jpeg}<p class="soft">JPG has no transparency, so clear areas will be white. Choose PNG or WebP under Convert.</p>{/if}
 <Slider label="Border" normal={0} value={f.border} min={0} max={25} step={0.5} unit="%" onchange={(border) => set({ border, sides: null }, 'border')} />
 <ColorField label="Border color" value={f.borderColor} onchange={(borderColor) => set({ borderColor })} />
 <Slider label="Shadow" normal={0} value={f.shadow ?? 0} min={0} max={100} onchange={(shadow) => set({ shadow })} />

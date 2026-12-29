@@ -72,7 +72,7 @@ test('zooms and spins around a clicked point', async ({ editor: page }) => {
 });
 
 test('blurs around a drawn part only', async ({ editor: page }) => {
-  await start(page, 'Background blur', await stripes(page));
+  await start(page, 'Blur the background', await stripes(page));
   await drag(page, [0.3, 0.3], [0.7, 0.7]);
   await fill(page, 'Blur', '60');
   const { at } = await look(page, (await save(page)).bytes, [0.503, 0.5], [0.513, 0.5], [0.103, 0.1], [0.113, 0.1]);
@@ -81,9 +81,9 @@ test('blurs around a drawn part only', async ({ editor: page }) => {
 });
 
 test('blurs the background of the selected area, which it can take over', async ({ editor: page }) => {
-  await start(page, 'Select an area', await stripes(page));
+  await start(page, 'Edit only one area', await stripes(page));
   await page.getByRole('button', { name: 'Start in the middle' }).click();
-  await tool(page, 'Background blur');
+  await tool(page, 'Blur the background');
   await page.getByRole('button', { name: 'Keep the selected area sharp' }).click();
   const { at } = await look(page, (await save(page)).bytes, [0.503, 0.5], [0.513, 0.5], [0.103, 0.1], [0.113, 0.1]);
   expect(Math.abs(at[0][0] - at[1][0])).toBe(255);
@@ -102,7 +102,8 @@ test('takes grain out and keeps the edge', async ({ editor: page }) => {
 
 test('offers these blurs for photos, and finds them by common words', async ({ editor: page }) => {
   const find = page.getByRole('searchbox', { name: 'Find a tool' });
-  for (const [word, name] of [['bokeh', 'Background blur'], ['denoise', 'Reduce noise'], ['radial blur', 'Motion and zoom blur']]) {
+  await page.keyboard.press('/');
+  for (const [word, name] of [['bokeh', 'Blur the background'], ['denoise', 'Reduce noise'], ['radial blur', 'Motion and zoom blur']]) {
     await find.fill(word);
     await expect(page.getByRole('navigation').locator('.tools button').first()).toContainText(name);
   }

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, save, test, tool } from './helpers';
+import { convertSmaller, expect, save, test, tool } from './helpers';
 import { hear, openVideo, watch } from './video-helpers';
 
 /** A WAV of a steady tone. */
@@ -57,8 +57,8 @@ test('compresses a video with music, to WebM', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
   await tool(page, 'Music and voice');
   await add(page, 3000, 10);
-  await tool(page, 'Compress and convert');
-  await page.getByRole('button', { name: 'Compress', exact: true }).click();
+  await convertSmaller(page, 'webm');
+  await page.getByRole('button', { name: 'See the result', exact: true }).click();
   await expect(page.locator('.document')).toContainText('WebM', { timeout: 25_000 });
   const { bytes } = await save(page);
   expect(Math.abs((await watch(page, bytes)).duration - 4)).toBeLessThan(0.1);

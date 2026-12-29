@@ -1,5 +1,5 @@
 import { unzipSync } from 'fflate';
-import { compress, expect, look, open, picture, save, test, tool } from './helpers';
+import { compress, convertSmaller, expect, look, open, picture, save, test, tool } from './helpers';
 
 const day = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 
@@ -7,10 +7,10 @@ test('saves a recipe and uses it on many files, after a reload too, and undoes i
   await open(page, { name: 'a.png', buffer: await picture(page, 400, 200, 'image/png') });
   await tool(page, 'Resize');
   await page.getByLabel('Resize by').selectOption('percent');
-  await tool(page, 'Looks');
+  await tool(page, 'Filters');
   await page.getByRole('button', { name: 'Grayscale' }).click();
-  await tool(page, 'Compress and convert');
-  await page.getByLabel('Format').selectOption('webp');
+  await tool(page, 'Compress');
+  await convertSmaller(page, 'webp');
   await tool(page, 'Recipes and file names');
   await page.getByLabel('Name of the recipe').fill('Small grey');
   await page.getByRole('button', { name: 'Save recipe' }).click();
@@ -37,7 +37,7 @@ test('names saved files from a pattern, or as typed for one file', async ({ edit
   await tool(page, 'Recipes and file names');
   await page.getByLabel('Name saved files like this').fill('{date} trip {number} {size}');
   await expect(page.locator('#options')).toContainText(`${day()} trip 1 120x80`);
-  await tool(page, 'Compress and convert');
+  await tool(page, 'Compress');
   await compress(page, 'jpeg');
   expect((await save(page)).name).toBe(`${day()} trip 1 120x80.jpg`);
   await page.getByLabel('Save as').fill('beach: day/one');

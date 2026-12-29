@@ -19,11 +19,15 @@ test('shows a turned image without crop handles', async ({ editor: page }) => {
   await expect(page.getByRole('application')).toHaveCount(0);
 });
 
-test('marks the tools that are for another kind of file', async ({ editor: page }) => {
+test('finds a tool for another kind of file only by searching, and says what it is for', async ({ editor: page }) => {
   await open(page, await small(page));
-  await tool(page, 'Edit SVG');
-  await expect(page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: 'Edit SVG' })).toHaveAttribute('title', 'Edit SVG, for SVG files');
-  await expect(page.getByRole('navigation', { name: 'Tools' }).getByRole('button', { name: /^Pages/ })).toHaveAttribute('title', 'Pages and layers, for TIFF, HEIC and PSD files');
+  await page.getByRole('button', { name: 'All tools' }).click();
+  const list = page.locator('.tools');
+  await expect(list.getByRole('button', { name: /^Edit SVG/ })).toHaveCount(0);
+  await page.getByLabel('Find a tool').fill('svg');
+  await expect(list.getByRole('button', { name: /^Edit SVG/ })).toContainText('for SVG files');
+  await page.getByLabel('Find a tool').fill('layers');
+  await expect(list.getByRole('button', { name: /^Pages and layers/ })).toContainText('for TIFF, HEIC and PSD files');
 });
 
 test('refuses a trim end before the start, and leaves the start alone', async ({ editor: page }) => {
@@ -54,7 +58,7 @@ test('waits for a click on the image once a color is to be replaced', async ({ e
   await expect(page.getByText(/Click the image where the color is/)).toBeVisible();
   await page.getByLabel(/^Preview of/).click({ position: { x: 20, y: 20 } });
   await expect(page.getByLabel('Color to replace')).toHaveValue(/^#[cd]/);
-  await tool(page, 'Transparency');
+  await tool(page, 'Clear a background color');
   await page.getByLabel('Make one color transparent').check();
   await expect(page.getByText(/Click the image where the color is/)).toBeVisible();
 });

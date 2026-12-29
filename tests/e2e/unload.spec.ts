@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { done, expect, open, picture, test as base, tool } from './helpers';
+import { done, expect, open, picture, smaller, test as base, tool } from './helpers';
 import { openPdfs, pages, pdfTab, textPdf } from './pdf-helpers';
 import { fixture, openVideo } from './video-helpers';
 
@@ -28,8 +28,10 @@ const kept = async (page: Page) => {
   });
 };
 const nothing = { links: 0, workers: 0, contexts: 0, files: 0, left: '' };
-const compress = async (page: Page, name: string) => {
-  await page.getByRole('button', { name, exact: true }).click();
+const compress = async (page: Page) => {
+  const see = page.getByRole('button', { name: 'See the result', exact: true });
+  if (!(await see.count())) await smaller(page);
+  await see.click();
   await expect(page.locator('.document')).toContainText(/smaller|larger|kept/, { timeout: 25_000 });
 };
 
@@ -47,8 +49,9 @@ test('a closed photo leaves nothing behind', async ({ editor: page }) => {
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
   await expect(page.getByText('logo.png')).toBeVisible();
-  await tool(page, 'Compress and convert');
-  await compress(page, 'Convert to AVIF');
+  await tool(page, 'Compress');
+  await smaller(page);
+  await compress(page);
   expect((await kept(page)).links).toBeGreaterThan(0);
   await page.getByRole('button', { name: 'Close a.jpg' }).click();
   await expect.poll(() => kept(page)).toEqual(nothing);
@@ -56,7 +59,7 @@ test('a closed photo leaves nothing behind', async ({ editor: page }) => {
 
 test('a closed video leaves nothing behind', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
-  await tool(page, 'Looks');
+  await tool(page, 'Filters');
   await page.getByRole('button', { name: 'Sepia', exact: true }).click();
   await tool(page, 'Sound');
   await page.getByLabel('Volume value').fill('6');
@@ -75,8 +78,9 @@ test('a closed video leaves nothing behind', async ({ editor: page }) => {
   await page.getByRole('button', { name: 'Play' }).click();
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
   await expect.poll(async () => (await kept(page)).contexts).toBe(2); // the video's own sound, and the music
-  await tool(page, 'Compress and convert');
-  await compress(page, 'Compress');
+  await tool(page, 'Compress');
+  await smaller(page);
+  await compress(page);
   await page.getByRole('button', { name: 'Close phone.mov' }).click();
   await expect.poll(() => kept(page)).toEqual(nothing);
 });
@@ -102,7 +106,7 @@ test('a closed sound leaves nothing behind', async ({ editor: page }) => {
 
 test('undo still works for the other images after one is closed, without empty steps', async ({ editor: page }) => {
   await open(page, { name: 'a.jpg', buffer: await picture(page, 300, 200) }, { name: 'b.jpg', buffer: await picture(page, 320, 200) });
-  await tool(page, 'Looks');
+  await tool(page, 'Filters');
   await page.getByRole('button', { name: 'Sepia', exact: true }).click();
   await page.getByRole('button', { name: /^b\.jpg/ }).click();
   await page.getByRole('button', { name: 'Invert', exact: true }).click();
@@ -133,7 +137,8 @@ test('leaving the site empties a page the browser keeps for the Back button', as
 
 test('stores nothing but its own files and settings', async ({ editor: page }) => {
   await open(page, { name: 'secret.jpg', buffer: await picture(page, 300, 200) }, await fixture('phone.mov'));
-  await compress(page, 'Convert to AVIF');
+  await smaller(page);
+  await compress(page);
   const stored = await page.evaluate(async () => {
     const urls: string[] = [], root = await navigator.storage.getDirectory(), files: string[] = [];
     for (const name of await caches.keys()) for (const r of await (await caches.open(name)).keys()) urls.push(r.url);

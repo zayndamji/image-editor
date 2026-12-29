@@ -3,12 +3,12 @@ import type { LongInfo } from '../engine/sound-long';
 import type { Measured } from '../engine/sound-worker';
 import { zip } from 'fflate';
 import { outputName, uniqueNames, type AudioFormat } from '../lib/files';
-import { applyOps, defaultSoundSettings, nearRate, type Channels, type SoundOp, type SoundSettings } from '../lib/sound';
+import { applyOps, defaultSoundSettings, nearRate, resolveSound, smallerRate, type Channels, type SoundOp, type SoundSettings } from '../lib/sound';
 import { recorder } from './recorder.svelte';
 import { remember } from './remember.svelte';
 import { download } from './store.svelte';
 
-export type SoundTool = 'convert' | 'details' | 'cut' | 'volume' | 'loudness' | 'fade' | 'speed' | 'pitch' | 'eq' | 'compress' | 'echo' | 'silence' | 'noise' | 'reverse' | 'join' | 'split' | 'mix' | 'record' | 'ringtone';
+export type SoundTool = 'shrink' | 'convert' | 'details' | 'cut' | 'volume' | 'loudness' | 'fade' | 'speed' | 'pitch' | 'eq' | 'compress' | 'echo' | 'silence' | 'noise' | 'reverse' | 'join' | 'split' | 'mix' | 'record' | 'ringtone';
 /** The sound engine is large, so it loads with the first sound. */
 const engine = () => import('../engine/sound').catch(() => { throw new Error('The sound tools could not be loaded. Connect to the internet once, then reload.'); });
 export const longEngine = () => import('../engine/sound-long');
@@ -160,6 +160,7 @@ export class Sound {
     this.future = [...this.future, this.state];
     this.past = this.past.slice(0, -1);
     this.set(last);
+    if (last.output) this.settings = last.output;
     this.selection = null;
     void this.draw();
   }
@@ -170,11 +171,26 @@ export class Sound {
     this.past = [...this.past, this.state];
     this.future = this.future.slice(0, -1);
     this.set(next);
+    if (next.output) this.settings = next.output;
     this.selection = null;
     void this.draw();
   }
   /** Asks for a kind of file, without making it yet. */
   want(output: SoundSettings | null) { this.change({ ...this.state, output }); }
+  /** The options as far as they were chosen for this sound. */
+  get asks(): SoundSettings { return this.state.output ? this.settings : { ...this.settings, convert: false, smaller: false }; }
+  /** Turns Compress or Convert on or off, with the options that go with it. Nothing is made yet. */
+  choose(change: Partial<SoundSettings>) {
+    const was = this.asks, next = { ...was, ...change }, kind = (s: SoundSettings) => resolveSound(s, this.plain).format;
+    if (next.smaller && (!was.smaller || kind(next) !== kind(was)) && !change.kbps) next.kbps = smallerRate(kind(next), this.info.bitrate);
+    this.settings = next;
+    this.want(next.convert || next.smaller ? next : null);
+  }
+  /** The options for the encoder. */
+  get full(): SoundSettings { const { output } = this.state; return output ? resolveSound(output, this.plain) : this.plain; }
+  /** The kind of file it stays without Convert, and the one Save makes. */
+  get kind() { return this.plain.format; }
+  get saves() { return resolveSound(this.asks, this.plain).format; }
   convert(output: SoundSettings | null) {
     this.want(output);
     if (output) void this.make();
@@ -187,7 +203,7 @@ export class Sound {
   async make(): Promise<Result | null> {
     if (this.current) return this.current;
     this.job?.abort();
-    const job = this.job = new AbortController(), { state } = this, s = state.output ?? this.plain;
+    const job = this.job = new AbortController(), { state } = this, s = this.full;
     this.working = true;
     this.progress = 0;
     this.error = '';
@@ -205,9 +221,10 @@ export class Sound {
   /** Saves each span of the edited sound as its own file, together in one zip. */
   async split(spans: { from: number; to: number }[]) {
     this.apply();
+    this.take();
     this.job?.abort();
     const { state } = this;
-    const job = this.job = new AbortController(), s = this.state.output ?? this.plain, kind = s.format === 'opus' ? 'ogg' : s.format;
+    const job = this.job = new AbortController(), s = this.full, kind = s.format === 'opus' ? 'ogg' : s.format;
     const base = this.name.replace(/\.[^.]+$/, ''), digits = String(spans.length).length;
     this.working = true;
     this.progress = 0;
@@ -255,15 +272,17 @@ export class Sound {
       if (this.job === job && !job.signal.aborted) this.error = (e as Error).message;
     } finally { if (this.job === job) { this.working = false; this.job = null; } }
   }
-  /** Stops making a file. If it was being converted, that request goes too. */
+  /** Stops making a file. The chosen format stays. */
   stop() {
     this.job?.abort();
     this.job = null;
     this.working = false;
-    if (this.state.output) this.change({ ...this.state, output: null });
   }
+  /** The options may have changed since the format was chosen. What is on screen counts. */
+  take() { const { output } = this.state; if (output && JSON.stringify(output) !== JSON.stringify(this.settings)) this.want(this.settings); }
   async save() {
     this.apply();
+    this.take();
     if (!this.changed) return;
     const r = await this.make();
     if (r) { give(r.blob, r.name); this.kept(r.state); }
@@ -512,6 +531,7 @@ class Sounds {
     const { blank } = this, { tags } = blank.state;
     if (this.picked) sound.settings = blank.settings;
     if (tags) sound.setTags(tags);
+    if (blank.state.output) { const { kbps, ...rest } = blank.settings; sound.choose(this.picked ? blank.settings : rest); }
     if (blank.draft) sound.try(blank.draft);
     this.blank = standIn();
     this.tried = {};
@@ -535,14 +555,16 @@ class Sounds {
       return made;
     } finally { this.batch = null; }
   }
-  async convertAll() {
-    const list = this.items, { settings } = this.subject;
-    for (const sound of list) sound.want((sound.settings = settings));
+  /** Uses what one tool is set to on every sound, and makes them. What the other tool did to each stays. */
+  async makeAll(tool: 'shrink' | 'convert') {
+    const list = this.items, from = this.subject, { asks } = from;
+    for (const sound of list) sound.choose(sound === from ? asks : tool === 'convert' ? { convert: true, format: asks.format, tags: asks.tags } : { smaller: true, mono: asks.mono, kbps: sound.info.bitrate ? nearRate(asks.kbps, sound.info.bitrate) : asks.kbps });
     await this.each(list);
   }
   /** Every sound that has changes, in one zip file. */
   async saveAll() {
     this.shown?.apply();
+    for (const s of this.items) s.take();
     const list = this.items.filter((s) => s.changed), made = await this.each(list);
     if (!made?.length) return;
     try {

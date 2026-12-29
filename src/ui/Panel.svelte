@@ -35,15 +35,17 @@
   import Upscale from './Upscale.svelte';
   import VideoPanel from './VideoPanel.svelte';
   import Split from './Split.svelte';
+  import Compress from './Compress.svelte';
+  import Convert from './Convert.svelte';
   import Slider from './Slider.svelte';
   import TimeSpan from './TimeSpan.svelte';
   import { editor, outputOf, type Item } from './store.svelte';
 
   let { item, active = $bindable(), ratio = $bindable() }: { item: Item; active: number; ratio: number | null } = $props();
-  const doc = $derived(editor.view(item)), s = $derived(editor.settings), thing = $derived(item.video ? 'video' : 'image');
+  const doc = $derived(editor.view(item)), s = $derived(item.asks), thing = $derived(item.video ? 'video' : 'image');
   const to = $derived(outputOf(item, s));
   /** With nothing open, what the file is is not known, so only a chosen JPG counts as one. */
-  const jpeg = $derived(item.blank ? s.format === 'jpeg' : to === 'jpeg');
+  const jpeg = $derived(to === 'jpeg' && (!item.blank || !!s.convert));
 
   const part = <K extends keyof Doc>(name: K, change: Partial<Doc[K]>) =>
     editor.edit(`${name}-${Object.keys(change)}`, (d) => ({ ...d, [name]: { ...(d[name] as object), ...change } }));
@@ -90,16 +92,11 @@
   const around = (p: { w: number; h: number }, shape: number) => { const h = Math.max(p.h, p.w / shape), even = (v: number) => Math.min(16000, Math.round(v / 2) * 2); return { w: even(h * shape), h: even(h) }; };
   const whole = (v: number, was: number | undefined) => (v >= 1 && v <= 16000 ? Math.round(v) : was ?? 1);
   const fit = $derived(doc.resize.fit ?? 'cover');
-  const format = (v: string) => editor.set({ format: v as Settings['format'], quality: goodQuality(v as Settings['format']) });
-  const setup = $derived(setups.find((p) => p.format === s.format && p.quality === s.quality && s.mode === 'quality' && !s.lossless));
-  const done = $derived(!!item.output && !!item.current && sameAsked(item.output, s, !!item.video));
-  const moving = $derived(!item.video && listOf(doc.animation.frames, item.frames).length > 1);
-  const verb = $derived(to === item.format ? 'Compress' : `Convert to ${formatName[to]}`);
 </script>
 
 {#if !item.video && doc.area && ['adjust', 'curves', 'looks', 'effects', 'recolor', 'motion', 'denoise'].includes(editor.tool)}<AreaNote />{/if}
 
-{#if (item.video && editor.tool === 'compress') || editor.tool === 'trim' || editor.tool === 'sound' || editor.tool === 'speed' || editor.tool === 'fade'}
+{#if editor.tool === 'trim' || editor.tool === 'sound' || editor.tool === 'speed' || editor.tool === 'fade'}
   <VideoPanel {item} />
 
 {:else if editor.tool === 'snapshot'}
@@ -118,55 +115,10 @@
   <Parts {item} />
 
 {:else if editor.tool === 'compress'}
-  <fieldset class="setups"><legend>Setup</legend>
-    {#each setups as p}<button aria-pressed={setup === p} onclick={() => editor.set({ format: p.format, quality: p.quality, mode: 'quality', lossless: false })}>{p.name}</button>{/each}
-  </fieldset>
-  <p class="soft">{setup ? setup.note : 'Your own settings.'}</p>
-  <label class="field">Format
-    <select value={s.format} onchange={(e) => format(e.currentTarget.value)}>
-      <option value="same">Same as original{item.blank ? '' : ` (${formatName[sameFormat(item.format)]})`}</option>
-      <option value="jpeg">JPG</option><option value="png">{moving ? 'PNG (animated, APNG)' : 'PNG'}</option><option value="webp">{moving ? 'WebP (animated)' : 'WebP'}</option><option value="avif">AVIF (smallest, slowest)</option><option value="jxl">JPEG XL (few apps open it)</option><option value="tiff">TIFF (exact, large)</option><option value="gif">GIF</option><option value="bmp">BMP</option><option value="ico">ICO (website icon)</option>
-    </select>
-  </label>
-  {#if to === 'bmp'}<p class="soft">BMP files are not compressed, so they are large.</p>
-  {:else if to === 'tiff'}<p class="soft">TIFF keeps every pixel exactly, packed without loss. Good for printing and editing again, but large.</p>
-  {:else if to === 'ico'}<IconOptions {item} />
-  {:else}
-  <fieldset>
-    <legend>Aim for</legend>
-    <label><input type="radio" name="mode" checked={s.mode === 'quality'} onchange={() => editor.set({ mode: 'quality' })}> A quality</label>
-    <label><input type="radio" name="mode" checked={s.mode === 'size'} onchange={() => editor.set({ mode: 'size' })}> A file size</label>
-  </fieldset>
-  {#if s.mode === 'size'}
-    <label class="field">Largest size in KB<input type="number" min="1" value={s.targetKB} onchange={(e) => { const v = e.currentTarget.valueAsNumber; if (v >= 1) editor.set({ targetKB: v }); else e.currentTarget.value = String(s.targetKB); }}></label>
-    <label class="check"><input type="checkbox" checked={s.shrink} onchange={(e) => editor.set({ shrink: e.currentTarget.checked })}> Make the image smaller if quality would get poor</label>
-  {:else}
-    {#if to === 'png' || to === 'webp' || to === 'jxl'}
-      <label class="check"><input type="checkbox" checked={s.lossless} onchange={(e) => editor.set({ lossless: e.currentTarget.checked })}> Keep every pixel exact (larger file)</label>
-    {/if}
-    {#if to === 'gif' || (to === 'png' && !s.lossless)}
-      <Slider label="Colors" normal={defaultSettings.colors} value={s.colors} min={2} max={256} onchange={(colors) => editor.set({ colors })} />
-      <p class="soft">Fewer colors make a smaller file. For photos, JPG or WebP is much smaller.</p>
-    {:else if !((to === 'webp' || to === 'jxl') && s.lossless) && to !== 'png'}
-      <Slider label="Quality" normal={goodQuality(s.format)} value={s.quality} min={1} max={100} onchange={(quality) => editor.set({ quality })} />
-      <label class="check"><input type="checkbox" checked={s.neverLarger} onchange={(e) => editor.set({ neverLarger: e.currentTarget.checked })}> Never larger than the original</label>
-    {/if}
-  {/if}
-  {/if}
-  {#if moving && !keepsAnimation(to as Output)}<p>Only GIF, WebP and PNG keep the animation. This saves one frame.</p>
-  {:else if moving}<label class="check"><input type="checkbox" checked={s.still ?? false} onchange={(e) => editor.set({ still: e.currentTarget.checked })}> Save only the chosen frame</label>{/if}
-  {#if to === 'jxl'}<p class="soft">JPEG XL files are small and sharp, but many apps and some browsers can’t show them yet. This editor opens them anywhere.</p>{/if}
-  {#if jpeg && (item.blank || item.format !== 'jpeg')}<p class="soft">JPG has no transparency, so clear areas turn white.</p>{/if}
-  {#if item.format === 'raw'}<p class="soft">This is the image the camera stored inside the RAW file. The sensor data is not developed.</p>{/if}
-  {#if !writes(doc.meta)}<p class="soft">Location and camera details are removed.</p>
-  {:else if takesDetails(to)}<p class="soft">Metadata is removed, apart from what you chose under Metadata{doc.meta.location ? ', which includes the location' : ''}.</p>
-  {:else}<p>{formatName[to]} can't hold metadata here, so all of it is removed. To keep some, choose JPG, PNG, WebP or TIFF.</p>{/if}
-  <div class="apply">
-  {#if done}<p class="soft made" role="status">{to === item.format ? 'Compressed' : 'Converted'}</p>
-  {:else}<button class={['main', { wide: !item.output }]} onclick={() => editor.compress(false)} disabled={item.working}>{item.working ? 'Working…' : verb}</button>{/if}
-  {#if item.output}<button onclick={() => editor.change(() => { item.output = null; })}>Undo compression</button>{/if}
-  {#if editor.items.length > 1}<button class="wide" onclick={() => editor.compress(true)}>{verb.replace('Convert', 'Convert all')}{verb === 'Compress' ? ' all' : ''} ({editor.items.length} {editor.words})</button>{/if}
-  </div>
+  <Compress {item} />
+
+{:else if editor.tool === 'convert'}
+  <Convert {item} />
 
 {:else if editor.tool === 'split'}
   <Split {item} />
@@ -317,6 +269,5 @@
 
 <style>
   fieldset { display: flex; flex-wrap: wrap; gap: 6px 16px; }
-  .setups { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; } .setups legend { grid-column: 1 / -1; }
-  p { margin: 0; } .made { align-self: center; }
+  p { margin: 0; }
 </style>

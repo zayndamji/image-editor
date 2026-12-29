@@ -117,7 +117,7 @@ test('works on a photo meanwhile', async ({ editor: page }) => {
   await expect(card(page)).toBeVisible();
   await open(page, await fixture('p3.heic'));
   await expect(page.getByRole('tab', { name: 'Photos 1' })).toBeVisible();
-  await tool(page, 'Looks');
+  await tool(page, 'Filters');
   await card(page).getByRole('button', { name: 'Stop' }).click();
   await expect(card(page)).toHaveCount(0);
 });

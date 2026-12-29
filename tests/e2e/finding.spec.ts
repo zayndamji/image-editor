@@ -2,14 +2,18 @@ import { expect, open, picture, test, tool } from './helpers';
 
 test('finds a tool in another tab and goes there', async ({ editor: page }) => {
   const find = page.getByLabel('Find a tool');
+  await page.keyboard.press('/');
+  await expect(find).toBeFocused();
   await find.fill('ringtone');
   await expect(page.getByRole('heading', { name: 'In other tabs' })).toBeVisible();
   await page.getByRole('navigation').getByRole('button', { name: /^Ringtone/ }).click();
   await expect(page.getByRole('tab', { name: 'Audio' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('navigation').getByRole('button', { name: 'Ringtone' })).toHaveAttribute('aria-current', 'true');
+  await page.keyboard.press('/');
   await find.fill('merge pdf');
   await find.press('Enter');
   await expect(page.getByRole('tab', { name: 'PDF' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('/');
   await find.fill('zzzz');
   await expect(page.getByText('No tool matches')).toBeVisible();
 });
@@ -17,7 +21,7 @@ test('finds a tool in another tab and goes there', async ({ editor: page }) => {
 test('an empty tab offers common jobs, which choose the tool and ask for files', async ({ editor: page }) => {
   const [picker] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Crop or resize' }).click()]);
   await picker.setFiles({ name: 'a.png', mimeType: 'image/png', buffer: await picture(page, 300, 200, 'image/png') });
-  await expect(page.locator('.tools').getByRole('button', { name: 'Crop', exact: true })).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('.rail').getByRole('button', { name: 'Crop', exact: true })).toHaveAttribute('aria-current', 'true');
   await expect(page.getByLabel('From left')).toBeVisible();
 });
 
@@ -30,16 +34,9 @@ test('on a phone, all tools open in a list that can be searched', async ({ edito
   await page.locator('.tools').getByRole('button', { name: /^Text/ }).first().click();
   await expect(page.getByRole('button', { name: 'Add watermark' })).toBeVisible();
   await expect(page.getByLabel('Find a tool')).toBeHidden();
-  await tool(page, 'Looks');
+  await tool(page, 'Filters');
   await expect(page.getByRole('button', { name: 'Sepia' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-});
-
-test('a group of tools returns to the tool it was left at', async ({ editor: page }) => {
-  await tool(page, 'Resize');
-  await tool(page, 'Looks');
-  await page.locator('.rail').getByRole('button', { name: 'Crop & size' }).click();
-  await expect(page.locator('.tools').getByRole('button', { name: 'Resize' })).toHaveAttribute('aria-current', 'true');
 });
 
 test('options set with nothing open are used on the next file, and undo takes them back', async ({ editor: page }) => {

@@ -58,104 +58,10 @@
       tabs.now = 'audio';
     } finally { busy = false; }
   }
-  let trying = $state(false), tryNote = $state(''), stopTry: AbortController | null = null;
-  /** Compresses three seconds from where the video is, to see the quality and tell the size of the whole. */
-  async function tryPart() {
-    trying = true;
-    tryNote = '';
-    stopTry = new AbortController();
-    const { signal } = stopTry, { doc } = item, { settings } = editor, c = doc.clip, long = (3 * c.speed) / 100, start = Math.max(range.start, Math.min(item.time, range.end - long));
-    try {
-      const part = { ...doc, clip: { ...c, start, end: Math.min(range.end, start + long), fast: false, direction: 'forwards' as const, times: 1, holds: [], fadeIn: 0, fadeOut: 0 } }, seconds = resultSeconds(part.clip, info.duration);
-      const { blob } = await (await videoEngine()).convertVideo(item.original, part, info, settings, (p) => { item.progress = p; }, signal);
-      item.setTrial({ url: URL.createObjectURL(blob), doc, settings: JSON.stringify(settings), from: outputTime(c, info.duration, start), seconds, size: blob.size, whole: (blob.size / seconds) * resultSeconds(c, info.duration) });
-      player.pause();
-      player.seek(start);
-    } catch (e) { if (!signal.aborted) tryNote = (e as Error).message; } finally { trying = false; }
-  }
-  $effect(() => () => stopTry?.abort());
-  const formats: [typeof s.format, string][] = [['av1', 'AV1 (smaller, slower)'], ['smallest', 'Smallest (AV1, very slow)'], ['webm', 'WebM (small, quicker)'], ['mp4', 'MP4 (plays everywhere)'], ['mov', 'MOV (for Apple apps)'], ['mkv', 'MKV'], ['gif', 'GIF (short clips, no sound)'], ['webp', 'Animated WebP (no sound)']];
-  let missing = $state.raw<Set<string>>(new Set());
-  $effect(() => { const { w, h } = out; let live = true; void cannotMake(w, h).then((m) => { if (live) missing = m; }); return () => { live = false; }; });
-  /** Without an encoder, a video can still get another kind of file with its picture copied. */
-  const lacks = (format: string) => s.mode !== 'copy' && missing.has(format);
-  const firefox = /Firefox/.test(navigator.userAgent);
   let busy = $state(false), note = $state('');
 </script>
 
-{#if editor.tool === 'compress'}
-  <fieldset class="setups"><legend>Setup</legend>
-    {#each videoSetups as p}<button aria-pressed={setup === p} onclick={() => editor.setVideo({ mode: 'quality', quality: p.quality, ...(moving && { format: 'webm' }) })}>{p.name}</button>{/each}
-  </fieldset>
-  <p class="soft">{setup ? setup.note : 'Your own settings.'}</p>
-  <label class="field">Format
-    <select value={s.format} onchange={(e) => editor.setVideo({ format: e.currentTarget.value as typeof s.format })}>{#each formats as [value, name]}<option {value} disabled={lacks(value)}>{name}{lacks(value) ? ', not in this browser' : ''}</option>{/each}</select>
-  </label>
-  {#if lacks(s.format)}<p role="alert">This browser can't make this kind of video{lacks('webm') !== lacks('mp4') ? '. Choose another format' : ''}. Chrome, Edge and Safari usually can.</p>{/if}
-  {#if s.format === 'av1'}<p class="soft">A smaller kind of WebM. Doesn't play on older Apple devices.</p>{/if}
-  {#if s.format === 'smallest'}<p class="soft">The same kind of video as AV1, smaller still or clearer. Very slow: a minute of video can take many minutes, and it uses most of the computer and a lot of memory. Keep this tab open.</p>{/if}
-  {#if s.format === 'webm'}<p class="soft">About 40% smaller than MP4. Doesn't play in QuickTime and some messaging apps.</p>
-    {#if firefox}<p>Firefox makes WebM slowly, and often larger. Choose MP4 here, or use Edge, Chrome or Safari.</p>{/if}{/if}
-  {#if moving}
-    <label class="field">Width in pixels, at most<input type="number" min="16" max="2000" value={s.width} onchange={(e) => { const v = Math.round(e.currentTarget.valueAsNumber); if (v >= 16 && v <= 2000) editor.setVideo({ width: v }); else e.currentTarget.value = String(s.width); }}></label>
-    <Slider label="Frames per second" normal={defaultVideoSettings.fps} value={s.fps} min={2} max={30} onchange={(fps) => editor.setVideo({ fps })} />
-    {#if s.format === 'webp'}
-      <Slider label="Quality" normal={defaultVideoSettings.quality} value={s.quality} min={1} max={100} onchange={(quality) => editor.setVideo({ quality })} />
-      <p class="soft">Much smaller than a GIF, with all colors. It opens in browsers and most chat apps.</p>
-    {/if}
-    <details><summary>More</summary><div class="more">
-      {#if s.format === 'gif'}
-      <Slider label="Colors" normal={defaultVideoSettings.colors} value={s.colors} min={2} max={256} onchange={(colors) => editor.setVideo({ colors })} />
-      <label class="check"><input type="checkbox" checked={s.dither} onchange={(e) => editor.setVideo({ dither: e.currentTarget.checked })}> Mix dots for smoother colors</label>
-      {/if}
-      <label class="field">Plays<select value={s.loops} onchange={(e) => editor.setVideo({ loops: Number(e.currentTarget.value) })}><option value={0}>Without end</option><option value={1}>Once</option><option value={2}>Twice</option><option value={3}>3 times</option><option value={5}>5 times</option><option value={10}>10 times</option></select></label>
-      {#if s.format === 'gif'}<p class="soft">Fewer colors and no dots make a smaller file.</p>{/if}
-    </div></details>
-    {#if length > 15}<p>This is {timeText(length)} long, so the {s.format === 'gif' ? 'GIF' : 'WebP'} will be very large. Trim it first.</p>{/if}
-  {:else}
-    <fieldset>
-      <legend>Aim for</legend>
-      <label><input type="radio" name="mode" checked={s.mode === 'quality'} onchange={() => editor.setVideo({ mode: 'quality' })}> A quality</label>
-      <label><input type="radio" name="mode" checked={s.mode === 'size'} onchange={() => editor.setVideo({ mode: 'size' })}> A file size</label>
-      <label><input type="radio" name="mode" checked={s.mode === 'copy'} onchange={() => editor.setVideo({ mode: 'copy' })}> No loss, only a new file type</label>
-    </fieldset>
-    {#if s.mode === 'copy'}
-      <p class="soft">{plain ? 'Quick, and nothing is lost. The file stays about as large.' : 'Your edits change the picture, so it has to be made again. Choose a quality instead.'}</p>
-    {:else if s.mode === 'size'}
-      <label class="field">Largest size in MB<input type="number" min="0.05" step="any" value={s.targetMB} onchange={(e) => { const v = e.currentTarget.valueAsNumber; if (v >= 0.05) editor.setVideo({ targetMB: v }); else e.currentTarget.value = String(s.targetMB); }}></label>
-      <div class="targets">{#each [['Discord', 10], ['WhatsApp', 16], ['Email', 25]] as const as [name, mb]}<button aria-pressed={s.targetMB === mb} onclick={() => editor.setVideo({ targetMB: mb })}>{name}, {mb} MB</button>{/each}
-        <button disabled={item.blank} onclick={() => editor.setVideo({ targetMB: Math.max(0.05, Math.round(item.size / 2e4) / 100) })}>Half the size</button></div>
-      <label class="check"><input type="checkbox" checked={s.shrink} onchange={(e) => editor.setVideo({ shrink: e.currentTarget.checked })}> Make the picture smaller if quality would get poor</label>
-      <p class="soft">It may take a few tries to land under this size.</p>
-    {:else}
-      <Slider label="Quality" normal={defaultVideoSettings.quality} value={s.quality} min={1} max={100} onchange={(quality) => editor.setVideo({ quality })} />
-      {#if !item.blank}<p class="soft">{`Usually about ${fileSize(((Math.min(limited ? aim : rate, rate) + heard) * length) / 8)}, and less for a calm video. The original is ${fileSize(item.size)}.`}</p>{/if}
-      {#if length > 6 && !item.working}
-        {#if trying}<button onclick={() => stopTry?.abort()}>Stop trying, {Math.round(item.progress * 100)}%</button>
-        {:else}<button onclick={tryPart} disabled={item.blank}>Try 3 seconds from here</button>{/if}
-        {#if item.tried && !item.output}<p role="status">These {Math.round(item.tried.seconds)} seconds are {fileSize(item.tried.size)}, so the whole would be about {fileSize(item.tried.whole)}. Compare them in the picture.</p>{/if}
-        {#if tryNote}<p role="alert">{tryNote}</p>{/if}
-      {/if}
-    {/if}
-    {#if s.mode !== 'copy'}
-      <details><summary>More</summary><div class="more">
-        <label class="field">Frames per second<select value={s.rate ?? 0} onchange={(e) => editor.setVideo({ rate: Number(e.currentTarget.value) || null })}><option value={0}>As the original{item.blank ? '' : ` (${Math.round(info.fps)})`}</option>{#each [60, 50, 30, 25, 24, 15, 10] as n}<option value={n}>At most {n}</option>{/each}</select></label>
-        {#if s.mode === 'quality'}<label class="check"><input type="checkbox" checked={editor.settings.neverLarger} onchange={(e) => editor.set({ neverLarger: e.currentTarget.checked })}> Always smaller than the original</label>{/if}
-        <label class="field">Sound<select value={s.soundRate ?? 0} onchange={(e) => editor.setVideo({ soundRate: Number(e.currentTarget.value) || null })}><option value={0}>To suit the quality</option>{#each [48, 64, 96, 128, 192, 256] as k}<option value={k * 1000}>{k} kbps</option>{/each}</select></label>
-      </div></details>
-    {/if}
-  {/if}
-  {#if info.hdr}<p class="soft">This is an HDR video. The result has standard colors, which look right on every screen.</p>{/if}
-  <p class="soft">Location and camera details are removed.</p>
-  <div class="apply">
-  {#if item.working}<button class="wide" onclick={() => editor.stop(item)}>Stop</button>
-  {:else if done}<p class="soft made" role="status">{moving ? `${s.format === 'gif' ? 'GIF' : 'WebP'} made` : s.mode === 'copy' ? 'Converted' : 'Compressed'}</p>
-  {:else}<button class={['main', { wide: !item.output }]} onclick={() => editor.compress(false)}>{verb}</button>{/if}
-  {#if item.output && !item.working}<button onclick={() => editor.change(() => { item.output = null; })}>Undo compression</button>{/if}
-  {#if editor.items.length > 1 && !item.working}<button class="wide" onclick={() => editor.compress(true)}>{verb} all ({editor.items.length} {editor.words})</button>{/if}
-  </div>
-
-{:else if editor.tool === 'trim'}
+{#if editor.tool === 'trim'}
   <div class="pair">
     {#each [['start', 'Start', range.start], ['end', 'End', range.end]] as const as [name, label, value]}
       <div class="field"><label class="field">{label}<input type="text" inputmode="decimal" value={item.blank ? '' : timeText(value)} disabled={item.blank} onchange={(e) => { edge(name, readTime(e.currentTarget.value)); e.currentTarget.value = timeText(player.range(item)[name]); }}></label>
@@ -200,12 +106,9 @@
 
 <style>
   fieldset { display: flex; flex-wrap: wrap; gap: 6px 16px; }
-  .setups { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; } .setups legend { grid-column: 1 / -1; }
   input[type='text'] { border: 1px solid var(--edge); border-radius: 4px; background: var(--field); padding: 6px 10px; min-width: 0; width: 100%; font-variant-numeric: tabular-nums; }
   .pair > .field { gap: 6px; align-content: start; }
   .holds { display: grid; grid-template-columns: 5.5em 1fr; gap: 8px; align-items: end; } .holds legend { grid-column: 1 / -1; } .holds p { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; font-variant-numeric: tabular-nums; } .holds p button { padding: 0 9px; }
-  .targets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .targets button { padding-inline: 4px; }
   @media (pointer: coarse) { .keys { display: none; } }
-  summary { cursor: pointer; } .more { display: grid; gap: 14px; padding-top: 12px; }
-  p { margin: 0; } .made { align-self: center; }
+  p { margin: 0; }
 </style>

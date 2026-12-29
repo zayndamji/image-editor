@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { done, expect, look, picture, save, test } from './helpers';
+import { convertSmaller, done, expect, look, picture, save, test } from './helpers';
 
 /** A RAW file as cameras lay it out: a TIFF that points to a JPEG, with the way the camera was held. */
 function raw(jpeg: Buffer, orientation: number, mark = '') {
@@ -21,8 +21,8 @@ test('opens the preview of a RAW file, turned as the camera was held, and saves 
     await expect(page.getByRole('button', { name: `Close ${name}` })).toBeVisible();
   }
   await expect(page.getByText('This is the image the camera stored inside the RAW file.')).toBeVisible();
-  await page.getByLabel('Format').selectOption('jpeg');
-  await page.getByRole('button', { name: /^Convert to JPG$/ }).click();
+  await convertSmaller(page, 'jpeg');
+  await page.getByRole('button', { name: 'See the result', exact: true }).click();
   await done(page);
   const saved = await save(page);
   expect(saved.name).toMatch(/held\.jpg/);

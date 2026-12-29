@@ -6,7 +6,7 @@
 
   let { item }: { item: Item } = $props();
   let name = $state(''), note = $state('');
-  const current = $derived(makeRecipe('', item.doc, item.output ?? editor.settings, item.w, item.h));
+  const current = $derived(makeRecipe('', item.doc, item.asks, item.w, item.h));
   const example = $derived.by(() => {
     const dot = item.name.lastIndexOf('.'), { out } = layout(item.doc, item.w, item.h);
     return fillName(editor.pattern, { name: dot > 0 ? item.name.slice(0, dot) : item.name, number: editor.items.indexOf(item) + 1, of: editor.items.length, date: today(), width: out.w, height: out.h });
@@ -15,7 +15,7 @@
     const called = name.trim();
     if (!called) return;
     const replaced = editor.recipes.some((r) => r.name === called);
-    editor.setRecipes([...editor.recipes.filter((r) => r.name !== called), makeRecipe(called, item.doc, item.output ?? editor.settings, item.w, item.h)]);
+    editor.setRecipes([...editor.recipes.filter((r) => r.name !== called), makeRecipe(called, item.doc, item.asks, item.w, item.h)]);
     note = replaced ? `${called} was replaced.` : `${called} was saved.`;
     name = '';
   }

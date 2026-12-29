@@ -34,7 +34,7 @@ test('shows a picture behind it, together with a color change and a look', async
     return [...new Uint8Array(await (await c.convertToBlob()).arrayBuffer())];
   }));
   await page.getByLabel('Use a picture as background').setInputFiles({ name: 'behind.png', mimeType: 'image/png', buffer: red });
-  await tool(page, 'Looks');
+  await tool(page, 'Filters');
   await page.getByRole('button', { name: 'Grayscale', exact: true }).click();
   const { at } = await watch(page, (await save(page)).bytes, 1, ...corners, [0.4, 0.6], [0.4, 0.35], [0.4, 0.85]);
   // The background keeps its colors and stands upright; the person is gray, and also stands upright.
@@ -46,7 +46,7 @@ test('shows a picture behind it, together with a color change and a look', async
 
 test('shows the original while a button is held, or left of a line', async ({ editor: page }) => {
   await openVideo(page, 'green.webm');
-  await tool(page, 'Looks');
+  await tool(page, 'Filters');
   await expect(page.getByRole('button', { name: 'See original' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Invert', exact: true }).click();
   // The corners on the screen: left, then right. The green is bright, and its opposite is a purple.

@@ -24,8 +24,8 @@ const cases: [string, string, (page: Page) => Promise<void>][] = [
   ['Blur and sharpen', 'sharpen', (p) => slide(p, 'Sharpen', 50)],
   ['Blur and sharpen', 'pixelate and dark edges', async (p) => { await slide(p, 'Pixelate', 40); await slide(p, 'Dark edges', 70); }],
   ['Blur and sharpen', 'glow', (p) => slide(p, 'Glow', 70)],
-  ['Looks', 'filter preset', async (p) => { await press('Vintage')(p); await slide(p, 'Filter strength', 80); }],
-  ...['Grayscale', 'Sepia', 'Invert', 'Black and white', 'Fewer colors', 'Duotone', 'Solarize', 'Halftone', 'Glitch', 'Emboss', 'Edges'].map((n): typeof cases[number] => ['Looks', n, press(n)]),
+  ['Filters', 'filter preset', async (p) => { await press('Vintage')(p); await slide(p, 'Filter strength', 80); }],
+  ...['Grayscale', 'Sepia', 'Invert', 'Black and white', 'Fewer colors', 'Duotone', 'Solarize', 'Halftone', 'Glitch', 'Emboss', 'Edges'].map((n): typeof cases[number] => ['Filters', n, press(n)]),
 ];
 
 test.describe('looks the same on a video as on a photo', () => {
@@ -56,7 +56,7 @@ test('a curve and a look reach the saved video, and the space around it stays cl
   await page.getByLabel('Height', { exact: true }).fill('320');
   await page.getByLabel('If the shape differs').selectOption('contain');
   await page.getByLabel('Space color').fill('#ff0000');
-  await tool(page, 'Looks');
+  await tool(page, 'Filters');
   await page.getByRole('button', { name: 'Grayscale', exact: true }).click();
   await tool(page, 'Blur and sharpen');
   await slide(page, 'Blur', 50);

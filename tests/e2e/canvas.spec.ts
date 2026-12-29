@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { compress, expect, open, picture, test, tool } from './helpers';
+import { compress, convertSmaller, expect, open, picture, test, tool } from './helpers';
 import { openVideo } from './video-helpers';
 
 const box = async (page: Page) => (await page.getByLabel(/^Preview of/).boundingBox())!;
@@ -271,7 +271,7 @@ test('a picture dropped while Picture on top is open lands on the image, and oth
 test('Cmd or Ctrl with S saves in the format on screen, also after compressing in another', async ({ editor: page }) => {
   await open(page, { name: 'one.png', buffer: await picture(page, 300, 200, 'image/png') });
   await compress(page, 'webp');
-  await page.getByLabel('Format').selectOption('jpeg');
+  await convertSmaller(page, 'jpeg');
   const [d] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('ControlOrMeta+s')]);
   expect(d.suggestedFilename()).toBe('one.jpg');
 });

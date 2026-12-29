@@ -8,6 +8,7 @@
   import Collage from './Collage.svelte';
   import CollageView from './CollageView.svelte';
   import CropView from './CropView.svelte';
+  import { goTo } from './go-to';
   import Join from './Join.svelte';
   import Outcome from './Outcome.svelte';
   import Panel from './Panel.svelte';
@@ -27,13 +28,15 @@
   /** Tools with buttons of their own, where saving the image on screen would only confuse. */
   const own: ToolId[] = ['code', 'collage', 'zip', 'pages', 'svg'];
 
-  const photoJobs = [{ name: 'Make images smaller', tool: 'compress' }, { name: 'Turn HEIC into JPG', tool: 'compress' }, { name: 'Crop or resize', tool: 'crop' }, { name: 'Clear a background color', tool: 'transparency' }, { name: 'Add text or a watermark', tool: 'text' }, { name: 'Turn images into a video', tool: 'slideshow' }];
-  const videoJobs = [{ name: 'Make a video smaller', tool: 'compress' }, { name: 'Trim or cut out a part', tool: 'parts' }, { name: 'Turn a video into a GIF', tool: 'compress' }, { name: 'Add subtitles', tool: 'subtitles' }, { name: 'Join clips', tool: 'clips' }, { name: 'Take the shaking out', tool: 'steady' }];
+  const photoJobs = [{ name: 'Make images smaller', tool: 'compress', plan: () => editor.choose({ smaller: true }) }, { name: 'Turn HEIC into JPG', tool: 'convert', plan: () => editor.choose({ convert: true, format: 'jpeg' }) }, { name: 'Crop or resize', tool: 'crop' }, { name: 'Clear a background color', tool: 'transparency' }, { name: 'Add text or a watermark', tool: 'text' }, { name: 'Turn images into a video', tool: 'slideshow' }];
+  const videoJobs = [{ name: 'Make a video smaller', tool: 'compress', plan: () => editor.choose({ smaller: true }) }, { name: 'Trim or cut out a part', tool: 'parts' }, { name: 'Turn a video into a GIF', tool: 'convert', plan: () => editor.choose({ convert: true, video: { ...editor.settings.video, format: 'gif' } }) }, { name: 'Add subtitles', tool: 'subtitles' }, { name: 'Join clips', tool: 'clips' }, { name: 'Take the shaking out', tool: 'steady' }];
   /** Why a tool has nothing to do with the file on screen, if so. */
   const off = (id: ToolId) => (!item ? '' : id === 'svg' && item.format !== 'svg' ? 'for SVG files' : id === 'pages' && !['tiff', 'heic', 'psd'].includes(item.format) ? 'for TIFF, HEIC and PSD files' : '');
   let { choose }: { choose: () => void } = $props();
   let active = $state(0), ratio = $state<number | null>(null);
   const item = $derived(editor.selected), subject = $derived(editor.subject), video = $derived(editor.kind === 'video');
+  // With only the start on screen nothing else reads this, and it would hold on to the closed file.
+  $effect(() => { void subject; });
   /** Whether what this tool does can also be done to the other open files. */
   const many = $derived(editor.items.length > 1 && !['trim', 'parts', 'subtitles', 'music', 'steady'].includes(editor.tool));
   /** Tools that make something without a file. */
@@ -47,10 +50,10 @@
   function close(i: Item) { if (!(i.unsaved || (editor.trying && i === item)) || confirm(`Close ${i.name} without saving?`)) editor.remove(i); }
   const find = (id: string) => editor.items.find((i) => i.id === id)!;
   const note = (i: Item) => (i.error ? 'Failed' : i.upscaling ? `Upscaling… ${Math.round(i.progress * 100)}%` : i.working ? (i.video ? `Working… ${Math.round(i.progress * 100)}%` : 'Working…')
-    : i.current ? `${fileSize(i.current.data.blob.size)}${i.current.data.width * i.current.data.height > i.w * i.h ? '' : `, ${savedText(i.size, i.current.data.blob.size)}`}` : `${fileSize(i.size)}${i.changed || (i === item && editor.trying) ? ', edited' : ''}`);
+    : i.current ? `${fileSize(i.current.data.blob.size)}${i.current.data.width * i.current.data.height > i.w * i.h ? '' : `, ${savedText(i.size, i.current.data.blob.size)}`}` : `${fileSize(i.size)}${i.edited || (i === item && editor.trying) ? ', edited' : ''}`);
 </script>
 
-<Shell waiting={item || alone.includes(editor.tool) ? undefined : video ? 'Open a video' : 'Open an image'} label={video ? 'Video' : 'Image'} tools={toolsFor(editor.kind)} bind:tool={editor.tool} used={(id) => inUse(id, editor.live(subject))} {off}
+<Shell waiting={item || alone.includes(editor.tool) ? undefined : video ? 'Open a video' : 'Open an image'} label={video ? 'Video' : 'Image'} tools={toolsFor(editor.kind)} bind:tool={editor.tool} used={(id) => (id === 'compress' ? !!subject.asks.smaller : id === 'convert' ? !!subject.asks.convert : inUse(id, editor.live(subject)))} {off}
   files={editor.items.map((i) => ({ id: i.id, name: i.name, note: note(i), thumb: i.thumb }))} chosen={item?.id ?? null}
   onselect={(id) => (editor.selected = find(id))} onclose={(id) => close(find(id))}
   more={video ? 'Add videos' : 'Add images'} onmore={choose} bar={item && !own.includes(editor.tool) ? bar : undefined}>
@@ -67,7 +70,7 @@
       <Start title={video ? 'Open a video to start' : 'Open an image to start'} lead="Drop files anywhere, paste one, or choose them. You can open many at once." {choose} jobs={video ? videoJobs : photoJobs}
         kinds={video ? 'MP4, MOV, WebM or MKV. Older files such as AVI, WMV, FLV, MPEG and 3GP are converted first.' : 'JPG, PNG, WebP, AVIF, GIF, HEIC, TIFF, JPEG XL, SVG, BMP or ICO.'}>
         <button class="main" onclick={choose}>Choose files</button>
-        {#if video}<button onclick={() => (editor.tool = 'record')}>Record a video</button>{/if}
+        {#if video}<button onclick={() => goTo('video', 'record')}>Record a video</button>{/if}
       </Start>
     {/if}
   {/snippet}
@@ -78,6 +81,8 @@
     {/if}
   {/snippet}
   {#snippet action()}
+    {#if editor.tool === 'compress' && subject.asks.smaller}<button onclick={() => editor.choose({ smaller: false })}>Reset</button>
+    {:else if editor.tool === 'convert' && subject.asks.convert}<button onclick={() => editor.choose({ convert: false })}>Reset</button>{/if}
     {#if inUse(editor.tool, editor.live(subject))}<button onclick={reset}>Reset</button>{/if}
   {/snippet}
   {#snippet options()}

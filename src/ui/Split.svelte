@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '../lib/asked';
   import { split } from '../engine/pool';
   import { edges, type Pieces } from '../lib/cuts';
   import { layout } from '../lib/layout';
@@ -20,8 +21,8 @@
     busy = true;
     note = '';
     try {
-      const to = outputOf(item, editor.settings) as Output, still = to === 'ico' ? 'png' : to, across = columns;
-      const files = await split(item, item.doc, still, { ...editor.settings, mode: 'quality' }, editor.pieces);
+      const to = outputOf(item, item.asks) as Output, still = to === 'ico' ? 'png' : to, across = columns;
+      const files = await split(item, item.doc, still, { ...resolve(item.asks, item, item.doc), mode: 'quality' }, editor.pieces);
       const base = item.name.replace(/\.[^.]+$/, ''), end = still === 'jpeg' ? 'jpg' : still;
       editor.saveZip(files.map((data, i) => ({ name: `${base}-row${Math.floor(i / across) + 1}-column${(i % across) + 1}.${end}`, data })), `${base}-pieces.zip`);
     } catch (e) { note = (e as Error).message; } finally { busy = false; }
@@ -47,7 +48,7 @@
   <p class="soft">Numbers in pixels, with spaces or commas between them.{item.blank ? '' : ` The image is ${size.w} × ${size.h} px.`}</p>
 {/if}
 <button class="main" onclick={run} disabled={busy || n < 2 || item.blank}>{busy ? 'Splitting…' : item.blank ? 'Save pieces as a zip' : `Save ${n} pieces as a zip`}</button>
-<p class="soft">Pieces use the setup shown under Compress and convert.</p>
+<p class="soft">Pieces use the format and quality chosen under Convert and Compress.</p>
 {#if note}<p role="alert">{note}</p>{/if}
 
 <style>p { margin: 0; } input[type='text'] { border: 1px solid var(--edge); border-radius: 4px; background: var(--field); padding: 6px 10px; }</style>

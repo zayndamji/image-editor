@@ -3,7 +3,7 @@ import { expect, open, picture, test, tool } from './helpers';
 
 async function start(page: Page) {
   await open(page, { name: 'a.png', buffer: await picture(page, 300, 200, 'image/png') });
-  await tool(page, 'Looks');
+  await tool(page, 'Filters');
   await expect(page.getByRole('button', { name: 'See original' })).toHaveCount(0); // nothing to compare yet
   await page.getByRole('button', { name: 'Invert', exact: true }).click();
 }

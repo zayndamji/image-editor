@@ -31,13 +31,14 @@ test('fixes a dull picture automatically', async ({ editor: page }) => {
 
 test('automatic is found by search', async ({ editor: page }) => {
   await open(page, { name: 'photo.png', buffer: await picture(page, 100, 100, 'image/png') });
+  await page.keyboard.press('/');
   await page.getByRole('searchbox').fill('histogram');
-  await expect(page.getByRole('navigation').locator('.tools').getByRole('button', { name: 'Adjust color histogram', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation').locator('.tools').getByRole('button', { name: /^Adjust color/ }).first()).toBeVisible();
 });
 
 test('applies a filter preset with a strength, and a duotone', async ({ editor: page }) => {
   await open(page, { name: 'photo.png', buffer: await picture(page, 300, 200, 'image/png') });
-  await tool(page, 'Looks');
+  await tool(page, 'Filters');
   await page.getByRole('button', { name: 'Noir', exact: true }).click();
   const grey = (await look(page, (await save(page)).bytes, [0.25, 0.5])).at[0];
   expect(Math.max(...grey.slice(0, 3)) - Math.min(...grey.slice(0, 3))).toBeLessThan(4);

@@ -27,7 +27,7 @@
   <Slider label="Shortest pause" value={pause} min={0.2} max={5} step={0.1} unit="s" onchange={(v) => (sounds.parts.pause = v)} />
 {/if}
 {#if !sound.blank}<p class="soft" role="status">{spans.length === 1 ? 'One part, so there is nothing to split.' : `${spans.length} files, ${timeText(Math.min(...spans.map((s) => s.to - s.from)))} to ${timeText(Math.max(...spans.map((s) => s.to - s.from)))} each.`}</p>{/if}
-<p class="soft">They are saved in the format chosen under Compress and convert, or else like the original.</p>
+<p class="soft">They are saved in the format chosen under Convert, or else like the original.</p>
 <button class="main" onclick={() => sound.split(spans)} disabled={spans.length < 2 || spans.length > 500 || sound.working}>Save {sound.blank ? '' : `${spans.length} `}files as zip</button>
 {#if sound.working}<button onclick={() => sound.stop()}>Stop</button>{/if}
 

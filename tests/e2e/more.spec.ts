@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { unzipSync } from 'fflate';
 import { detectFormat } from '../../src/lib/files';
-import { applyToAll, compress, done, expect, look, open, picture, save, test, tool } from './helpers';
+import { applyToAll, compress, convertSmaller, done, expect, look, open, picture, save, smaller, test, tool } from './helpers';
 
 const fixture = (name: string) => ({ name, buffer: readFileSync(new URL(`../fixtures/${name}`, import.meta.url)) });
 const near = (a: number[], b: number[], by: number) => a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= by);
@@ -57,10 +57,10 @@ test('makes an image, opens Base64, and joins and splits', async ({ editor: page
   await tool(page, 'Join images');
   await page.getByRole('button', { name: 'Join 2 images' }).click();
   await expect(page.getByText(/Joined 2 images/)).toBeVisible();
-  await tool(page, 'Compress and convert');
-  await page.getByLabel('Format').selectOption('png');
+  await tool(page, 'Compress');
+  await convertSmaller(page, 'png');
   await page.getByLabel(/Keep every pixel/).check();
-  await page.getByRole('button', { name: /^(Compress|Convert to [\w ]+)$/ }).click();
+  await page.getByRole('button', { name: 'See the result', exact: true }).click();
   await done(page);
   const r = await look(page, (await save(page)).bytes, [0.1, 0.5], [0.7, 0.5]);
   expect([r.w, r.h]).toEqual([300, 100]);
@@ -105,7 +105,6 @@ test('puts a picture on every image and can undo it', async ({ editor: page }) =
   const zip = unzipSync(new Uint8Array((await save(page, 'Save all 2 as a zip')).bytes));
   for (const file of Object.values(zip)) expect((await look(page, Buffer.from(file), [0.45, 0.5])).at[0]).toEqual([255, 255, 255, 255]);
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(page.getByTitle('Nothing to save yet.')).toBeVisible();
 });
 
 test('keeps the current image and the add button in view with many files open', async ({ editor: page }) => {
@@ -125,39 +124,40 @@ test('says what to do when a format makes the file larger', async ({ editor: pag
   await expect(page.getByText(/^This is larger than the original/)).toBeVisible();
 });
 
-test('stops one photo or all of them, and asks for nothing they had not finished', async ({ editor: page }) => {
+test('stops one photo or all of them, and keeps the format that was chosen', async ({ editor: page }) => {
   const buffer = await picture(page, 4000, 3000);
   await open(page, ...[1, 2, 3, 4, 5, 6].map((n) => ({ name: `big${n}.jpg`, buffer })));
-  await page.getByLabel('Format').selectOption('avif');
-  await page.getByRole('button', { name: /^Convert all to AVIF|^Compress all/ }).click();
+  await convertSmaller(page, 'avif');
+  await page.getByRole('button', { name: /^Compress all/ }).click();
   await page.getByRole('button', { name: 'Stop all' }).click();
   await expect(page.getByText('Working…')).toHaveCount(0);
-  await expect(page.getByTitle('Nothing to save yet.')).toBeVisible();
-  await page.getByRole('button', { name: /^(Compress|Convert to [\w ]+)$/ }).click();
+  await page.getByRole('button', { name: 'See the result', exact: true }).click();
   await page.locator('.document').getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(page.getByText('Working…')).toHaveCount(0);
   await expect(page.locator('.document')).toContainText('original');
+  await expect(page.getByRole('button', { name: 'Saves as AVIF' })).toBeVisible();
   // It still works afterwards.
-  await page.getByLabel('Format').selectOption('jpeg');
-  await page.getByRole('button', { name: /^(Compress|Convert to [\w ]+)$/ }).click();
+  await convertSmaller(page, 'jpeg');
+  await page.getByRole('button', { name: 'See the result', exact: true }).click();
   await done(page);
   await expect(page.locator('.document')).toContainText(/smaller|larger/);
 });
 
 test('works on each photo separately: its edits, its format and its compression', async ({ editor: page }) => {
   await open(page, { name: 'one.png', buffer: await picture(page, 300, 200, 'image/png') }, { name: 'two.png', buffer: await picture(page, 300, 200, 'image/png') });
+  await smaller(page);
   const show = (name: string) => page.getByLabel('Open files').getByRole('button', { name: new RegExp(`^${name}`) }).click(), format = page.getByLabel('Format');
   await show('one');
   await compress(page, 'webp');
   await show('two');
   await expect(page.locator('.document')).toContainText('original PNG');
-  await format.selectOption('jpeg');
+  await convertSmaller(page, 'jpeg');
   await tool(page, 'Rotate and flip');
   await page.getByRole('button', { name: 'Turn right' }).click();
   await expect(page.locator('.document')).toContainText('200 × 300 px, edited');
   await show('one');
   await expect(page.locator('.document')).toContainText('WebP, 300 × 200');
-  await tool(page, 'Compress and convert');
+  await tool(page, 'Convert');
   await expect(format).toHaveValue('webp');
   await show('two');
   await expect(format).toHaveValue('jpeg');

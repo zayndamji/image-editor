@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { detectFormat } from '../../src/lib/files';
-import { compress, done, expect, look, open, picture, save, test, tool } from './helpers';
+import { compress, convertSmaller, done, expect, look, open, picture, save, test, tool } from './helpers';
 
 const folder = () => mkdtempSync(join(tmpdir(), 'fmt-'));
 const near = (a: number[], b: number[], by = 8) => a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= by);
@@ -30,7 +30,7 @@ test('saves TIFF without loss, with transparency and chosen details, and opens i
   await page.getByLabel('Author', { exact: true }).fill('Ada');
   await page.getByLabel('DPI, for printing').fill('300');
   await page.getByLabel('DPI, for printing').press('Tab');
-  await tool(page, 'Compress and convert');
+  await tool(page, 'Compress');
   await compress(page, 'tiff');
   await expect(page.getByText('This browser can’t show it')).toBeVisible();
   const out = await save(page);
@@ -77,8 +77,8 @@ test('saves JPEG XL, lossy and exact, and opens it in a browser that cannot', as
 
 test('keeps a JPEG XL under a size limit', async ({ editor: page }) => {
   await open(page, { name: 'a.jpg', buffer: await picture(page, 600, 400) });
-  await page.getByLabel('Format').selectOption('jxl');
-  await page.getByLabel('A file size').check();
+  await convertSmaller(page, 'jxl');
+  await page.getByLabel('Under a file size').check();
   await page.getByLabel('Largest size in KB').fill('20');
   await page.getByLabel('Largest size in KB').press('Tab');
   await compress(page);

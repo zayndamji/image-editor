@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, look, save, test, tool } from './helpers';
+import { convertSmaller, expect, look, save, test, tool } from './helpers';
 import { openVideo, red, watch } from './video-helpers';
 
 // phone.mov is 240 x 320 and 4 seconds long. Its left side is red.
@@ -99,9 +99,9 @@ test('puts text, a picture and a drawing on a video, a GIF and a saved frame', a
   good((await watch(page, (await save(page)).bytes, 1, ...points)).at);
   await tool(page, 'Save frames');
   good((await look(page, (await save(page, 'Save this frame')).bytes, ...points)).at);
-  await tool(page, 'Compress and convert');
-  await page.getByLabel('Format').selectOption('gif');
-  await page.getByRole('button', { name: 'Make a GIF', exact: true }).click();
+  await tool(page, 'Compress');
+  await convertSmaller(page, 'gif');
+  await page.getByRole('button', { name: 'See the result', exact: true }).click();
   await expect(page.locator('.document')).toContainText('GIF', { timeout: 20_000 });
   good((await look(page, (await save(page)).bytes, ...points)).at);
 });

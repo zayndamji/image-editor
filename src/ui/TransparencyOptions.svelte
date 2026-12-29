@@ -79,7 +79,7 @@
   <label class="check"><input type="checkbox" checked={t.across ?? false} onchange={(e) => set({ across: e.currentTarget.checked })}> Left to right</label>
 {/if}
 {/if}
-{#if jpeg && !video}<p class="soft">JPG has no transparency. Choose PNG or WebP under Compress and convert to keep it.</p>{/if}
+{#if jpeg && !video}<p class="soft">JPG has no transparency. Choose PNG or WebP under Convert to keep it.</p>{/if}
 
 <style>
   .extra { display: grid; gap: 4px; } p { margin: 0; }

@@ -1,10 +1,11 @@
-import { expect, save, test, tool } from './helpers';
+import { expect, save, smaller, test, tool } from './helpers';
 import { openVideo, watch } from './video-helpers';
 
 test('names common size limits, and the expected size of a quality', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
+  await smaller(page);
   await expect(page.getByText(/^Usually about [\d.]+ (KB|MB), .* The original is 359 KB\.$/)).toBeVisible();
-  await page.getByLabel('A file size').check();
+  await page.getByLabel('Under a file size').check();
   await page.getByRole('button', { name: 'WhatsApp, 16 MB' }).click();
   await expect(page.getByLabel('Largest size in MB')).toHaveValue('16');
   await page.getByRole('button', { name: 'Half the size' }).click();
@@ -13,11 +14,12 @@ test('names common size limits, and the expected size of a quality', async ({ ed
 
 test('tries three seconds before all of it', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
+  await smaller(page);
   await expect(page.getByRole('button', { name: 'Try 3 seconds from here' })).toHaveCount(0); // not worth it for 4 seconds
   await tool(page, 'Speed and direction');
   await page.getByLabel('Speed value').fill('50');
   await page.getByLabel('Speed value').blur();
-  await tool(page, 'Compress and convert');
+  await tool(page, 'Compress');
   await page.getByRole('button', { name: 'Try 3 seconds from here' }).click();
   await expect(page.getByText(/^These 3 seconds are .* so the whole would be about/)).toBeVisible({ timeout: 20_000 });
   await expect(page.getByLabel('Trial result')).toBeAttached();
@@ -43,7 +45,8 @@ test('sets the trim with I and O', async ({ editor: page }) => {
 
 test('the main button stays in view, and says what came out', async ({ editor: page }) => {
   await openVideo(page, 'phone.mov');
-  const press = page.getByRole('button', { name: 'Compress', exact: true });
+  await smaller(page);
+  const press = page.getByRole('button', { name: 'See the result', exact: true });
   await expect(press).toBeInViewport({ ratio: 1 });
   await press.click();
   await expect(page.locator('.document').getByText('was 359 KB MOV, now')).toBeVisible({ timeout: 20_000 });

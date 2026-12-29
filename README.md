@@ -16,8 +16,9 @@ An editor for photos, videos, sound, text and PDF on one page, with a tab for ea
 - Write subtitles or open SRT and VTT files, retime them, draw them into the video, and save them.
 - Split a video, by hand, where it falls silent or where a new scene begins, leave parts out, or save the parts as separate files.
 - Join video clips, each with its own edits, straight or with fades between them. Open a video's sound in the audio editor.
-- Compress a video with a ready-made setup, to a quality, or to a file size in MB. Save it as AV1, a very slow but smallest AV1, WebM, MP4, MOV, MKV, GIF or animated WebP, or change only the kind of file without losing quality, or save frames as images, one, many or on a contact sheet.
-- Compress an image with a ready-made setup (AVIF, WebP or JPG), to a quality, or to a file size in KB. Save as JPG, PNG, WebP, AVIF, JPEG XL, TIFF, GIF, BMP or ICO.
+- Compress images, videos and sounds to a quality or data rate, or images and videos to a file size, and keep the kind of file.
+- Convert images to JPG, PNG, WebP, AVIF, JPEG XL, TIFF, GIF, BMP or ICO, and videos to MP4, WebM, AV1, MOV, MKV, GIF or animated WebP. Quality stays high, and a video is copied without loss where that is possible. Use both tools together for the smallest files.
+- Save frames of a video as images, one, many or on a contact sheet.
 - Crop, also to a circle or by trimming empty edges, rotate, flip, straighten, resize by one side, by megapixels or to an exact size, and add borders, frames, shadows, space or rounded corners.
 - Make icons and a full favicon set.
 - Enlarge a photo 2 or 4 times with the AI upscaler, which adds believable detail.
@@ -41,7 +42,7 @@ An editor for photos, videos, sound, text and PDF on one page, with a tab for ea
 - Copy a picture or share it, choose light or dark, and use the keyboard for everything (press ? for the keys). Installed, it opens files from the system's Open with menu and takes what phones share.
 - Save a set of edits as a recipe and use it on many files. Name files by a pattern, or type a name before saving.
 - See an edit at once and undo it at any time. Each file keeps its own edits, format and quality, and one button does the same to all open files. Originals are never changed.
-- Set the options before you open a file, or find a tool by its icon or by searching.
+- Start from a common job, keep the usual tools beside the file, and find every other one in a list that says what each does. The format Save will use is always shown next to it.
 
 ## How it works
 

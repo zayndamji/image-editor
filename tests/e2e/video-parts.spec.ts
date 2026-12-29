@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
-import { expect, save, test, tool } from './helpers';
+import { convertSmaller, expect, save, test, tool } from './helpers';
 import { hear, openVideo, red, watch } from './video-helpers';
 
 // phone.mov is 4 seconds long, 240 x 320, and red on the left. Blue covers the red from 1 to 2 seconds.
@@ -31,8 +31,8 @@ test('cuts out the middle, in picture and sound', async ({ editor: page }) => {
   const { bytes } = await save(page);
   for (const t of [0.5, 0.9, 1.1, 1.5, 2.5]) { const seen = await watch(page, bytes, t, [0.2, 0.5]); expect(red(seen.at[0])).toBe(true); expect(Math.abs(seen.duration - 3)).toBeLessThan(0.1); }
   expect(Math.abs((await hear(page, bytes)).seconds - 3)).toBeLessThan(0.1);
-  await tool(page, 'Compress and convert');
-  await page.getByLabel('Format').selectOption('gif');
+  await tool(page, 'Compress');
+  await convertSmaller(page, 'gif');
   await expect(page.getByText(/^This is .* long/)).toHaveCount(0);
 });
 

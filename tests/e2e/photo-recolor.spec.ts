@@ -24,7 +24,7 @@ test('replaces one color with another', async ({ editor: page }) => {
 
 test('clears two colors, and puts a gradient or a picture behind', async ({ editor: page }) => {
   await open(page, { name: 'a.png', buffer: await two(page) });
-  await tool(page, 'Transparency');
+  await tool(page, 'Clear a background color');
   await page.getByLabel('Make one color transparent').check();
   await page.getByRole('button', { name: 'Add another color' }).click();
   await page.getByLabel('Also remove 1').fill('#000000');

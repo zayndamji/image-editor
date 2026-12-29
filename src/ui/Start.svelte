@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import { examples, openExample, type Example } from './examples';
   import { goTo } from './go-to';
+  import { groups } from './groups';
   import { tabIcons, toolIcons } from './icons';
   import { tabs } from './tabs.svelte';
 
@@ -9,9 +10,10 @@
   interface Props {
     title: string; lead: string; kinds: string; choose: () => void; /** The buttons, the main one first. */ children: Snippet;
     /** Each goes to its tool, and then asks for files. */
-    jobs: { name: string; tool: string }[];
+    jobs: { name: string; tool: string; /** Sets the tool up for the job. */ plan?: () => void }[];
   }
   let { title, lead, kinds, choose, children, jobs }: Props = $props();
+  const count = $derived(groups[tabs.now].reduce((n, g) => n + g.tools.length, 0));
   const mine = $derived(examples.filter((e) => e.tab === tabs.now)), Kind = $derived(tabIcons[tabs.now]);
   let busy = $state('');
   async function open(e: Example) {
@@ -40,15 +42,16 @@
   {/if}
   <h3>Or start with what you want to do</h3>
   <ul class="jobs">
-    {#each jobs as j (j.name)}{const Icon = $derived(toolIcons[tabs.now][j.tool])}<li><button onclick={() => { goTo(tabs.now, j.tool); choose(); }}><Icon size={18} strokeWidth={1.75} />{j.name}</button></li>{/each}
+    {#each jobs as j (j.name)}{const Icon = $derived(toolIcons[tabs.now][j.tool])}<li><button onclick={() => { goTo(tabs.now, j.tool); j.plan?.(); choose(); }}><Icon size={18} strokeWidth={1.75} />{j.name}</button></li>{/each}
   </ul>
+  {#if !tabs.picked[tabs.now]}<p class="all"><button aria-expanded={tabs.list} onclick={() => (tabs.list = !tabs.list)}>{tabs.list ? 'Hide the list of tools' : `See all ${count} tools`}</button></p>{/if}
 </div>
 
 <style>
   .start { overflow: auto; flex: 1; min-height: 0; padding: 32px max(32px, calc(50% - 340px)); }
   .drop { border: 1.5px dashed var(--edge); border-radius: 8px; padding: 32px; background: var(--panel); }
   h2 { font-size: 26px; font-weight: 600; margin: 0 0 6px; letter-spacing: -0.01em; } p { margin: 0; } .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0; } .buttons :global(button) { padding: 9px 18px; }
-  h3 { font-size: 14px; font-weight: 600; margin: 28px 0 8px; } ul { list-style: none; margin: 0; padding: 0; }
+  .all { margin-top: 24px; } h3 { font-size: 14px; font-weight: 600; margin: 28px 0 8px; } ul { list-style: none; margin: 0; padding: 0; }
   .examples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   .examples button { width: 100%; padding: 0; border: 0; background: none; text-align: left; display: grid; gap: 6px; } .examples img, .examples i { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 6px; display: block; }
   .examples i { display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); color: var(--soft); } .examples button:hover :is(img, i) { outline: 2px solid var(--accent); outline-offset: 1px; }

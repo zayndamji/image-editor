@@ -19,6 +19,7 @@
   import PdfView from './PdfView.svelte';
   import { pdfs, type PdfFile, type PdfTool } from './pdfs.svelte';
   import { pdfTools } from './catalog';
+  import { goTo } from './go-to';
   import Bar from './Bar.svelte';
   import Start from './Start.svelte';
   import Shell from './Shell.svelte';
@@ -75,7 +76,7 @@
       {:else}
         <Start title="Open a PDF" lead="Drop files anywhere, or choose them." kinds="" {choose} {jobs}>
           <button class="main" onclick={choose}>Choose files</button>
-          <button onclick={() => (pdfs.tool = 'images')}>Make one from pictures</button>
+          <button onclick={() => goTo('pdf', 'images')}>Make one from pictures</button>
         </Start>
       {/if}
     {/if}

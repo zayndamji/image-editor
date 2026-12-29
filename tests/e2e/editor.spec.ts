@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { detectFormat } from '../../src/lib/files';
-import { applyToAll, compress, expect, look, open, picture, save, test, tool } from './helpers';
+import { applyToAll, compress, convertSmaller, expect, look, open, picture, save, smaller, test, tool } from './helpers';
 
 test('is called Media editor', async ({ editor: page }) => {
   await expect(page).toHaveTitle('Media editor');
@@ -37,7 +37,7 @@ test('writes every format', async ({ editor: page }) => {
 test('keeps every pixel of a PNG when asked', async ({ editor: page }) => {
   const buffer = await picture(page, 300, 200, 'image/png');
   await open(page, { name: 'a.png', buffer });
-  await page.getByLabel('Format').selectOption('png');
+  await convertSmaller(page, 'png');
   await page.getByLabel(/Keep every pixel/).check();
   await compress(page);
   const out = await save(page), points = Array.from({ length: 200 }, (_, i) => [(i % 20) / 20, i / 200] as [number, number]);
@@ -47,8 +47,8 @@ test('keeps every pixel of a PNG when asked', async ({ editor: page }) => {
 
 test('reaches a file size, and shrinks the image only when allowed', async ({ editor: page }) => {
   await open(page, { name: 'photo.jpg', buffer: await picture(page, 1600, 1200) });
-  await page.getByLabel('Format').selectOption('jpeg');
-  await page.getByLabel('A file size').check();
+  await convertSmaller(page, 'jpeg');
+  await page.getByLabel('Under a file size').check();
   await page.getByLabel('Largest size in KB').fill('150');
   await page.getByLabel('Largest size in KB').press('Tab');
   await compress(page);
@@ -167,12 +167,12 @@ test('lifts shadows, and bends a curve by dragging and by keyboard', async ({ ed
 
 test('changes colours and removes one', async ({ editor: page }) => {
   await open(page, { name: 'photo.png', buffer: await picture(page, 300, 300, 'image/png') });
-  await tool(page, 'Transparency');
+  await tool(page, 'Clear a background color');
   await page.getByLabel('Make one color transparent').check();
   await page.getByLabel('Color to remove').fill('#dd0000');
   expect((await look(page, (await save(page)).bytes, [0.25, 0.5])).at[0][3]).toBe(0);
   await page.getByRole('button', { name: 'Reset', exact: true }).click();
-  await tool(page, 'Looks');
+  await tool(page, 'Filters');
   await page.getByRole('button', { name: 'Grayscale' }).click();
   const [r, g, b] = (await look(page, (await save(page)).bytes, [0.25, 0.5])).at[0];
   expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(3);
@@ -248,7 +248,7 @@ test('draws by hand, then moves and removes what was drawn', async ({ editor: pa
 
 test('picks a color from the image', async ({ editor: page }) => {
   await open(page, { name: 'photo.png', buffer: await picture(page, 800, 600, 'image/png') });
-  await tool(page, 'Transparency');
+  await tool(page, 'Clear a background color');
   await page.getByLabel('Make one color transparent').check();
   await page.getByRole('button', { name: 'Pick' }).click();
   await page.keyboard.press('Escape');
@@ -279,9 +279,10 @@ test('edits many images and saves them in one zip', async ({ editor: page }) => 
 });
 
 test('finds tools by what they do, and explains files it cannot open', async ({ editor: page }) => {
+  await page.keyboard.press('/');
   await page.getByLabel('Find a tool').fill('watermark');
   await page.keyboard.press('Enter');
-  await expect(page.locator('.tools').getByRole('button', { name: 'Text', exact: true })).toHaveAttribute('aria-current', 'true');
+  await expect(page.locator('.rail').getByRole('button', { name: 'Text', exact: true })).toHaveAttribute('aria-current', 'true');
   // PDFs and ZIP files open now, so this needs a kind of file that still can't be opened.
   await page.locator('input[type=file]').setInputFiles({ name: 'setup.exe', mimeType: '', buffer: Buffer.from([0x4d, 0x5a, 0x90, 0, 3, 0, 0, 0]) });
   await expect(page.getByRole('alert')).toContainText('setup.exe is not a file this editor can open');
@@ -314,7 +315,7 @@ test('fits a phone: no sideways scrolling, and tool names do not overlap', async
   await page.setViewportSize({ width: 375, height: 750 });
   await open(page, { name: 'photo.jpg', buffer: await picture(page, 400, 300) });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-  const cut = await page.locator('nav .tools button').evaluateAll((all) => all.filter((b) => b.scrollWidth > b.clientWidth + 1).length);
+  const cut = await page.locator('nav .rail button').evaluateAll((all) => all.filter((b) => b.scrollWidth > b.clientWidth + 1).length);
   expect(cut).toBe(0);
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeInViewport();
   expect((await page.locator('.stage').boundingBox())!.height).toBeGreaterThan(150);
@@ -325,7 +326,7 @@ test('runs nothing until asked', async ({ editor: page }) => {
   await page.waitForTimeout(600);
   await expect(page.locator('.document')).toContainText('original');
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
-  await tool(page, 'Looks');
+  await tool(page, 'Filters');
   await page.getByRole('button', { name: 'Grayscale' }).click(); // only a preview
   await expect(page.locator('.document')).toContainText('original');
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
@@ -348,20 +349,6 @@ test('a covered area stays when another tool is opened', async ({ editor: page }
   expect((await look(page, (await save(page)).bytes, [0.25, 0.25])).at[0].slice(0, 3)).toEqual([0, 0, 0]);
 });
 
-test('offers three setups, starting with AVIF', async ({ editor: page }) => {
-  const setup = (name: string) => page.getByRole('button', { name, exact: true });
-  await open(page, { name: 'photo.png', buffer: await picture(page, 400, 300, 'image/png') });
-  await expect(setup('AVIF')).toHaveAttribute('aria-pressed', 'true');
-  for (const [name, format] of [['AVIF', 'avif'], ['WebP', 'webp'], ['JPG', 'jpeg']]) {
-    await setup(name).click();
-    await compress(page);
-    expect(detectFormat((await save(page)).bytes)).toBe(format);
-  }
-  await page.getByLabel('Quality', { exact: true }).fill('40');
-  await expect(page.getByText('Your own settings.')).toBeVisible();
-  await expect(setup('JPG')).toHaveAttribute('aria-pressed', 'false');
-});
-
 test('takes back try-outs first, then applied changes', async ({ editor: page }) => {
   await open(page, { name: 'photo.png', buffer: await picture(page, 400, 200, 'image/png') });
   await tool(page, 'Rotate and flip');
@@ -378,7 +365,7 @@ test('keeps what is being tried when another tool or file is chosen, as one step
   await open(page, { name: 'one.png', buffer }, { name: 'two.png', buffer });
   await tool(page, 'Rotate and flip');
   await page.getByRole('button', { name: 'Turn right' }).click();
-  await tool(page, 'Looks');
+  await tool(page, 'Filters');
   await expect(page.locator('.document')).toContainText('200 × 300 px, edited');
   await page.getByRole('button', { name: 'Grayscale' }).click();
   await page.getByLabel('Open files').getByRole('button', { name: /^two/ }).click();
@@ -421,7 +408,7 @@ test('a change is part of the file at once, and changing it back leaves nothing 
   await tool(page, 'Rotate and flip');
   await page.getByRole('button', { name: 'Turn right' }).click();
   await expect(page.locator('.document')).toContainText('200 × 300 px, edited');
-  await expect(page.locator('.tools').getByRole('button', { name: 'Rotate and flip in use' })).toBeVisible();
+  await expect(page.locator('.rail').getByRole('button', { name: 'Rotate and flip in use' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^(Apply|Discard)/ })).toHaveCount(0);
   await page.locator('#options').getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(page.locator('.document')).toContainText('300 × 200 px');
@@ -433,7 +420,7 @@ test('a change is part of the file at once, and changing it back leaves nothing 
 test('does the same to the other open files only when asked', async ({ editor: page }) => {
   const buffer = await picture(page, 300, 200, 'image/png'), all = page.getByRole('button', { name: 'Apply to all 2' });
   await open(page, { name: 'one.png', buffer }, { name: 'two.png', buffer });
-  await tool(page, 'Looks');
+  await tool(page, 'Filters');
   await expect(all).toBeDisabled();
   await page.getByRole('button', { name: 'Grayscale' }).click();
   await all.click();

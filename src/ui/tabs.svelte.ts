@@ -8,6 +8,10 @@ class Tabs {
   message = $state('');
   /** How many times files were chosen that are not open yet. */
   opening = $state(0);
+  /** The list of all tools, while open. */
+  list = $state(false);
+  /** Whether a tool was chosen while nothing is open, so that its options show in place of only the start. */
+  picked = $state<Record<Tab, boolean>>({ photo: false, video: false, audio: false, text: false, pdf: false });
   /** The settings, or the list of keys in them, while open. */
   panel = $state<'settings' | 'keys' | null>(null);
 }
