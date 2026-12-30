@@ -34,7 +34,7 @@
     <ul class="examples">
       {#each mine as e (e.file)}
         <li><button disabled={!!busy} onclick={() => open(e)}>
-          {#if e.thumb}<img src="./examples/{e.thumb}" alt="" width="240" height="160">{:else}<i><Kind size={28} strokeWidth={1.5} /></i>{/if}
+          {#if e.thumb}<picture>{#if e.moving}<source media="(prefers-reduced-motion: no-preference)" srcset="./examples/{e.moving}">{/if}<img src="./examples/{e.thumb}" alt="" width="240" height="160"></picture>{:else}<i><Kind size={28} strokeWidth={1.5} /></i>{/if}
           <span><b>{e.name}</b><small>{busy === e.file ? 'Opening…' : e.note}</small></span>
         </button></li>
       {/each}
@@ -54,6 +54,7 @@
   .all { margin-top: 24px; } h3 { font-size: 14px; font-weight: 600; margin: 28px 0 8px; } ul { list-style: none; margin: 0; padding: 0; }
   .examples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   .examples button { width: 100%; padding: 0; border: 0; background: none; text-align: left; display: grid; gap: 6px; } .examples img, .examples i { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 6px; display: block; }
+  .examples picture { display: contents; }
   .examples i { display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); color: var(--soft); } .examples button:hover :is(img, i) { outline: 2px solid var(--accent); outline-offset: 1px; }
   .examples b { font-weight: 500; display: block; } small { color: var(--soft); }
   .jobs { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; } .jobs li { border-top: 1px solid var(--rule); } .jobs button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: 10px 0; } .jobs button:hover { color: var(--accent); }

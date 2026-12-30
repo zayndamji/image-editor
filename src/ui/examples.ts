@@ -2,11 +2,11 @@ import { openFiles } from './open';
 import type { Tab } from './tabs.svelte';
 
 /** Small files that come with the site, in `public/examples`, for trying the editor. */
-export interface Example { tab: Tab; name: string; note: string; file: string; thumb?: string }
+export interface Example { tab: Tab; name: string; note: string; file: string; thumb?: string; /** A moving picture to show in place of `thumb`, except to people who asked for less movement. */ moving?: string }
 export const examples: Example[] = [
   { tab: 'photo', name: 'Coastal cliffs', note: 'Photo, JPG', file: 'coastal-cliffs.jpg', thumb: 'coastal-cliffs-thumb.webp' },
   { tab: 'photo', name: 'Succulent', note: 'Tall photo, JPG', file: 'succulent.jpg', thumb: 'succulent-thumb.webp' },
-  { tab: 'photo', name: 'Bouncing ball', note: 'Animated GIF', file: 'bouncing-ball.gif', thumb: 'bouncing-ball-thumb.webp' },
+  { tab: 'photo', name: 'Bouncing ball', note: 'Animated GIF', file: 'bouncing-ball.gif', thumb: 'bouncing-ball-thumb.webp', moving: 'bouncing-ball.gif' },
   { tab: 'video', name: 'Moon rocket', note: '10 seconds, no sound', file: 'moon-rocket.mp4', thumb: 'moon-rocket-thumb.webp' },
   { tab: 'audio', name: 'One small step', note: 'Speech with noise, MP3', file: 'one-small-step.mp3' },
   { tab: 'audio', name: 'Chopin waltz', note: 'Piano, MP3', file: 'chopin-waltz.mp3' },

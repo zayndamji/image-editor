@@ -26,3 +26,9 @@ test('the command bar is in the middle, and opens over the full width', async ({
   const list = (await page.getByRole('listbox').boundingBox())!;
   expect(list.y + list.height).toBeLessThanOrEqual(page.viewportSize()!.height);
 });
+
+for (const [reducedMotion, file] of [['no-preference', 'bouncing-ball.gif'], ['reduce', 'bouncing-ball-thumb.webp']] as const) test(`the example that moves shows ${file} with ${reducedMotion}`, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion });
+  await page.goto('/');
+  await expect.poll(() => page.getByRole('button', { name: 'Bouncing ball' }).locator('img').evaluate((i: HTMLImageElement) => i.currentSrc)).toContain(file);
+});
