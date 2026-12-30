@@ -2,7 +2,7 @@ import type { CollageLook, Piece } from '../lib/collage';
 import type { Doc } from '../lib/doc';
 import type { Message } from './collage-worker';
 import CollageWorker from './collage-worker?worker&inline';
-import { drawn, pictureFile } from './picture-file';
+import { drawn, kept, pictureFile } from './picture-file';
 import { finished, type Source } from './source';
 
 const failure = 'The collage is too large for the memory this browser allows. Choose a smaller size.';
@@ -22,7 +22,7 @@ function talk() {
 /** A small copy of one picture as it looks now, for the preview. */
 export async function smallPicture(from: Source, doc: Doc, maxSide: number): Promise<ImageBitmap> {
   const image = await finished(from, doc), worker = talk();
-  try { return (await worker.send({ type: 'small', image, doc, maxSide }))!; } finally { worker.close(); }
+  try { return kept((await worker.send({ type: 'small', image, doc, maxSide }))!); } finally { worker.close(); }
 }
 
 /** The collage as a PNG, each picture drawn from its full size. */

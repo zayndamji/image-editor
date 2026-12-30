@@ -20,6 +20,8 @@ test('saves many frames in a zip, with the edits', async ({ editor: page }) => {
   const seen = await look(page, Buffer.from(files[names[1]]), [0.2, 0.5]);
   expect(seen).toMatchObject({ w: 240, h: 240 });
   expect(red(seen.at[0])).toBe(true);
+  // The later ones are drawn after the worker that made them has ended.
+  for (const name of names) expect(red((await look(page, Buffer.from(files[name]), [0.2, 0.5])).at[0]), name).toBe(true);
 });
 
 test('makes a contact sheet', async ({ editor: page }) => {

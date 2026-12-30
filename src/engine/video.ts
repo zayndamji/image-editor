@@ -1,5 +1,5 @@
 import webpWasm from '@jsquash/webp/codec/enc/webp_enc_simd.wasm?url';
-import { drawn, pictureFile } from './picture-file';
+import { drawn, kept, pictureFile } from './picture-file';
 import type { Span } from '../lib/audio/silence';
 import type { Doc, Settings } from '../lib/doc';
 import { mimeType, type Output, type VideoFormat } from '../lib/files';
@@ -33,7 +33,7 @@ function run<T>(file: Blob | Blob[], job: VideoJob, watch: Watch = {}): Promise<
       if (m.type === 'read') files[m.file].slice(m.start, m.end).arrayBuffer().then((bytes) => post({ answer: m.id, bytes }, [bytes]), () => end(() => fail(new Error('The file could not be read. It may have been moved or changed. Open it again.'))));
       else if (m.type === 'progress') watch.progress?.(m.share);
       else if (m.type === 'chunk') watch.chunk?.(m.attempt, m.position, m.bytes);
-      else if (m.type === 'thumb') watch.thumb?.(m.index, m.bitmap);
+      else if (m.type === 'thumb') watch.thumb?.(m.index, kept(m.bitmap));
       else if (m.type === 'error') end(() => fail(new Error(m.message)));
       else end(() => done(m.result as T));
     };

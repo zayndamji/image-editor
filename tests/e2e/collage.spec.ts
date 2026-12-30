@@ -27,6 +27,21 @@ test('arranges pictures by a template and makes a new image', async ({ editor: p
   expect(made.at.map(rgb)).toEqual(['100', '010', '001', '111']);
 });
 
+test('still shows the pictures when they are drawn again later', async ({ editor: page }) => {
+  await three(page);
+  await tool(page, 'Collage');
+  await ready(page);
+  await page.getByRole('button', { name: 'Side by side' }).click();
+  await page.waitForTimeout(700); // the workers that made the small copies are gone by now
+  await page.getByRole('button', { name: 'Move red.png' }).press('ArrowRight');
+  const seen = await page.locator('[data-ready] canvas').evaluate((c: HTMLCanvasElement) => {
+    const x = new OffscreenCanvas(c.width, c.height).getContext('2d')!;
+    x.drawImage(c, 0, 0);
+    return [0.17, 0.5, 0.83].map((u) => [...x.getImageData(u * c.width, c.height / 2, 1, 1).data]);
+  });
+  expect(seen.map(rgb)).toEqual(['100', '010', '001']);
+});
+
 test('moves, resizes and turns a picture, and takes it back', async ({ editor: page }) => {
   await three(page);
   await tool(page, 'Collage');

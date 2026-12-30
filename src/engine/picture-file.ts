@@ -39,3 +39,8 @@ export function drawn(bitmap: ImageBitmap): OffscreenCanvas {
   bitmap.close();
   return canvas;
 }
+/**
+ * The same picture, kept by the page. Chrome turns one that a worker made black soon after that worker has ended, and
+ * drawing it is not enough, since that is put off: only taking it off the canvas copies it. Closes the bitmap.
+ */
+export const kept = (bitmap: ImageBitmap): ImageBitmap => drawn(bitmap).transferToImageBitmap();
