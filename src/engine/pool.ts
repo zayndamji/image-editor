@@ -125,7 +125,7 @@ export function encode(key: string, job: EncodeJob, urgent: boolean): Promise<En
 }
 
 // Previews use their own worker and skip ahead to the newest request.
-interface PreviewJob { from: Source; doc: Doc; maxSide: number; mark?: Area | null; show: (b: ImageBitmap) => void; fail: (message: string) => void }
+interface PreviewJob { from: Source; doc: Doc; /** Drawn in place of the frame the edits show, while an animation plays. */ picture?: Still; maxSide: number; mark?: Area | null; show: (b: ImageBitmap) => void; fail: (message: string) => void }
 let painter: Worker | null = null, painting: PreviewJob | null = null, latest: PreviewJob | null = null;
 let shown = { source: null as Blob | null, frame: 0 as FrameRef['at'], up: null as Upscaled | null }; // the image the painter already has
 
@@ -136,6 +136,7 @@ export function releasePreview() {
   shown = { source: null, frame: 0, up: null };
 }
 export function preview(job: PreviewJob) {
+  latest?.picture?.bitmap.close(); // skipped
   latest = job;
   if (!painting) void paint();
 }
@@ -145,7 +146,10 @@ async function paint() {
   if (!painting) return;
   const { from, doc, maxSide, mark } = painting, frame = shownFrame(from, doc).at, up = from.upscaled?.(doc) ?? null;
   let image: Still | null = null;
-  if (from.source !== shown.source || up !== shown.up || frame !== shown.frame) {
+  if (painting.picture) {
+    image = painting.picture;
+    shown.source = null; // the next picture that stands still is read again
+  } else if (from.source !== shown.source || up !== shown.up || frame !== shown.frame) {
     const mine = painting;
     try { image = await still(from, doc, up); } catch {
       if (painting !== mine) return;

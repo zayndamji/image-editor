@@ -28,6 +28,7 @@ An editor for photos, videos, sound, text, PDF and ZIP files on one page, with a
 - Draw arrows, lines, boxes, ovals, highlights and freehand lines, and add numbered steps, speech bubbles and stickers.
 - Make colors transparent, hide private areas of any shape, add styled or curved text in your own font, a logo or a watermark. Pick any color from the image.
 - Turn photos into a video slideshow with fades, a slow zoom and music.
+- Play an animated GIF, WebP or PNG with its edits while you work on it.
 - Make or edit an animated GIF, WebP or PNG: add, remove, reorder and time its frames, or save them.
 - See a photo's metadata, choose what to keep, and set its date, author, copyright and print resolution.
 - Straighten perspective by four corners, or skew, swirl, wave and correct fisheye.

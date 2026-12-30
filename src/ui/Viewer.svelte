@@ -1,7 +1,9 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { preview } from '../engine/pool';
-  import { still } from '../engine/source';
+  import { openFrames, still } from '../engine/source';
+  import { listOf } from '../lib/animation';
+  import { calm } from './motion';
   import { defaultDoc, paints, samePixels, type HideBox, type Mark } from '../lib/doc';
   import { fileSize, formatName } from '../lib/files';
   import { boxArea, type Area } from '../lib/area';
@@ -47,17 +49,53 @@
   $effect(() => { void item.id; void editor.tool; untrack(() => { held = false; splitView = false; }); });
 
   $effect(() => { void item.id; untrack(() => { zoom = null; pan = { x: 0, y: 0 }; }); });
+  // An animation plays, except while something is placed, picked or compared on the picture.
+  const stands = ['frames', 'draw', 'hide', 'area', 'retouch', 'bokeh', 'motion', 'perspective', 'upscale', 'split'];
+  const moves = $derived(!item.video && listOf(doc.animation.frames, item.frames).length > 1);
+  let play = $state(!calm());
+  const playing = $derived(moves && play && !stands.includes(editor.tool) && !editor.picking && !before && !(comparing && made) && !item.upscaled?.(doc));
   $effect(() => {
-    if (item.video) return;
+    if (!playing) return;
+    const from = item;
+    let live = true, wake = () => {}, timer: ReturnType<typeof setTimeout>;
+    void (async () => {
+      const file = await openFrames(from);
+      try {
+        for (let i = 0, round = 1; live; i++) {
+          const now = doc, a = now.animation, list = listOf(a.frames, from.frames), loops = a.loops ?? file.loops;
+          if (i >= list.length) { i = 0; if (loops && ++round > loops) { play = false; return; } }
+          const began = performance.now(), picture = await file.get(list[a.reverse ? list.length - 1 - i : i]);
+          if (!live) return picture.bitmap.close();
+          await new Promise<void>((next, fail) => {
+            wake = next;
+            preview({ from, doc: now, picture, maxSide: 1600, fail: (m) => fail(new Error(m)), show: (b) => {
+              if (live) put(b); else b.close();
+              if (live && canvas && !i) editor.histogram = editor.tool === 'adjust' || editor.tool === 'curves' ? histogramOf(canvas) : null; // once a round is enough
+              next();
+            } });
+          });
+          if (!live) return;
+          await new Promise<void>((next) => { wake = next; timer = setTimeout(next, Math.max(0, Math.max(20, (picture.delay * 100) / a.speed) - (performance.now() - began))); });
+        }
+      } finally { file.close(); }
+    })().catch(() => { if (live) play = false; }); // the still picture then says what is wrong
+    return () => { live = false; clearTimeout(timer); wake(); };
+  });
+  function put(b: ImageBitmap) {
+    error = '';
+    if (!canvas) return b.close();
+    canvas.width = b.width; canvas.height = b.height;
+    canvas.getContext('bitmaprenderer')!.transferFromImageBitmap(b);
+  }
+  $effect(() => {
+    if (item.video || playing) return;
     void item.made; // drawn again once it is upscaled
     const count = editor.tool === 'adjust' || editor.tool === 'curves';
     preview({
       from: item, doc, mark: editor.tool === 'area' ? doc.area : null, maxSide: comparing || editor.tool === 'upscale' || editor.tool === 'denoise' ? 8192 : 1600, // comparing and noise need the real pixels
       show: (b) => {
-        error = '';
-        if (!canvas) return b.close();
-        canvas.width = b.width; canvas.height = b.height;
-        canvas.getContext('bitmaprenderer')!.transferFromImageBitmap(b);
+        put(b);
+        if (!canvas) return;
         if (!finish) sketch = null; // now part of the picture
         editor.histogram = count ? histogramOf(canvas) : null;
       },
@@ -442,6 +480,7 @@
     </span>
   {:else}<span></span>{/if}
   <span class="zoom">
+    {#if moves}<button title={!playing && play ? 'Stands still while you use this tool' : ''} disabled={!playing && play} onclick={() => (play = !play)}>{playing ? 'Stand still' : 'Play'}</button>{/if}
     <button onclick={() => zoomTo(scale / 1.5)} aria-label="Zoom out">−</button>
     <output aria-live="off">{Math.round(scale * devicePixelRatio * 100)}%</output>
     <button onclick={() => zoomTo(scale * 1.5)} aria-label="Zoom in">+</button>

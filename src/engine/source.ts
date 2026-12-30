@@ -95,6 +95,21 @@ async function decodeFrames(s: Source, list: FrameRef[]): Promise<Still[]> {
   return out;
 }
 
+/** The frames of an animation one at a time, as often as asked, so that a long one never sits in memory whole. */
+export async function openFrames(s: Source) {
+  const d = s.frames > 1 ? await decoder(s.source, s.format) : null, times = d?.tracks.selectedTrack!.repetitionCount ?? Infinity;
+  return {
+    loops: times === Infinity ? 0 : times + 1,
+    async get({ at, delay }: FrameRef): Promise<Still> {
+      if (typeof at !== 'number') return { bitmap: await added(at, s.w, s.h), delay: delay ?? 100 };
+      if (!d) return { bitmap: await createImageBitmap(s.source), delay: delay ?? 100 };
+      const { image } = await d.decode({ frameIndex: at });
+      try { return { bitmap: await createImageBitmap(image), delay: delay ?? delayOf(image) }; } finally { image.close(); }
+    },
+    close() { d?.close(); },
+  };
+}
+
 /** The frame these edits show: the file's number or the added picture behind it. */
 export function shownFrame(s: Source, doc: Doc): FrameRef {
   const list = listOf(doc.animation.frames, s.frames);
