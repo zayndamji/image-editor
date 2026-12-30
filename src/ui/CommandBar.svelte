@@ -34,6 +34,7 @@
     if (!c || c.off) return;
     if (c.ask) { asking = c; query = ''; await tick(); field?.focus(); return; }
     used(asking ?? c);
+    tabs.commands = false;
     box!.close();
     await c.run?.();
     done = c;
@@ -57,7 +58,7 @@
   <div class={['done', { on: done }]} role="status">{#if done}<Check size={16} /><span>{done.name}</span>{#if done.undo}<button aria-label="Undo that" onclick={() => { undoLast(); done = null; }}>Undo</button>{/if}{/if}</div>
 </div>
 
-<dialog bind:this={box} aria-label="Commands" onclose={() => (tabs.commands = false)} onclick={(e) => { if (e.target === box) box!.close(); }}>
+<dialog bind:this={box} aria-label="Commands" onclose={() => { if (!box!.open) tabs.commands = false; /* it may be open again by now */ }} onclick={(e) => { if (e.target === box) box!.close(); }}>
   {#if tabs.commands}
   <div class="inside">
     <div class="field">
