@@ -52,11 +52,12 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; } legend { padding: 0
 @media (prefers-reduced-motion: no-preference) {
   button, .file, select, input { transition: background-color var(--quick), border-color var(--quick), color var(--quick), box-shadow var(--quick); }
   button:active:not(:disabled), .file:active { transition-duration: 0ms; background-color: var(--hover); } button.main:active:not(:disabled) { background-color: color-mix(in srgb, var(--accent) 82%, var(--text)); }
-  dialog[open], .list > .tools, .work > .message { transition: opacity 140ms var(--ease), translate 140ms var(--ease); }
+  dialog[open], .list > .tools, .work > .message, .files > .file { transition: opacity 140ms var(--ease), translate 140ms var(--ease); }
   dialog[open]::backdrop { transition: opacity 140ms; }
   @starting-style {
     dialog[open] { opacity: 0; translate: 0 -8px; } dialog[open]::backdrop { opacity: 0; }
-    .list > .tools { opacity: 0; translate: -8px 0; } .work > .message { opacity: 0; translate: 0 6px; }
+    .list > .tools { opacity: 0; translate: -8px 0; } .work > .message, .files > .file { opacity: 0; translate: 0 6px; }
   }
+  .over::after { animation: appear 110ms; } .holder > .done.on { animation: appear 140ms; } @keyframes appear { from { opacity: 0; } }
   details::details-content { transition: opacity 140ms; } details:not([open])::details-content { opacity: 0; }
 }
