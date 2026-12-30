@@ -13,6 +13,7 @@ export const examples: Example[] = [
   { tab: 'text', name: 'Packing list', note: 'Markdown', file: 'packing-list.md' },
   { tab: 'text', name: 'Planets', note: 'Table, CSV', file: 'planets.csv' },
   { tab: 'pdf', name: 'Weekend on the coast', note: '4 pages, with a form', file: 'coast-weekend.pdf', thumb: 'coast-weekend-thumb.webp' },
+  { tab: 'zip', name: 'Coast trip', note: '5 files in 3 folders', file: 'coast-trip.zip' },
 ];
 
 export async function openExample({ file }: Example) {

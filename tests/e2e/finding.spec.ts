@@ -34,7 +34,7 @@ test('options set with nothing open are used on the next file, and undo takes th
   await expect(page.locator('.document')).toContainText('300 × 200 px');
 });
 
-for (const [tab, name] of [['Photos', 'Coastal cliffs'], ['Video', 'Moon rocket'], ['Audio', 'One small step'], ['Text', 'Planets'], ['PDF', 'Weekend on the coast']]) test(`opens the ${tab} example`, async ({ editor: page }) => {
+for (const [tab, name] of [['Photos', 'Coastal cliffs'], ['Video', 'Moon rocket'], ['Audio', 'One small step'], ['Text', 'Planets'], ['PDF', 'Weekend on the coast'], ['ZIP', 'Coast trip']]) test(`opens the ${tab} example`, async ({ editor: page }) => {
   await page.getByRole('tab', { name: tab }).click();
   await page.getByRole('button', { name }).click();
   await expect(page.getByRole('tab', { name: `${tab} 1` })).toHaveAttribute('aria-selected', 'true', { timeout: 15_000 });

@@ -29,3 +29,4 @@ planets.csv. Planet figures are rounded values from NASA's Planetary Fact Sheet:
 https://nssdc.gsfc.nasa.gov/planetary/factsheet/
 
 The -thumb.webp files are small copies of the pictures, video and PDF above.
+coast-trip.zip holds copies of some of these files.

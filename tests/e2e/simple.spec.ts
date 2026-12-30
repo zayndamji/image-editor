@@ -73,7 +73,7 @@ test('a sound is saved in the chosen format at once', async ({ editor: page }) =
 
 test('shows only the start until a file or a tool is chosen, and again once the last file is closed', async ({ editor: page }) => {
   const options = page.getByRole('complementary', { name: 'Options' }), nav = page.getByRole('navigation', { name: 'Tools' });
-  for (const tab of ['Video', 'Audio', 'Text', 'PDF', 'Photos']) {
+  for (const tab of ['Video', 'Audio', 'Text', 'PDF', 'ZIP', 'Photos']) {
     await page.getByRole('tab', { name: tab }).click();
     await expect(page.locator('.start')).toBeVisible();
     await expect(options).toBeHidden();

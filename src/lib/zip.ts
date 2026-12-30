@@ -10,6 +10,9 @@ export interface ZipEntry {
   folder: boolean; size: number; compressed: number; method: number; encrypted: boolean; crc: number;
   /** Where its local header starts. */
   offset: number;
+  /** Its place in the ZIP's own list. */
+  index: number;
+  date: Date | null;
 }
 
 const bad = () => new Error('This ZIP file is damaged or cut off.');
@@ -43,6 +46,12 @@ export function cleanPath(path: string): string {
 }
 /** A name to save one file as. */
 export const saveName = (path: string) => cleanPath(path).split('/').pop()!.replace(/[<>:"|?*]/g, '_').slice(-200) || 'file';
+
+/** Dates are in the time of whoever made the ZIP, in steps of two seconds. */
+function dateOf(date: number, time: number): Date | null {
+  const month = (date >> 5) & 15, day = date & 31;
+  return month && month < 13 && day ? new Date(1980 + (date >> 9), month - 1, day, time >> 11, (time >> 5) & 63, (time & 31) * 2) : null;
+}
 
 export async function listZip(file: Blob): Promise<ZipEntry[]> {
   // The end record is the last thing, before a comment of at most 65535 bytes.
@@ -85,13 +94,24 @@ export async function listZip(file: Blob): Promise<ZipEntry[]> {
       x += 4 + length;
     }
     const folder = /[/\\]$/.test(name), path = cleanPath(name);
-    if (path) list.push({ path, odd: path !== name.replace(/\/$/, ''), folder, size: unpacked, compressed, method, encrypted: !!(flags & 1), crc, offset: offset + shift });
+    if (path) list.push({ path, odd: path !== name.replace(/\/$/, ''), folder, size: unpacked, compressed, method, encrypted: !!(flags & 1), crc, offset: offset + shift, index: i, date: dateOf(v.getUint16(p + 14, true), v.getUint16(p + 12, true)) });
     p = next;
   }
   return list;
 }
 
 const table = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
+
+const more = (crc: number, bytes: Uint8Array) => { for (let i = 0; i < bytes.length; i++) crc = table[(crc ^ bytes[i]) & 255] ^ (crc >>> 8); return crc; };
+/** The checksum ZIP files use, of a file that is not in one yet. */
+export async function crcOf(file: Blob, signal?: AbortSignal): Promise<number> {
+  const reader = file.stream().getReader();
+  let crc = 0xffffffff;
+  try {
+    for (let r = await reader.read(); !r.done; r = await reader.read()) { signal?.throwIfAborted(); crc = more(crc, r.value); }
+  } finally { void reader.cancel().catch(() => {}); }
+  return (crc ^ 0xffffffff) >>> 0;
+}
 
 /** One file out of the archive. */
 export async function readEntry(file: Blob, entry: ZipEntry, limit = LARGEST_FILE): Promise<Blob> {
@@ -112,7 +132,7 @@ export async function readEntry(file: Blob, entry: ZipEntry, limit = LARGEST_FIL
       if (done) break;
       length += value.length;
       if (length > entry.size) throw bad(); // a zip bomb claims to be small
-      for (let i = 0; i < value.length; i++) crc = table[(crc ^ value[i]) & 255] ^ (crc >>> 8);
+      crc = more(crc, value);
       parts.push(value as Uint8Array<ArrayBuffer>);
     }
   } catch { void reader.cancel().catch(() => {}); throw bad(); }

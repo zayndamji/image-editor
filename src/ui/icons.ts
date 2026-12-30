@@ -9,6 +9,7 @@ import Binary from '@lucide/svelte/icons/binary';
 import Blend from '@lucide/svelte/icons/blend';
 import Braces from '@lucide/svelte/icons/braces';
 import Brush from '@lucide/svelte/icons/brush';
+import BrushCleaning from '@lucide/svelte/icons/brush-cleaning';
 import Camera from '@lucide/svelte/icons/camera';
 import Captions from '@lucide/svelte/icons/captions';
 import CaseSensitive from '@lucide/svelte/icons/case-sensitive';
@@ -31,6 +32,7 @@ import FileText from '@lucide/svelte/icons/file-text';
 import FileType from '@lucide/svelte/icons/file-type';
 import Files from '@lucide/svelte/icons/files';
 import Film from '@lucide/svelte/icons/film';
+import FolderPen from '@lucide/svelte/icons/folder-pen';
 import Frame from '@lucide/svelte/icons/frame';
 import Gauge from '@lucide/svelte/icons/gauge';
 import Grid3x3 from '@lucide/svelte/icons/grid-3x3';
@@ -49,6 +51,8 @@ import Lock from '@lucide/svelte/icons/lock';
 import Merge from '@lucide/svelte/icons/merge';
 import Mic from '@lucide/svelte/icons/mic';
 import Move3d from '@lucide/svelte/icons/move-3d';
+import PackageOpen from '@lucide/svelte/icons/package-open';
+import PackagePlus from '@lucide/svelte/icons/package-plus';
 import PaintBucket from '@lucide/svelte/icons/paint-bucket';
 import PenTool from '@lucide/svelte/icons/pen-tool';
 import Pencil from '@lucide/svelte/icons/pencil';
@@ -86,12 +90,13 @@ import type { Component } from 'svelte';
 import type { Tab } from './tabs.svelte';
 
 type Icons = Record<string, Component<{ size?: number; strokeWidth?: number }>>;
-const photo: Icons = { compress: Shrink, convert: ArrowLeftRight, meta: Tag, details: Info, recipes: ListChecks, crop: Crop, resize: Scaling, rotate: RotateCw, frame: Frame, upscale: ImageUpscale, perspective: Move3d, distort: WavesHorizontal, split: Grid3x3, adjust: SlidersHorizontal, looks: Sparkles, curves: ChartSpline, recolor: Replace, transparency: Blend, area: LassoSelect, retouch: Brush, effects: Droplet, denoise: Eraser, bokeh: Aperture, motion: Wind, text: Type, draw: Pencil, picture: ImagePlus, hide: EyeOff, collage: LayoutDashboard, join: Columns2, slideshow: Presentation, frames: Film, code: QrCode, create: SquarePlus, pages: Layers, svg: PenTool, zip: FileArchive };
+const photo: Icons = { compress: Shrink, convert: ArrowLeftRight, meta: Tag, details: Info, recipes: ListChecks, crop: Crop, resize: Scaling, rotate: RotateCw, frame: Frame, upscale: ImageUpscale, perspective: Move3d, distort: WavesHorizontal, split: Grid3x3, adjust: SlidersHorizontal, looks: Sparkles, curves: ChartSpline, recolor: Replace, transparency: Blend, area: LassoSelect, retouch: Brush, effects: Droplet, denoise: Eraser, bokeh: Aperture, motion: Wind, text: Type, draw: Pencil, picture: ImagePlus, hide: EyeOff, collage: LayoutDashboard, join: Columns2, slideshow: Presentation, frames: Film, code: QrCode, create: SquarePlus, pages: Layers, svg: PenTool};
 export const toolIcons: Record<Tab, Icons> = {
   photo,
   video: { ...photo, snapshot: Camera, trim: Scissors, parts: ScissorsLineDashed, clips: Merge, speed: Gauge, fade: SunDim, steady: Vibrate, green: PaintBucket, subtitles: Captions, sound: Volume2, music: FileMusic, record: Video },
   audio: { shrink: Shrink, convert: ArrowLeftRight, details: Tag, ringtone: Bell, cut: Scissors, split: Split, silence: VolumeOff, reverse: Repeat, volume: Volume2, loudness: CircleGauge, fade: AudioLines, compress: ChartNoAxesColumn, eq: SlidersVertical, noise: AudioWaveform, speed: Gauge, pitch: ArrowUpDown, echo: Radio, join: Merge, mix: Layers, record: Mic },
   text: { find: Search, lines: ListOrdered, case: CaseSensitive, encode: Binary, filler: Pilcrow, format: Braces, compare: FileDiff, details: Info, markdown: Eye, view: Hash, file: FilePen, draft: Save },
   pdf: { pages: Files, images: FileImage, export: Images, compress: Shrink, annotate: Signature, forms: TextCursorInput, numbers: Hash, watermark: Stamp, hide: EyeOff, password: Lock, copy: ClipboardCopy, compare: FileDiff },
+  zip: { extract: PackageOpen, add: PackagePlus, arrange: FolderPen, clean: BrushCleaning, compress: Shrink, password: Lock, split: Split, join: Merge, details: Info },
 };
-export const tabIcons: Icons = { photo: Image, video: Film, audio: AudioLines, text: FileText, pdf: FileType };
+export const tabIcons: Icons = { photo: Image, video: Film, audio: AudioLines, text: FileText, pdf: FileType, zip: FileArchive };

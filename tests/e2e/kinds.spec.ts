@@ -1,6 +1,6 @@
 import { expect, open, picture, test } from './helpers';
 
-const names = ['Photos', 'Video', 'Audio', 'Text', 'PDF'];
+const names = ['Photos', 'Video', 'Audio', 'Text', 'PDF', 'ZIP'];
 
 test('the kinds of file are in a column at the side, all in sight in a low window', async ({ editor: page }) => {
   await page.setViewportSize({ width: 1280, height: 560 });

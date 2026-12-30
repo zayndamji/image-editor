@@ -24,10 +24,9 @@
   import TimeStrip from './TimeStrip.svelte';
   import { inUse, parts, resetTool, tools, toolsFor, type ToolId } from './tools';
   import Viewer from './Viewer.svelte';
-  import ZipTool from './ZipTool.svelte';
 
   /** Tools with buttons of their own, where saving the image on screen would only confuse. */
-  const own: ToolId[] = ['code', 'collage', 'zip', 'pages', 'svg'];
+  const own: ToolId[] = ['code', 'collage', 'pages', 'svg'];
 
   const photoJobs = [{ name: 'Make images smaller', tool: 'compress', plan: () => editor.choose({ smaller: true }) }, { name: 'Turn HEIC into JPG', tool: 'convert', plan: () => editor.choose({ convert: true, format: 'jpeg' }) }, { name: 'Crop or resize', tool: 'crop' }, { name: 'Clear a background color', tool: 'transparency' }, { name: 'Add text or a watermark', tool: 'text' }, { name: 'Turn images into a video', tool: 'slideshow' }];
   const videoJobs = [{ name: 'Make a video smaller', tool: 'compress', plan: () => editor.choose({ smaller: true }) }, { name: 'Trim or cut out a part', tool: 'parts' }, { name: 'Turn a video into a GIF', tool: 'convert', plan: () => editor.choose({ convert: true, video: { ...editor.settings.video, format: 'gif' } }) }, { name: 'Add subtitles', tool: 'subtitles' }, { name: 'Join clips', tool: 'clips' }, { name: 'Take the shaking out', tool: 'steady' }];
@@ -41,7 +40,7 @@
   /** Whether what this tool does can also be done to the other open files. */
   const many = $derived(editor.items.length > 1 && !['trim', 'parts', 'subtitles', 'music', 'steady'].includes(editor.tool));
   /** Tools that make something without a file. */
-  const alone: ToolId[] = ['create', 'record', 'code', 'zip'];
+  const alone: ToolId[] = ['create', 'record', 'code'];
   function reset() {
     const { tool } = editor;
     if (tool !== 'upscale') return editor.edit(`reset-${tool}`, (d) => resetTool(tool, d));
@@ -88,7 +87,6 @@
   {#snippet options()}
       {#if editor.tool === 'create'}<Create />
       {:else if editor.tool === 'code'}<Codes {item} />
-      {:else if editor.tool === 'zip'}<ZipTool />
       {:else if editor.tool === 'svg' && item?.format === 'svg'}{#key item.id}<SvgTool {item} />{/key}
       {:else if editor.tool === 'svg'}<p>{item ? `This tool is for SVG files. ${item.name} is not one.` : 'Open an SVG file to clean, recolor or resize it.'}</p>
       {:else if editor.tool === 'pages'}{#if item}{#key item.id}<Several {item} />{/key}{:else}<p>Open a TIFF, HEIC or Photoshop file to choose its pages, pictures or layers.</p>{/if}

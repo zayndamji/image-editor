@@ -72,6 +72,10 @@
         "application/pdf": [
           ".pdf"
         ],
+        "application/zip": [
+          ".zip",
+          ".cbz"
+        ],
         "text/plain": [
           ".txt",
           ".srt",
@@ -107,6 +111,7 @@
             "video/*",
             "audio/*",
             "application/pdf",
+            "application/zip",
             "text/*"
           ]
         }

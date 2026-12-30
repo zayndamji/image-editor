@@ -23,6 +23,7 @@
     "@mediabunny/aac-encoder": "^1.66.8",
     "@mediabunny/flac-encoder": "^1.66.8",
     "@mediabunny/mp3-encoder": "^1.66.8",
+    "@zip.js/zip.js": "2.27.0",
     "ag-psd": "34.2.6",
     "fflate": "^0.8.4",
     "gifenc": "^1.0.3",

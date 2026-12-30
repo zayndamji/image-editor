@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
-import { pdfTools, soundTools, textTools } from '../../src/ui/catalog';
+import { pdfTools, soundTools, textTools, zipTools } from '../../src/ui/catalog';
 import { groups } from '../../src/ui/groups';
 import { toolsFor } from '../../src/ui/tools';
 
-const lists = { photo: toolsFor('photo'), video: toolsFor('video'), audio: soundTools, text: textTools, pdf: pdfTools };
+const lists = { photo: toolsFor('photo'), video: toolsFor('video'), audio: soundTools, text: textTools, pdf: pdfTools, zip: zipTools };
 
 test.each(Object.entries(lists))('every %s tool is in exactly one group', (tab, tools) => {
   const placed = groups[tab as keyof typeof lists].flatMap((g) => g.tools);

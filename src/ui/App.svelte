@@ -26,18 +26,20 @@
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import SettingsIcon from '@lucide/svelte/icons/settings';
   import { tabIcons } from './icons';
-  import ZipWindow from './ZipWindow.svelte';
+  import { droppedFiles } from './dropped';
+  import ZipTab from './ZipTab.svelte';
   import { zips } from './zips.svelte';
 
   let over = $state(false), picker: HTMLInputElement;
   const mac = /Mac|iP(hone|ad)/.test(navigator.userAgent), names = Object.keys(tabNames) as Tab[];
-  const now = $derived(tabs.now === 'audio' ? sounds : tabs.now === 'text' ? texts : tabs.now === 'pdf' ? pdfs : editor);
-  const count = (tab: Tab) => (tab === 'audio' ? sounds.items.length : tab === 'text' ? texts.items.length : tab === 'pdf' ? pdfs.items.length : editor.count(tab));
+  const now = $derived(tabs.now === 'audio' ? sounds : tabs.now === 'text' ? texts : tabs.now === 'pdf' ? pdfs : tabs.now === 'zip' ? zips : editor);
+  const count = (tab: Tab) => (tab === 'audio' ? sounds.items.length : tab === 'text' ? texts.items.length : tab === 'pdf' ? pdfs.items.length : tab === 'zip' ? zips.items.length : editor.count(tab));
   const accept: Record<Tab, string> = {
     photo: 'image/*,.heic,.heif,.avif,.jxl,.svg,.tif,.tiff,.cr2,.cr3,.nef,.arw,.dng,.psd', video: 'video/*,.mov,.mkv,.m4v,.avi,.wmv,.asf,.flv,.mpg,.mpeg,.vob,.ts,.m2ts,.mts,.3gp,.3g2,.divx',
     audio: 'audio/*,.mp3,.m4a,.aac,.ogg,.opus,.flac,.wav,.wma',
     text: 'text/*,.txt,.md,.csv,.json,.srt,.vtt,.log,.xml,.yml,.yaml,.ini',
     pdf: 'application/pdf,.pdf,image/*,.heic,.heif,.avif,.jxl,.tif,.tiff',
+    zip: '',
   };
   const choose = () => picker.click(), mark = glide('[aria-selected=true]');
   let main = $state<HTMLElement>(), shown = tabs.now;
@@ -57,6 +59,7 @@
     e.preventDefault();
     over = false;
     const files = [...e.dataTransfer?.files ?? []];
+    if (tabs.now === 'zip' && e.dataTransfer && [...e.dataTransfer.items].some((i) => i.webkitGetAsEntry?.()?.isDirectory)) return void droppedFiles(e.dataTransfer).then((list) => zips.add(list), () => (tabs.message = 'That folder could not be read.'));
     if (files.length === 1 && files[0].type.startsWith('image/') && editor.dropped) editor.dropped(files[0]);
     else if (files.length) void openFiles(files);
   }
@@ -95,7 +98,7 @@
   /** Work that is in no file yet would be gone, so ask before the page closes. Only texts can be held by a draft. */
   function leaving(e: BeforeUnloadEvent) {
     const kept = draft.flush();
-    if ((!kept && texts.items.some((t) => t.changed)) || pdfs.changed || editor.unsaved || sounds.items.some((s) => s.unsaved)) e.preventDefault();
+    if ((!kept && texts.items.some((t) => t.changed)) || pdfs.changed || zips.items.some((z) => z.changed && z.items.length > 0) || editor.unsaved || sounds.items.some((s) => s.unsaved)) e.preventDefault();
   }
   // What is on screen takes the most memory, so it goes when its tab does.
   $effect(() => { if (tabs.now !== 'photo' || !editor.count('photo')) releasePreview(); });
@@ -112,13 +115,13 @@
     sounds.long = [];
     for (const t of [...texts.items]) texts.remove(t);
     pdfs.closeAll();
-    zips.close();
+    zips.closeAll();
   }
 </script>
 
 <svelte:window onpagehide={left} onpageshow={(e) => { if (e.persisted) draft.resume(); }} onkeydown={keys} onpaste={paste} onbeforeunload={leaving} ondragover={(e) => { if (!e.dataTransfer?.types.includes('Files')) return; e.preventDefault(); over = true; }}
   ondragleave={(e) => { if (!e.relatedTarget) over = false; }} ondrop={drop} />
-<input bind:this={picker} type="file" accept="{accept[tabs.now]},.zip" multiple hidden
+<input bind:this={picker} type="file" accept={accept[tabs.now] && `${accept[tabs.now]},.zip`} multiple hidden
   onchange={(e) => { void openFiles([...e.currentTarget.files!]); e.currentTarget.value = ''; }}>
 
 <div class={['app', { over }]}>
@@ -139,9 +142,8 @@
     </div>
   </header>
   <Settings bind:open={tabs.panel} {mac} />
-  <ZipWindow />
   <Converting />
-  <main bind:this={main}>{#if tabs.now === 'audio'}<AudioTab {choose} />{:else if tabs.now === 'text'}<TextTab {choose} />{:else if tabs.now === 'pdf'}<PdfTab {choose} />{:else}{#key tabs.now}<PictureTab {choose} />{/key}{/if}</main>
+  <main bind:this={main}>{#if tabs.now === 'audio'}<AudioTab {choose} />{:else if tabs.now === 'text'}<TextTab {choose} />{:else if tabs.now === 'pdf'}<PdfTab {choose} />{:else if tabs.now === 'zip'}<ZipTab {choose} />{:else}{#key tabs.now}<PictureTab {choose} />{/key}{/if}</main>
 </div>
 
 <style>

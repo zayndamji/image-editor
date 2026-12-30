@@ -7,6 +7,7 @@ Needs Pillow, ffmpeg, node and pdftoppm. Keep the examples under 5 MB together: 
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageOps
@@ -101,6 +102,17 @@ def pdf(originals, tmp):
     thumb(sheet, 'coast-weekend')
 
 
+def archive():
+    """Small copies of the other examples in folders, with one file twice for the Clean up tool to find."""
+    with zipfile.ZipFile(OUT / 'coast-trip.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+        for path, source in [('Notes/Packing list.md', 'packing-list.md'), ('Notes/Planets.csv', 'planets.csv'),
+                             ('Notes/Old/Packing list.md', 'packing-list.md'), ('Photos/Cliffs.webp', 'coastal-cliffs-thumb.webp'),
+                             ('Photos/Succulent.jpg', 'succulent.jpg')]:
+            info = zipfile.ZipInfo(path, (2026, 12, 28, 12, 0, 0))
+            info.compress_type, info.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+            z.writestr(info, (OUT / source).read_bytes())
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -112,6 +124,7 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         video(originals, Path(folder))
         pdf(originals, Path(folder))
+    archive()
 
 
 if __name__ == '__main__':

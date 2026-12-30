@@ -104,6 +104,19 @@ test('a closed sound leaves nothing behind', async ({ editor: page }) => {
   await expect.poll(() => kept(page)).toEqual(nothing);
 });
 
+test('a closed ZIP leaves nothing behind', async ({ editor: page }) => {
+  await page.getByRole('tab', { name: 'ZIP' }).click();
+  await page.getByRole('button', { name: 'Coast trip' }).click();
+  await page.getByRole('button', { name: 'Photos', exact: true }).click();
+  await page.getByRole('button', { name: 'Succulent.jpg', exact: true }).click();
+  await expect(page.getByRole('dialog').locator('img')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await tool(page, 'Clean up');
+  await page.getByRole('button', { name: 'Remove it' }).click();
+  await page.getByRole('button', { name: 'Close coast-trip.zip' }).click();
+  await expect.poll(() => kept(page)).toEqual(nothing);
+});
+
 test('undo still works for the other images after one is closed, without empty steps', async ({ editor: page }) => {
   await open(page, { name: 'a.jpg', buffer: await picture(page, 300, 200) }, { name: 'b.jpg', buffer: await picture(page, 320, 200) });
   await tool(page, 'Filters');

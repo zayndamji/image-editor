@@ -1,8 +1,9 @@
 import type { PdfTool } from './pdfs.svelte';
 import type { SoundTool } from './sounds.svelte';
 import type { TextTool } from './texts.svelte';
+import type { ZipTool } from './zips.svelte';
 
-// The tools of the tabs for sound, text and PDF. Those for photos and videos are in tools.ts, with the edits they own.
+// The tools of the tabs for sound, text, PDF and ZIP. Those for photos and videos are in tools.ts, with the edits they own.
 /** `words` are the things people look for. The command bar finds the tool by them. */
 interface Entry<T extends string> { id: T; name: string; short?: string; words: string[] }
 
@@ -55,4 +56,15 @@ export const pdfTools: Entry<PdfTool>[] = [
   { id: 'copy', name: 'Copy text out', short: 'Copy text', words: ['extract text', 'PDF to text', 'PDF to TXT', 'copy words'] },
   { id: 'compare', name: 'Compare two PDFs', short: 'Compare', words: ['difference', 'diff', 'changes', 'versions', 'contract', 'redline'] },
   { id: 'password', name: 'Password', words: ['unlock PDF', 'remove password', 'protect PDF', 'encrypt', 'lock'] },
+];
+export const zipTools: Entry<ZipTool>[] = [
+  { id: 'extract', name: 'Take files out', short: 'Take out', words: ['unzip', 'extract', 'unpack', 'open a ZIP', 'decompress', 'CBZ', 'save files from a ZIP'] },
+  { id: 'add', name: 'Add files', words: ['make a ZIP', 'create a ZIP', 'zip files', 'pack', 'archive', 'compress a folder', 'folder'] },
+  { id: 'arrange', name: 'Rename and move', short: 'Arrange', words: ['rename', 'move', 'new folder', 'delete from a ZIP', 'remove files', 'flatten folders', 'organize'] },
+  { id: 'clean', name: 'Clean up', words: ['DS_Store', '__MACOSX', 'Thumbs.db', 'duplicates', 'repeated files', 'empty folders', 'junk'] },
+  { id: 'compress', name: 'Compress', words: ['smaller', 'reduce file size', 'largest files', 'compression level', 'store'] },
+  { id: 'password', name: 'Password', words: ['lock a ZIP', 'encrypt', 'AES', 'unlock', 'protect', 'remove password'] },
+  { id: 'split', name: 'Split into ZIPs', short: 'Split', words: ['email limit', '25 MB', 'parts', 'smaller ZIPs', 'Discord'] },
+  { id: 'join', name: 'Join ZIPs', short: 'Join', words: ['merge', 'combine ZIPs', 'put together'] },
+  { id: 'details', name: 'Details and check', short: 'Details', words: ['test', 'damaged', 'corrupt', 'info', 'number of files', 'CRC'] },
 ];

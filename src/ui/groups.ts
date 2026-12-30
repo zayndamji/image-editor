@@ -11,7 +11,7 @@ export const groups: Record<Tab, Group[]> = {
     { id: 'retouch', name: 'Retouch', tools: ['retouch', 'effects', 'denoise', 'bokeh', 'motion'] },
     { id: 'add', name: 'Text & draw', tools: ['text', 'draw', 'picture', 'hide'] },
     { id: 'create', name: 'Create', tools: ['collage', 'join', 'slideshow', 'frames', 'code', 'create'] },
-    { id: 'files', name: 'Files', tools: ['pages', 'svg', 'zip'] },
+    { id: 'files', name: 'Files', tools: ['pages', 'svg'] },
   ],
   video: [
     { id: 'export', name: 'Export', tools: ['compress', 'convert', 'snapshot', 'details', 'recipes'] },
@@ -20,7 +20,7 @@ export const groups: Record<Tab, Group[]> = {
     { id: 'color', name: 'Color', tools: ['adjust', 'looks', 'curves', 'effects', 'green'] },
     { id: 'add', name: 'Text & draw', tools: ['text', 'subtitles', 'draw', 'picture', 'hide'] },
     { id: 'audio', name: 'Audio', tools: ['sound', 'music'] },
-    { id: 'files', name: 'Files', tools: ['record', 'zip'] },
+    { id: 'files', name: 'Files', tools: ['record'] },
   ],
   audio: [
     { id: 'export', name: 'Export', tools: ['shrink', 'convert', 'details', 'ringtone'] },
@@ -41,6 +41,10 @@ export const groups: Record<Tab, Group[]> = {
     { id: 'protect', name: 'Protect', tools: ['hide', 'password'] },
     { id: 'read', name: 'Read', tools: ['copy', 'compare'] },
   ],
+  zip: [
+    { id: 'files', name: 'Files', tools: ['extract', 'add', 'arrange', 'clean'] },
+    { id: 'whole', name: 'The whole ZIP', tools: ['compress', 'password', 'split', 'join', 'details'] },
+  ],
 };
 /** The tools that are always in sight, the most used first. At most eight. The others are in All tools. */
 export const usual: Record<Tab, string[]> = {
@@ -49,5 +53,6 @@ export const usual: Record<Tab, string[]> = {
   audio: ['shrink', 'convert', 'cut', 'volume', 'fade', 'noise', 'join', 'record'],
   text: ['find', 'lines', 'case', 'format', 'compare', 'markdown'],
   pdf: ['pages', 'compress', 'annotate', 'forms', 'export', 'images', 'hide'],
+  zip: ['extract', 'add', 'arrange', 'clean', 'compress', 'password', 'split'],
 };
 export const groupOf = (tab: Tab, tool: string) => groups[tab].find((g) => g.tools.includes(tool))!;

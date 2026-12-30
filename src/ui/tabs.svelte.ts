@@ -1,4 +1,4 @@
-export const tabNames = { photo: 'Photos', video: 'Video', audio: 'Audio', text: 'Text', pdf: 'PDF' };
+export const tabNames = { photo: 'Photos', video: 'Video', audio: 'Audio', text: 'Text', pdf: 'PDF', zip: 'ZIP' };
 export type Tab = keyof typeof tabNames;
 
 /** Which kind of media is on screen. Each tab keeps its own files, tools and undo steps. */
@@ -13,7 +13,7 @@ class Tabs {
   /** The command bar, while open. */
   commands = $state(false);
   /** Whether a tool was chosen while nothing is open, so that its options show in place of only the start. */
-  picked = $state<Record<Tab, boolean>>({ photo: false, video: false, audio: false, text: false, pdf: false });
+  picked = $state<Record<Tab, boolean>>({ photo: false, video: false, audio: false, text: false, pdf: false, zip: false });
   /** The settings, or the list of keys in them, while open. */
   panel = $state<'settings' | 'keys' | null>(null);
 }

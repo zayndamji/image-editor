@@ -1,10 +1,10 @@
 # Media editor
 
-An editor for photos, videos, sound, text and PDF on one page, with a tab for each. It runs entirely in your browser. Your files are never uploaded. Small example files are included, so you can try it at once.
+An editor for photos, videos, sound, text, PDF and ZIP files on one page, with a tab for each. It runs entirely in your browser. Your files are never uploaded. Small example files are included, so you can try it at once.
 
 ## What it does
 
-- Open JPG, PNG, WebP, AVIF, GIF, BMP, SVG, ICO, HEIC and TIFF, the preview picture in camera RAW files, or an image as Base64 text. Open a ZIP and take files out of it, or choose pages and layers from TIFF, HEIC and Photoshop files. Clean, recolor and resize an SVG and keep it an SVG.
+- Open JPG, PNG, WebP, AVIF, GIF, BMP, SVG, ICO, HEIC and TIFF, the preview picture in camera RAW files, or an image as Base64 text. Choose pages and layers from TIFF, HEIC and Photoshop files. Clean, recolor and resize an SVG and keep it an SVG.
 - Open MP4, MOV, WebM and MKV videos, and older ones such as AVI, WMV, FLV and MPEG, which are converted first. Play, trim, crop, rotate and resize them, change their speed or volume, or remove the sound.
 - Put text, a logo or drawings on a video, and cover or blur areas, for all of it or only between two times.
 - Take the shaking out of a video.
@@ -39,6 +39,7 @@ An editor for photos, videos, sound, text and PDF on one page, with a tab for ea
 - Set a sound's loudness (LUFS), use an equalizer, echo or compressor, remove pauses and steady noise. Join, mix, split or record sounds, edit their tags and cover, make ringtones, or convert many at once. Cut and convert recordings of many hours.
 - Write or open plain text. Find and replace, also with patterns, change case, clean up lines, compare two texts, encode and hash, and check and format JSON, XML and CSV. See Markdown as a page and save it as HTML.
 - Make a PDF from pictures, or save its pages as pictures. Join, split and arrange pages, compress, sign, number, add a watermark, remove private parts for good, fill in forms, copy text, compare two versions, and add or remove a password.
+- Look through a ZIP, preview its files, save them or open them in the editor. Make a ZIP from files and folders, or add, rename, move and remove files in one. Clean out hidden system files and repeats, pack it smaller, split it for email, join two, check it for damage, and lock or unlock it with a password (AES-256).
 - Copy a picture or share it, choose light or dark, and use the keyboard for everything (press ? for the keys). Installed, it opens files from the system's Open with menu and takes what phones share.
 - Save a set of edits as a recipe and use it on many files. Name files by a pattern, or type a name before saving.
 - See an edit at once and undo it at any time. Each file keeps its own edits, format and quality, and one button does the same to all open files. Originals are never changed.
@@ -51,6 +52,7 @@ An editor for photos, videos, sound, text and PDF on one page, with a tab for ea
 - Videos and sounds are read and written with Mediabunny and the browser's own encoders. MP3 files are made with LAME. HDR videos become standard color.
 - Edits are stored as settings and applied when a file is made, by workers in your browser.
 - PDFs are written with pdf-lib (the @cantoo version) and shown with pdf.js.
+- ZIP files are written with zip.js, in a worker. Files you don't change are copied as they are, without packing them again.
 - Image encoding uses MozJPEG, OxiPNG, libwebp and libaom, and HEIC opens with libheif, all built as WebAssembly. Their licences are in `licences.txt` in the build.
 - The AI upscaler runs a LocalSR model by Hermes Reisner (CC BY 4.0) on your graphics card through WebGPU.
 - Saved files leave out location and camera details, unless you choose to keep them.

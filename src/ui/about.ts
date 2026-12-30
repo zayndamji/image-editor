@@ -1,6 +1,7 @@
 import type { PdfTool } from './pdfs.svelte';
 import type { SoundTool } from './sounds.svelte';
 import type { Tab } from './tabs.svelte';
+import type { ZipTool } from './zips.svelte';
 import type { TextTool } from './texts.svelte';
 import type { ToolId } from './tools';
 
@@ -42,7 +43,6 @@ const photo: Record<ToolId, string> = {
   create: 'Starts with a plain color, a gradient or Base64 text',
   pages: 'Chooses pages of a TIFF, photos of a burst or Photoshop layers',
   svg: 'Cleans, recolors and resizes an SVG and keeps it an SVG',
-  zip: 'Opens a ZIP and takes files out of it',
   snapshot: 'Saves one frame, many frames or a contact sheet as images',
   trim: 'Cuts off the start and the end',
   parts: 'Removes parts from the middle, or splits it into files',
@@ -106,4 +106,15 @@ const pdf: Record<PdfTool, string> = {
   copy: 'Copies the text, or saves it as a text file',
   compare: 'Shows what differs between two versions',
 };
-export const about: Record<Tab, Record<string, string>> = { photo, video: photo, audio, text, pdf };
+const zip: Record<ZipTool, string> = {
+  extract: 'Saves files from the ZIP, or opens them here to edit',
+  add: 'Puts more files and folders into the ZIP',
+  arrange: 'Renames, moves and removes files and folders',
+  clean: 'Removes repeated files and what Macs and Windows leave behind',
+  compress: 'Packs it smaller, and shows what takes the most space',
+  password: 'Adds a password, or removes one you know',
+  split: 'Makes several ZIPs, each small enough to send',
+  join: 'Puts the files of another ZIP into this one',
+  details: 'Counts the files, and checks that all of them are whole',
+};
+export const about: Record<Tab, Record<string, string>> = { photo, video: photo, audio, text, pdf, zip };

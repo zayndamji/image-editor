@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { pdfTools, soundTools, textTools } from '../../src/ui/catalog';
+import { pdfTools, soundTools, textTools, zipTools } from '../../src/ui/catalog';
 import type { Tab } from '../../src/ui/tabs.svelte';
 import { toolsFor } from '../../src/ui/tools';
 import { test as base, expect, type Page } from '@playwright/test';
@@ -38,7 +38,7 @@ export async function picture(page: Page, w: number, h: number, type = 'image/jp
 }
 
 export async function open(page: Page, ...files: { name: string; buffer: Buffer }[]) {
-  await page.locator('input[type=file]').setInputFiles(files.map((f) => ({ mimeType: '', ...f })));
+  await page.locator('input[type=file]').first().setInputFiles(files.map((f) => ({ mimeType: '', ...f })));
   await done(page);
 }
 export async function done(page: Page) {
@@ -67,7 +67,7 @@ export async function compress(page: Page, format?: string) {
 /** Goes to a tool the way a person does: beside the file if it is a usual one, or else in the list of all tools. */
 export async function tool(page: Page, name: string) {
   const tab = (await page.getByRole('tab', { selected: true }).getAttribute('id'))!.slice(4) as Tab;
-  const tools = { photo: toolsFor('photo'), video: toolsFor('video'), audio: soundTools, text: textTools, pdf: pdfTools }[tab];
+  const tools = { photo: toolsFor('photo'), video: toolsFor('video'), audio: soundTools, text: textTools, pdf: pdfTools, zip: zipTools }[tab];
   const { id } = tools.find((t) => t.name === name) ?? tools.find((t) => t.name.includes(name))!, nav = page.getByRole('navigation', { name: 'Tools' });
   const near = nav.locator(`.rail [data-tool="${id}"]`);
   if (await near.count() && !(await nav.locator('.tools').count())) return near.click();

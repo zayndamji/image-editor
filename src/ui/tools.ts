@@ -1,7 +1,7 @@
 import { defaultDoc, type Doc, type Effects } from '../lib/doc';
 import { withoutPerspective } from '../lib/warp';
 
-export type ToolId = 'area' | 'retouch' | 'perspective' | 'distort' | 'motion' | 'bokeh' | 'denoise' | 'compress' | 'convert' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'green' | 'steady' | 'slideshow' | 'fade' | 'record' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips' | 'recolor' | 'code' | 'collage' | 'zip' | 'meta' | 'pages' | 'svg' | 'recipes';
+export type ToolId = 'area' | 'retouch' | 'perspective' | 'distort' | 'motion' | 'bokeh' | 'denoise' | 'compress' | 'convert' | 'crop' | 'rotate' | 'resize' | 'upscale' | 'frame' | 'adjust' | 'curves' | 'looks' | 'effects' | 'transparency' | 'hide' | 'draw' | 'text' | 'details' | 'create' | 'join' | 'split' | 'picture' | 'frames' | 'trim' | 'parts' | 'subtitles' | 'green' | 'steady' | 'slideshow' | 'fade' | 'record' | 'music' | 'sound' | 'snapshot' | 'speed' | 'clips' | 'recolor' | 'code' | 'collage' | 'meta' | 'pages' | 'svg' | 'recipes';
 export interface Tool { id: ToolId; name: string; /** Fits under the icon. */ short?: string; words: string[]; for?: 'video' | 'both' }
 
 /** `words` are the things people look for. The command bar finds the tool by them. */
@@ -12,7 +12,6 @@ export const tools: Tool[] = [
   { id: 'meta', name: 'Metadata', words: ['EXIF', 'camera', 'date taken', 'GPS', 'location', 'author', 'copyright', 'DPI', 'PPI', 'print resolution', 'privacy', 'edit date', 'keep EXIF', 'photo information', 'software'] },
   { id: 'pages', name: 'Pages and layers', short: 'Pages', words: ['TIFF pages', 'multi-page TIFF', 'HEIC burst', 'several pictures', 'PSD layers', 'Photoshop', 'PSD to PNG', 'TIFF to PNG'] },
   { id: 'svg', name: 'Edit SVG', words: ['SVG editor', 'recolor SVG', 'resize SVG', 'clean SVG', 'minify SVG', 'optimize SVG', 'vector', 'remove scripts', 'icon color'] },
-  { id: 'zip', name: 'ZIP files', short: 'ZIP', for: 'both', words: ['unzip', 'open a ZIP', 'extract from ZIP', 'archive', 'compressed folder', 'CBZ'] },
   { id: 'recipes', name: 'Recipes and file names', short: 'Recipes', for: 'both', words: ['preset', 'saved settings', 'batch', 'repeat the same edits', 'apply to many files', 'rename', 'file name pattern', 'numbering', 'name before saving', 'date in the name', 'size in the name'] },
   { id: 'trim', name: 'Trim', for: 'video', words: ['cut', 'shorten', 'start', 'end', 'length', 'clip'] },
   { id: 'parts', name: 'Cut and split', short: 'Cut, split', for: 'video', words: ['remove the middle', 'cut out a part', 'delete a section', 'split into parts', 'separate files', 'keep parts', 'divide', 'segments', 'scissors', 'cut silence', 'remove silent parts', 'jump cuts', 'scene detection', 'split at scenes'] },

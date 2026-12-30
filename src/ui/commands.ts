@@ -24,8 +24,8 @@ import type { SoundFormat } from '../lib/sound';
 import { changeCase, changeLines, numberLines, removeAccents } from '../lib/text';
 import { timeText } from '../lib/video';
 import { about } from './about';
-import { pdfTools, soundTools, textTools } from './catalog';
-import { closePdf, closePicture, closeSound, closeText } from './closing';
+import { pdfTools, soundTools, textTools, zipTools } from './catalog';
+import { closePdf, closePicture, closeSound, closeText, closeZip } from './closing';
 import { cropAll } from './crop';
 import { goTo } from './go-to';
 import { tabIcons, toolIcons } from './icons';
@@ -37,6 +37,7 @@ import { editor } from './store.svelte';
 import { tabNames, tabs, type Tab } from './tabs.svelte';
 import { texts } from './texts.svelte';
 import { toolsFor, type ToolId } from './tools';
+import { zips } from './zips.svelte';
 
 /** One thing the command bar can do. */
 export interface Command {
@@ -58,9 +59,9 @@ export interface Command {
   brief?: boolean;
 }
 
-const lists = { photo: () => toolsFor('photo'), video: () => toolsFor('video'), audio: () => soundTools, text: () => textTools, pdf: () => pdfTools };
-const need: Record<Tab, string> = { photo: 'Open an image first', video: 'Open a video first', audio: 'Open a sound first', text: 'Open a text first', pdf: 'Open a PDF first' };
-const store = () => (tabs.now === 'audio' ? sounds : tabs.now === 'text' ? texts : tabs.now === 'pdf' ? pdfs : editor);
+const lists = { photo: () => toolsFor('photo'), video: () => toolsFor('video'), audio: () => soundTools, text: () => textTools, pdf: () => pdfTools, zip: () => zipTools };
+const need: Record<Tab, string> = { photo: 'Open an image first', video: 'Open a video first', audio: 'Open a sound first', text: 'Open a text first', pdf: 'Open a PDF first', zip: 'Open a ZIP first' };
+const store = () => (tabs.now === 'audio' ? sounds : tabs.now === 'text' ? texts : tabs.now === 'pdf' ? pdfs : tabs.now === 'zip' ? zips : editor);
 export const undoLast = () => store().undo();
 
 const photoKinds: Target[] = ['jpeg', 'png', 'webp', 'avif', 'jxl', 'tiff', 'gif', 'bmp', 'ico'], videoKinds: Target[] = ['mp4', 'webm', 'av1', 'mov', 'mkv', 'gif', 'webp'], soundKinds: Target[] = ['opus', 'mp3', 'm4a', 'wav', 'flac'];
@@ -216,6 +217,11 @@ function quick(): Command[] {
     change('number', 'Number the lines', 'lines', numberLines, true, ['count']);
     change('accents', 'Remove accents', 'lines', removeAccents, false, ['diacritics']);
     for (const [id, name] of [['upper', 'Change to UPPER CASE'], ['lower', 'Change to lower case'], ['title', 'Change to Title Case'], ['sentence', 'Change to sentence case']] as const) change(id, name, 'case', (t) => changeCase(t, id), false, ['capitals', 'uppercase', 'lowercase', 'case']);
+  } else if (now === 'zip') {
+    const zip = zips.chosen, off = zip ? undefined : need.zip;
+    add('take all', 'Take all files out', 'extract', () => { goTo('zip', 'extract'); return zips.extract(zip!.items); }, ['unzip', 'extract all', 'unpack', 'save all'], { off: off ?? (zip!.locked ? 'Type its password first' : undefined), undo: false });
+    add('small', 'Pack the ZIP as small as possible', 'compress', () => { goTo('zip', 'compress'); zip!.change({ level: 'small' }); }, ['smaller', 'compress', 'best'], { off });
+    add('check', 'Check that all files are whole', 'details', () => { goTo('zip', 'details'); return zips.check(zip!); }, ['test', 'damaged'], { off, undo: false });
   } else {
     const file = pdfs.chosen, off = file ? undefined : need.pdf, all = () => file!.state.pages.map((p) => p.id);
     add('turn pages', 'Turn all pages right', 'pages', () => { goTo('pdf', 'pages'); file!.turn(90, new Set(all())); }, ['rotate'], { off });
@@ -226,15 +232,15 @@ function quick(): Command[] {
 
 /** Things to do with files and the app itself. */
 function actions(mac: boolean, choose: () => void): Command[] {
-  const s = store(), now = tabs.now, cmd = mac ? '⌘' : 'Ctrl ', count = s.items.length, plural = now === 'photo' ? 'images' : now === 'video' ? 'videos' : now === 'audio' ? 'sounds' : now === 'text' ? 'texts' : 'PDFs';
-  const steps = now === 'audio' ? sounds.chosen : now === 'text' ? texts.chosen : now === 'pdf' ? pdfs.chosen : editor;
-  const file = now === 'audio' ? sounds.chosen : now === 'text' ? texts.chosen : now === 'pdf' ? pdfs.chosen : editor.selected, off = file ? undefined : need[now];
+  const s = store(), now = tabs.now, cmd = mac ? '⌘' : 'Ctrl ', count = s.items.length, plural = now === 'photo' ? 'images' : now === 'video' ? 'videos' : now === 'audio' ? 'sounds' : now === 'text' ? 'texts' : now === 'pdf' ? 'PDFs' : 'ZIPs';
+  const steps = now === 'audio' ? sounds.chosen : now === 'text' ? texts.chosen : now === 'pdf' ? pdfs.chosen : now === 'zip' ? zips.chosen : editor;
+  const file = now === 'audio' ? sounds.chosen : now === 'text' ? texts.chosen : now === 'pdf' ? pdfs.chosen : now === 'zip' ? zips.chosen : editor.selected, off = file ? undefined : need[now];
   const list: Command[] = [
     { id: 'open', name: 'Open files', icon: FolderOpen, keys: `${cmd}O`, words: ['choose', 'add', 'import', 'upload', 'new'], run: choose },
     { id: 'save', name: 'Save', icon: Save, keys: `${cmd}S`, words: ['download', 'export'], off, run: () => s.save() },
     { id: 'undo', name: 'Undo', icon: Undo, keys: `${cmd}Z`, words: ['back', 'revert'], off: file && !steps!.canUndo ? 'Nothing to undo' : off, run: () => s.undo(), brief: true },
     { id: 'redo', name: 'Redo', icon: Redo, keys: mac ? '⇧⌘Z' : 'Ctrl Y', off: file && !steps!.canRedo ? 'Nothing to redo' : off, run: () => s.redo(), brief: true },
-    { id: 'close', name: file ? `Close ${file.name || 'untitled.txt'}` : 'Close the file', icon: CircleX, words: ['close file', 'remove'], off, run: () => { if (now === 'audio') closeSound(sounds.chosen!); else if (now === 'text') closeText(texts.chosen!); else if (now === 'pdf') closePdf(pdfs.chosen!); else closePicture(editor.selected!); }, brief: true },
+    { id: 'close', name: file ? `Close ${file.name || 'untitled.txt'}` : 'Close the file', icon: CircleX, words: ['close file', 'remove'], off, run: () => { if (now === 'audio') closeSound(sounds.chosen!); else if (now === 'text') closeText(texts.chosen!); else if (now === 'pdf') closePdf(pdfs.chosen!); else if (now === 'zip') closeZip(zips.chosen!); else closePicture(editor.selected!); }, brief: true },
   ];
   if (now === 'photo' || now === 'video' || now === 'audio') {
     const from = now === 'audio' ? sounds : editor;
@@ -271,6 +277,7 @@ function fileCommands(): Command[] {
     ...sounds.items.map((s) => row('audio', s.id, s.name, s.size, () => { sounds.chosen = s; })),
     ...texts.items.map((t) => row('text', t.id, t.name || 'untitled.txt', t.size, () => { texts.chosen = t; })),
     ...pdfs.items.map((p) => row('pdf', p.id, p.name, p.size, () => { pdfs.chosen = p; })),
+    ...zips.items.map((z) => row('zip', z.id, z.name, z.size ?? 0, () => { zips.chosen = z; })),
   ];
 }
 const recipes = (): Command[] => (tabs.now === 'photo' ? editor.recipes.map((r) => ({ id: `recipe ${r.name}`, name: `Use the recipe ${r.name}`, icon: toolIcons.photo.recipes, words: ['preset', 'saved'], off: editor.selected ? undefined : need.photo, undo: true, run: () => editor.useRecipe(r, false) })) : []);
@@ -295,6 +302,7 @@ export function used(c: Command) { if (!c.brief && !/^(recipe|say)/.test(c.id)) 
 const usual: Record<Tab, string[]> = {
   photo: ['ask size', 'ask width', 'do to jpeg', 'do square', 'ask text', 'tool photo looks'], video: ['ask size', 'ask trim', 'do to mp4', 'do mute', 'ask speed', 'tool video subtitles'],
   audio: ['do to mp3', 'ask trim', 'do level', 'tool audio silence', 'do smaller'], text: ['do sort', 'do unique', 'tool text find', 'tool text compare', 'do upper'], pdf: ['tool pdf compress', 'tool pdf annotate', 'do turn pages', 'tool pdf password'],
+  zip: ['do take all', 'tool zip add', 'tool zip clean', 'do small', 'tool zip password', 'tool zip split'],
 };
 /** What to show before anything is typed: the last few used here, and some that suit the open file. */
 export function start(mac: boolean, choose: () => void): { name: string; list: Command[] }[] {

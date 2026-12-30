@@ -79,3 +79,15 @@ test('opens files from the Open with menu of the system', async ({ page }) => {
   });
   await expect(page.getByRole('button', { name: /^opened\.png/ })).toBeVisible();
 });
+
+test('a file sent by the system opens in its own tab, also while a ZIP is on screen', async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(window, 'launchQueue', { value: { setConsumer: (use: unknown) => { (window as unknown as { use: unknown }).use = use; } } }); });
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'ZIP' }).click();
+  await page.getByRole('button', { name: 'Coast trip' }).click();
+  await expect(page.locator('.foot')).toContainText('5 files');
+  await page.evaluate(() => (window as unknown as { use: (l: unknown) => void }).use({ files: [{ getFile: async () => new File(['hello'], 'note.txt') }] }));
+  await expect(page.getByRole('tab', { name: 'Text 1' })).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', { name: 'ZIP 1' }).click();
+  await expect(page.locator('.foot')).toContainText('5 files');
+});

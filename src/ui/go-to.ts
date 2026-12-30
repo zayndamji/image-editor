@@ -6,6 +6,7 @@ import { editor } from './store.svelte';
 import { tabs, type Tab } from './tabs.svelte';
 import { texts, type TextTool } from './texts.svelte';
 import type { ToolId } from './tools';
+import { zips, type ZipTool } from './zips.svelte';
 
 /** Goes to a tab, and to one of its tools if given. What was playing or being recorded stops. */
 export function goTo(tab: Tab, tool?: string) {
@@ -20,5 +21,6 @@ export function goTo(tab: Tab, tool?: string) {
   if (tab === 'audio') sounds.tool = tool as SoundTool;
   else if (tab === 'text') texts.tool = tool as TextTool;
   else if (tab === 'pdf') pdfs.tool = tool as PdfTool;
+  else if (tab === 'zip') zips.tool = tool as ZipTool;
   else editor.tool = tool as ToolId;
 }
